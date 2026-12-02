@@ -3,7 +3,8 @@ name: iOS build
 on:
   push:
     branches:
-      - lighthouse-2-rewrite
+      - main
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -22,3 +23,4 @@ jobs:
         with:
           name: lighthouse-ios-unsigned
           path: build/ios/iphoneos/Runner.app
+          if-no-files-found: error
