@@ -1,0 +1,24 @@
+name: Legacy Flutter 3.32 source verification
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/ios12-dart.yml'
+  workflow_dispatch:
+
+jobs:
+  verify-legacy-dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

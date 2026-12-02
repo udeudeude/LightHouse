@@ -15,12 +15,9 @@ jobs:
           flutter-version: '3.47.9'
           cache: true
       - run: flutter pub get
-      - run: |
-          find lib test -name '*.dart' \
-            ! -path 'lib/application/app_language.dart' \
-            ! -path 'lib/ui/board_screen.dart' \
-            ! -path 'lib/ui/dice_bubble.dart' \
-            -print0 | xargs -0 dart format --output=none --set-exit-if-changed
-      - run: dart format --output=none --set-exit-if-changed lib/ui/dice_bubble.dart test/ui/dice_bubble_art_test.dart test/ui/remote_overlay_snapshot_test.dart
+      # This temporary compatibility branch uses a Dart 3.8 language floor.
+      # Formatting the whole modern tree against that language version would
+      # rewrite unrelated source and obscure the actual backport experiment.
+      # Main retains its existing strict formatting checks.
       - run: flutter analyze
       - run: flutter test

@@ -4519,7 +4519,12 @@ class _BoardScreenState extends State<BoardScreen>
   }
 
   Future<String?> _askForTitle(String initial) async {
-    final controller = TextEditingController(text: initial);
+    final controller = TextEditingController.fromValue(
+      TextEditingValue(
+        text: initial,
+        selection: TextSelection(baseOffset: 0, extentOffset: initial.length),
+      ),
+    );
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -4527,7 +4532,6 @@ class _BoardScreenState extends State<BoardScreen>
         content: TextField(
           controller: controller,
           autofocus: true,
-          selectAllOnFocus: true,
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
@@ -4683,13 +4687,13 @@ class _BoardScreenState extends State<BoardScreen>
   }
 
   Future<void> _importTableFile() async {
-    final file = await FilePicker.pickFile(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['json'],
     );
-    if (file == null) return;
+    if (files == null || files.xFiles.isEmpty) return;
     try {
-      final raw = utf8.decode(await file.readAsBytes());
+      final raw = utf8.decode(await files.xFiles.single.readAsBytes());
       final table = _store.importJson(raw);
       if (!mounted) return;
       if (table == null) {
