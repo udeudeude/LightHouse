@@ -18,7 +18,7 @@ dependencies:
   url_launcher: ^6.3.2
   wakelock_plus: 1.4.0
   cryptography: ^2.8.1
-  mqtt_client: 10.8.0
+  mqtt_client: 10.5.1
 
 dev_dependencies:
   flutter_test:
