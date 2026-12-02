@@ -4519,7 +4519,12 @@ class _BoardScreenState extends State<BoardScreen>
   }
 
   Future<String?> _askForTitle(String initial) async {
-    final controller = TextEditingController(text: initial);
+    final controller = TextEditingController.fromValue(
+      TextEditingValue(
+        text: initial,
+        selection: TextSelection(baseOffset: 0, extentOffset: initial.length),
+      ),
+    );
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -4527,7 +4532,6 @@ class _BoardScreenState extends State<BoardScreen>
         content: TextField(
           controller: controller,
           autofocus: true,
-          selectAllOnFocus: true,
           onSubmitted: (value) => Navigator.pop(context, value),
         ),
         actions: [
