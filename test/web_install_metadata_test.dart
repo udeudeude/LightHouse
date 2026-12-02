@@ -57,4 +57,14 @@ void main() {
     expect(bootstrap, contains('canvasKitForceCpuOnly: true'));
     expect(bootstrap, isNot(contains('lighthousePrepareFreshRuntime')));
   });
+  test('full Lighthouse HTML web experiment has a separate staged URL', () {
+    final workflow = File('.github/workflows/pages.yml').readAsStringSync();
+    expect(workflow, contains("flutter-version: '3.27.4'"));
+    expect(workflow, contains('--web-renderer html'));
+    expect(workflow, contains('path: build/web/html-experiment'));
+    final support = File('web/support.html').readAsStringSync();
+    expect(support, contains('href="./html-experiment/"'));
+    expect(support, contains('full LightHouse'));
+  });
+
 }
