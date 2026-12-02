@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'scripts/verify_web_publishing.py'
+      - 'web/**'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +17,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +41,13 @@ jobs:
         working-directory: html-compatibility-src
       - run: flutter build web --release --web-renderer html --base-href /LightHouse/html-experiment/
         working-directory: html-compatibility-src
+      - name: Verify full Lighthouse HTML artifacts before upload
+        working-directory: html-compatibility-src
+        run: |
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+          test -s build/web/flutter_bootstrap.js
+          grep -Fq '<base href="/LightHouse/html-experiment/">' build/web/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: lighthouse-html-compatibility
@@ -61,6 +73,8 @@ jobs:
         with:
           name: lighthouse-html-compatibility
           path: build/web/html-experiment
+      - name: Validate the published site and mark HTML experiment availability
+        run: python3 scripts/verify_web_publishing.py build/web
       - name: Keep Abandoned Lighthouse isolated at the existing legacy URL
         run: mkdir -p build/web/legacy && cp legacy/index.html build/web/legacy/index.html
       - uses: actions/configure-pages@v5
@@ -69,6 +83,7 @@ jobs:
           path: build/web
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
