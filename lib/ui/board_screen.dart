@@ -4675,13 +4675,13 @@ class _BoardScreenState extends State<BoardScreen>
         .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
     final name = cleaned.isEmpty ? 'lighthouse-table' : cleaned;
-    final saved = await FileSaver.instance.saveAs(
+    await FileSaver.instance.saveFile(
       name: name,
       bytes: Uint8List.fromList(utf8.encode(raw)),
-      fileExtension: 'json',
+      ext: 'json',
       mimeType: MimeType.json,
     );
-    if (!mounted || saved == null) return;
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('Table JSON saved.'))));
   }
