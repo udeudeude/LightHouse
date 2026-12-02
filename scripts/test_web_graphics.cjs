@@ -76,6 +76,9 @@ assert.equal(safe.body.children.length, 0);
 
 safe.timers[0]();
 assert.equal(safe.body.children.length, 1);
+assert.ok(safe.body.children[0].children.some(
+  (node) => node.tag === 'a' && node.href === 'support.html',
+));
 assert.equal(safe.body.children[0].id, 'lighthouse-graphics-recovery');
 safe.handlers['flutter-first-frame']();
 assert.equal(safe.body.children.length, 0);
@@ -128,4 +131,5 @@ assert.ok(
   index.indexOf('flutter_bootstrap.js?v=48'),
 );
 assert.equal(graphics.includes('Abandoned Lighthouse'), false);
+assert.ok(fs.readFileSync('web/support.html', 'utf8').includes('Canvas 2D'));
 console.log('Lighthouse graphics fallback and URL-preservation tests passed.');
