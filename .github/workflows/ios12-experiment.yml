@@ -7,6 +7,8 @@ on:
       - 'ios/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'test/**'
+      - '.github/workflows/ci.yml'
       - '.github/workflows/ios12-experiment.yml'
   workflow_dispatch:
 
@@ -27,6 +29,11 @@ jobs:
           flutter doctor -v
       - name: Resolve full Lighthouse dependencies
         run: flutter pub get
+      - name: Preserve board format and Remote protocol behavior
+        run: |
+          flutter test test/domain/board_state_test.dart
+          flutter test test/application/remote_session_test.dart
+          flutter test test/application/remote_transport_test.dart
       - name: Compile full Lighthouse for iOS 12
         run: flutter build ios --release --no-codesign
       - name: Preserve unsigned device build for inspection
