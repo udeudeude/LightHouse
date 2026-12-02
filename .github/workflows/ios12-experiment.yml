@@ -1,0 +1,38 @@
+name: Full Lighthouse iOS 12 feasibility
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios12-experiment.yml'
+  workflow_dispatch:
+
+jobs:
+  native-ios12:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+          cache: true
+      - name: Confirm legacy iOS toolchain
+        run: |
+          flutter --version
+          xcodebuild -version
+          flutter doctor -v
+      - name: Resolve full Lighthouse dependencies
+        run: flutter pub get
+      - name: Compile full Lighthouse for iOS 12
+        run: flutter build ios --release --no-codesign
+      - name: Preserve unsigned device build for inspection
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-ios12-unsigned-experiment
+          path: build/ios/iphoneos/Runner.app
+          if-no-files-found: error
