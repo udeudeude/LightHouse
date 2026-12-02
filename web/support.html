@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>LightHouse Browser Check</title>
+  <style>
+    html,body { margin:0; background:#000; color:#eee; font:16px/1.5 -apple-system,Arial,sans-serif; }
+    main { padding:20px 18px 45px; max-width:640px; margin:auto; }
+    h1 { font-size:23px; line-height:1.2; font-weight:600; }
+    p { color:#bbb; }
+    table { width:100%; border-collapse:collapse; margin:18px 0; }
+    th,td { padding:8px 5px; border-bottom:1px solid #333; text-align:left; vertical-align:top; }
+    th { font-weight:500; width:48%; }
+    a { color:#c6dfff; display:inline-block; margin:8px 16px 8px 0; }
+    button { color:white; background:#202020; border:1px solid #999; padding:10px 14px; border-radius:5px; font:inherit; }
+    textarea { box-sizing:border-box; display:block; width:100%; min-height:220px; margin:10px 0 14px; background:#101010; color:#ddd; border:1px solid #666; padding:10px; font:12px/1.4 monospace; }
+    .note { font-size:13px; color:#999; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>LightHouse browser check</h1>
+  <p>This page tests whether an older browser has the graphics and storage
+    facilities needed to try <strong>full LightHouse</strong>. It does not use Flutter,
+    draw any images, or alter saved boards.</p>
+  <table aria-label="Browser capabilities"><tbody id="results"></tbody></table>
+  <button id="copy" type="button">Copy diagnostic report</button>
+  <textarea id="report" readonly aria-label="Diagnostic report"></textarea>
+  <p class="note">This report stays on your device unless you choose to copy and share it.
+    It never includes Remote pairing codes, board contents, or other page data.</p>
+  <a href="./">Open LightHouse</a>
+  <a href="./?graphics=choose">Try graphics options</a>
+</main>
+<script>
+(function (win, doc) {
+  'use strict';
+  var lines = [];
+  function result(label, value) {
+    var row = doc.createElement('tr');
+    var heading = doc.createElement('th');
+    var cell = doc.createElement('td');
+    heading.appendChild(doc.createTextNode(label));
+    cell.appendChild(doc.createTextNode(String(value)));
+    row.appendChild(heading);
+    row.appendChild(cell);
+    doc.getElementById('results').appendChild(row);
+    lines.push(label + ': ' + value);
+  }
+  function testCanvas(type) {
+    try {
+      var canvas = doc.createElement('canvas');
+      canvas.width = canvas.height = 16;
+      var context = canvas.getContext(type);
+      if (!context) return 'Unavailable';
+      if (type.indexOf('webgl') >= 0) {
+        var extension = context.getExtension('WEBGL_lose_context');
+        if (extension) extension.loseContext();
+      }
+      return 'Available';
+    } catch (_) { return 'Unavailable'; }
+  }
+  function testStorage() {
+    try {
+      var name = 'lighthouse-compat-probe';
+      win.localStorage.setItem(name, 'ok');
+      var value = win.localStorage.getItem(name);
+      win.localStorage.removeItem(name);
+      return value === 'ok' ? 'Writable' : 'Blocked';
+    } catch (_) { return 'Blocked'; }
+  }
+  function testWasm() {
+    if (!win.WebAssembly || !win.WebAssembly.Module) return 'Unavailable';
+    try {
+      var module = new Uint8Array([0,97,115,109,1,0,0,0]);
+      new win.WebAssembly.Module(module);
+      return 'Available';
+    } catch (_) { return 'Unavailable'; }
+  }
+  result('Browser', win.navigator.userAgent || 'Unknown');
+  result('Platform', win.navigator.platform || 'Unknown');
+  result('Logical viewport', win.innerWidth + ' x ' + win.innerHeight);
+  result('Device pixel ratio', win.devicePixelRatio || 1);
+  result('Touch inputs', win.navigator.maxTouchPoints || 0);
+  result('Canvas 2D', testCanvas('2d'));
+  result('WebGL 1', testCanvas('webgl'));
+  result('WebGL 2', testCanvas('webgl2'));
+  result('WebAssembly', testWasm());
+  result('Local board storage', testStorage());
+  result('Pointer events', 'PointerEvent' in win ? 'Available' : 'Unavailable');
+  result('Service workers', win.navigator.serviceWorker ? 'Available' : 'Unavailable');
+
+  doc.getElementById('report').value =
+      'LightHouse browser compatibility report\n' + lines.join('\n');
+  doc.getElementById('copy').onclick = function () {
+    var field = doc.getElementById('report');
+    field.focus();
+    field.select();
+    var ok = false;
+    try { ok = doc.execCommand('copy'); } catch (_) {}
+    this.textContent = ok ? 'Report copied' : 'Select and copy the report above';
+  };
+}(window, document));
+</script>
+</body>
+</html>
