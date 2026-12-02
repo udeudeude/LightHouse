@@ -4683,13 +4683,13 @@ class _BoardScreenState extends State<BoardScreen>
   }
 
   Future<void> _importTableFile() async {
-    final file = await FilePicker.pickFile(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['json'],
     );
-    if (file == null) return;
+    if (files == null || files.xFiles.isEmpty) return;
     try {
-      final raw = utf8.decode(await file.readAsBytes());
+      final raw = utf8.decode(await files.xFiles.single.readAsBytes());
       final table = _store.importJson(raw);
       if (!mounted) return;
       if (table == null) {
