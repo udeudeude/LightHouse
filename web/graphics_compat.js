@@ -85,6 +85,11 @@
           'Some older browsers cannot run the current Flutter engine in either mode.');
       note.style.cssText = 'margin:10px 0 0;color:#aaa;font-size:12px';
       recovery.appendChild(note);
+      var check = makeElement('a', 'Check this browser');
+      check.href = 'support.html';
+      check.style.cssText = 'display:inline-block;margin-top:5px;color:#c6dfff;' +
+          'font:13px -apple-system,Arial,sans-serif';
+      recovery.appendChild(check);
     }
 
     var close = makeElement('button', 'Dismiss');
