@@ -26,6 +26,15 @@ to inspect graphics and storage capabilities and optionally copy a report.
 It never examines board contents or Remote pairing codes. Browser versions
 older than Flutter's supported range may still need a different renderer.
 
+**Experimental full-LightHouse older-browser build:** [try the HTML renderer](https://udeudeude.github.io/LightHouse/html-experiment/).
+This build uses the existing LightHouse board, interaction, toys, Zendo,
+serialization and encrypted Remote relay, compiled using Flutter 3.27.4's
+retired HTML renderer. It is served alongside (not in place of) the current
+app, and is **not** Abandoned Lighthouse. The renderer may allow much older
+Safari browsers to run, but device compatibility and feature parity still
+require physical testing. It uses the same origin for browser storage; export
+a copy of valuable boards before switching builds.
+
 The web build requires manual physical calibration because browsers do not reliably expose real-world screen dimensions. Native iOS uses known device geometry where available; native Android uses the device's reported physical DPI when it is plausible, with the same manual fallback.
 
 ## Current implementation
