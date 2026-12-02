@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 
 import '../platform/remote_mqtt.dart';
@@ -101,13 +100,6 @@ class RemoteSession extends ChangeNotifier {
        _clientId = _newToken(9) {
     _transportRouter = RemoteTransportRouter([
       CallbackRemoteAppTransport(
-        kind: RemoteTransportKind.direct,
-        label: 'Direct',
-        isAvailable: () =>
-            !multipleControllers && directConnected && _dataChannel != null,
-        sender: _sendDirectTransport,
-      ),
-      CallbackRemoteAppTransport(
         kind: RemoteTransportKind.encryptedRelay,
         label: 'Encrypted relay',
         isAvailable: () => _mqttConnected,
@@ -195,16 +187,11 @@ class RemoteSession extends ChangeNotifier {
   MqttClient? _mqtt;
   StreamSubscription<List<MqttReceivedMessage<MqttMessage?>>>?
   _mqttSubscription;
-  RTCPeerConnection? _peerConnection;
-  RTCDataChannel? _dataChannel;
-  bool _remoteDescriptionSet = false;
-  final List<RTCIceCandidate> _pendingCandidates = [];
   bool _closed = false;
   int _signalSequence = 0;
   Future<void>? _relayConnectFuture;
   Timer? _pairingAnnouncementTimer;
   final Set<String> _knownControllerIds = <String>{};
-  String? _directPeerId;
 
   Stream<RemoteAppMessage> get messages => _messages.stream;
   String get clientId => _clientId;
@@ -364,44 +351,6 @@ class RemoteSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _suspendRelayForDirect() async {
-    if (_closed ||
-        !directConnected ||
-        role == RemoteRole.display ||
-        multipleControllers) {
-      return;
-    }
-    final subscription = _mqttSubscription;
-    _mqttSubscription = null;
-    if (subscription != null) await subscription.cancel();
-
-    final client = _mqtt;
-    _mqtt = null;
-    if (client != null) {
-      client.autoReconnect = false;
-      try {
-        client.disconnect();
-      } on Object {
-        // Direct transport is already active; relay cleanup is best-effort.
-      }
-    }
-  }
-
-  void _handleDirectUnavailable() {
-    if (!directConnected) return;
-    directConnected = false;
-    final peerId = _directPeerId;
-    _directPeerId = null;
-    if (role == RemoteRole.display &&
-        peerId != null &&
-        _knownControllerIds.remove(peerId)) {
-      notifyListeners();
-    } else {
-      notifyListeners();
-    }
-    if (!_closed) unawaited(connect());
-  }
-
   Future<void> _rememberRelayPeer(
     String sender,
     Map<String, Object?> payload,
@@ -426,24 +375,6 @@ class RemoteSession extends ChangeNotifier {
     if (multipleControllers || _closed) return;
     multipleControllers = true;
 
-    final direct = _dataChannel;
-    if (directConnected && direct != null) {
-      try {
-        await direct.send(
-          RTCDataChannelMessage(
-            jsonEncode({
-              'sender': _clientId,
-              'kind': '__transport_multi__',
-              'payload': const <String, Object?>{},
-            }),
-          ),
-        );
-      } on Object {
-        // The relay transition below still recovers the session.
-      }
-    }
-
-    await _resetPeerConnection();
     if (!_mqttConnected) await connect();
     if (announce && _mqttConnected) {
       await _publishSignal('multi', {'role': role.name});
@@ -493,187 +424,20 @@ class RemoteSession extends ChangeNotifier {
           await _publishSignal('join', {'role': role.name});
         }
       case 'join':
-        if (isCreator && !directConnected && !multipleControllers) {
-          await _makeOffer();
-        }
+        // The encrypted relay connects both roles without peer negotiation.
+        break;
       case 'offer':
-        if (!isCreator && !multipleControllers) await _acceptOffer(payload);
       case 'answer':
-        if (isCreator && !multipleControllers) await _acceptAnswer(payload);
       case 'candidate':
-        if (!multipleControllers) await _acceptCandidate(payload);
+        // Modern Lighthouse may offer direct WebRTC; older iOS uses the
+        // existing interoperable encrypted relay instead.
+        break;
       case 'multi':
         await _enterMultipleControllerMode(announce: false);
       case 'bye':
         if (_knownControllerIds.remove(sender)) notifyListeners();
       case 'app':
         _deliverAppPayload(payload, senderId: sender);
-    }
-  }
-
-  Future<void> _makeOffer() async {
-    if (_closed || multipleControllers || _peerConnection != null) {
-      return;
-    }
-    final pc = await _createPeerConnection();
-    _peerConnection = pc;
-    final channel = await pc.createDataChannel(
-      'lighthouse-board',
-      RTCDataChannelInit()..ordered = true,
-    );
-    _attachDataChannel(channel);
-    final offer = await pc.createOffer({});
-    await pc.setLocalDescription(offer);
-    await _publishSignal('offer', {'sdp': offer.sdp, 'type': offer.type});
-  }
-
-  Future<void> _acceptOffer(Map<String, Object?> payload) async {
-    if (multipleControllers) return;
-    final sdp = payload['sdp'];
-    final type = payload['type'];
-    if (sdp is! String || type is! String) return;
-    await _resetPeerConnection();
-    final pc = await _createPeerConnection();
-    _peerConnection = pc;
-    await pc.setRemoteDescription(RTCSessionDescription(sdp, type));
-    _remoteDescriptionSet = true;
-    await _flushPendingCandidates();
-    final answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await _publishSignal('answer', {'sdp': answer.sdp, 'type': answer.type});
-  }
-
-  Future<void> _acceptAnswer(Map<String, Object?> payload) async {
-    if (multipleControllers) return;
-    final sdp = payload['sdp'];
-    final type = payload['type'];
-    final pc = _peerConnection;
-    if (pc == null || sdp is! String || type is! String) return;
-    await pc.setRemoteDescription(RTCSessionDescription(sdp, type));
-    _remoteDescriptionSet = true;
-    await _flushPendingCandidates();
-  }
-
-  Future<void> _acceptCandidate(Map<String, Object?> payload) async {
-    if (multipleControllers) return;
-    final candidateText = payload['candidate'];
-    if (candidateText is! String || candidateText.isEmpty) return;
-    final candidate = RTCIceCandidate(
-      candidateText,
-      payload['sdpMid'] as String?,
-      (payload['sdpMLineIndex'] as num?)?.toInt(),
-    );
-    final pc = _peerConnection;
-    if (pc == null || !_remoteDescriptionSet) {
-      _pendingCandidates.add(candidate);
-      return;
-    }
-    await pc.addCandidate(candidate);
-  }
-
-  Future<void> _flushPendingCandidates() async {
-    final pc = _peerConnection;
-    if (pc == null || !_remoteDescriptionSet) return;
-    for (final candidate in List<RTCIceCandidate>.from(_pendingCandidates)) {
-      await pc.addCandidate(candidate);
-    }
-    _pendingCandidates.clear();
-  }
-
-  Future<RTCPeerConnection> _createPeerConnection() async {
-    final pc = await createPeerConnection({
-      'iceServers': [
-        {
-          'urls': [
-            'stun:stun.l.google.com:19302',
-            'stun:stun1.l.google.com:19302',
-          ],
-        },
-      ],
-      'sdpSemantics': 'unified-plan',
-    });
-    pc.onIceCandidate = (candidate) {
-      if (multipleControllers) return;
-      final text = candidate.candidate;
-      if (text == null || text.isEmpty) return;
-      unawaited(
-        _publishSignal('candidate', {
-          'candidate': text,
-          'sdpMid': candidate.sdpMid,
-          'sdpMLineIndex': candidate.sdpMLineIndex,
-        }),
-      );
-    };
-    pc.onDataChannel = _attachDataChannel;
-    pc.onConnectionState = (state) {
-      if (_closed || !identical(_peerConnection, pc)) return;
-      if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
-          state == RTCPeerConnectionState.RTCPeerConnectionStateClosed ||
-          state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
-        if (directConnected) {
-          _handleDirectUnavailable();
-        } else {
-          unawaited(_resetPeerConnection());
-        }
-      }
-    };
-    return pc;
-  }
-
-  void _attachDataChannel(RTCDataChannel channel) {
-    _dataChannel = channel;
-    channel.onDataChannelState = (state) {
-      if (_closed) return;
-      final open = state == RTCDataChannelState.RTCDataChannelOpen;
-      if (directConnected == open) return;
-      if (open) {
-        directConnected = true;
-        peerSeen = true;
-        _stopPairingAnnouncements();
-        phase = RemoteConnectionPhase.connected;
-        notifyListeners();
-        unawaited(_suspendRelayForDirect());
-      } else {
-        _handleDirectUnavailable();
-      }
-    };
-    channel.onMessage = (message) {
-      if (_closed || message.isBinary) return;
-      _handleDirectApp(message.text);
-    };
-  }
-
-  void _handleDirectApp(String encoded) {
-    try {
-      final decoded = jsonDecode(encoded);
-      if (decoded is! Map) return;
-      final map = decoded.cast<String, Object?>();
-      final kind = map['kind'];
-      final payload = map['payload'];
-      final sender = map['sender'];
-      if (sender is String) {
-        _directPeerId = sender;
-        if (payload is Map) {
-          unawaited(
-            _rememberRelayPeer(sender, payload.cast<String, Object?>()),
-          );
-        }
-      }
-      if (kind == '__transport_multi__') {
-        unawaited(_enterMultipleControllerMode(announce: false));
-        return;
-      }
-      if (kind is String && payload is Map) {
-        _messages.add(
-          RemoteAppMessage(
-            kind,
-            payload.cast<String, Object?>(),
-            senderId: sender is String ? sender : null,
-          ),
-        );
-      }
-    } on FormatException {
-      // Ignore malformed peer messages.
     }
   }
 
@@ -691,27 +455,6 @@ class RemoteSession extends ChangeNotifier {
         notifyListeners();
       }
       _messages.add(RemoteAppMessage(kind, appPayload, senderId: senderId));
-    }
-  }
-
-  Future<void> _sendDirectTransport(RemoteTransportMessage message) async {
-    final direct = _dataChannel;
-    if (!directConnected || direct == null) {
-      throw StateError('Direct transport is unavailable.');
-    }
-    try {
-      await direct.send(
-        RTCDataChannelMessage(
-          jsonEncode({
-            'sender': _clientId,
-            'kind': message.kind,
-            'payload': message.payload,
-          }),
-        ),
-      );
-    } on Object {
-      _handleDirectUnavailable();
-      rethrow;
     }
   }
 
@@ -801,32 +544,6 @@ class RemoteSession extends ChangeNotifier {
     }
   }
 
-  Future<void> _resetPeerConnection() async {
-    directConnected = false;
-    _directPeerId = null;
-    _remoteDescriptionSet = false;
-    _pendingCandidates.clear();
-    final channel = _dataChannel;
-    _dataChannel = null;
-    if (channel != null) {
-      try {
-        await channel.close();
-      } on Object {
-        // Best-effort cleanup.
-      }
-    }
-    final pc = _peerConnection;
-    _peerConnection = null;
-    if (pc != null) {
-      try {
-        await pc.close();
-        await pc.dispose();
-      } on Object {
-        // Best-effort cleanup.
-      }
-    }
-  }
-
   Future<void> close() async {
     if (_closed) return;
     try {
@@ -841,7 +558,6 @@ class RemoteSession extends ChangeNotifier {
     _stopPairingAnnouncements();
     phase = RemoteConnectionPhase.disconnected;
     peerSeen = false;
-    await _resetPeerConnection();
     await _mqttSubscription?.cancel();
     _mqttSubscription = null;
     _mqtt?.disconnect();
