@@ -1,7 +1,7 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-const lighthouseBuildVersion = '47';
+const lighthouseBuildVersion = '48';
 
 for (const build of (_flutter.buildConfig?.builds ?? [])) {
   if (build.mainJsPath) {
@@ -10,14 +10,15 @@ for (const build of (_flutter.buildConfig?.builds ?? [])) {
   }
 }
 
-// iPadOS 15 on older iPads can fail to initialize CanvasKit's WebGL surface.
-// Keep the workaround narrow so newer devices retain accelerated rendering.
-const isIPad = /iPad/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isSafari15 = /Version\/15\./.test(navigator.userAgent) ||
-    /OS 15_/.test(navigator.userAgent);
-const useCpuRenderer = isIPad && isSafari15;
+// Keep the proven CPU fallback for iPadOS 15 by default. Users can select
+// accelerated CanvasKit without switching apps, or force the CPU fallback
+// on other devices at /LightHouse/?graphics=cpu.
+const graphicsMode = window.lighthouseGraphicsMode ||
+  ((/iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
+   (/Version\\/15\\./.test(navigator.userAgent) ||
+    /OS 15_/.test(navigator.userAgent)) ? 'cpu' : 'gpu');
 
 _flutter.loader.load({
-  config: useCpuRenderer ? { canvasKitForceCpuOnly: true } : {},
+  config: graphicsMode === 'cpu' ? { canvasKitForceCpuOnly: true } : {},
 });
