@@ -20,8 +20,11 @@ Open the [graphics chooser](https://udeudeude.github.io/LightHouse/?graphics=cho
 at any time to switch. The current mode is never changed silently, and web
 board storage stays in the same browser origin. If startup stalls, the same
 chooser appears automatically. None of these links redirects to Abandoned
-Lighthouse. Browser versions older than Flutter's supported range may still
-require a separate compatibility renderer.
+Lighthouse. If the full app won't start, use the
+[browser compatibility check](https://udeudeude.github.io/LightHouse/support.html)
+to inspect graphics and storage capabilities and optionally copy a report.
+It never examines board contents or Remote pairing codes. Browser versions
+older than Flutter's supported range may still need a different renderer.
 
 The web build requires manual physical calibration because browsers do not reliably expose real-world screen dimensions. Native iOS uses known device geometry where available; native Android uses the device's reported physical DPI when it is plausible, with the same manual fallback.
 
