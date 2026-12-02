@@ -16,7 +16,7 @@ for (const build of (_flutter.buildConfig?.builds ?? [])) {
 const graphicsMode = window.lighthouseGraphicsMode ||
   ((/iPad/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
-   (/Version\\/15\\./.test(navigator.userAgent) ||
+   (/Version[/]15[.]/.test(navigator.userAgent) ||
     /OS 15_/.test(navigator.userAgent)) ? 'cpu' : 'gpu');
 
 _flutter.loader.load({
