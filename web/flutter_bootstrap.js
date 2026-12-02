@@ -1,23 +1,19 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-const lighthouseBuildVersion = '47';
+// HTML-renderer compatibility experiment: keep this boot script compatible
+// with older Safari JavaScript parsers, independently of Flutter's Dart code.
+var lighthouseBuildVersion = 'html-test-1';
+var lighthouseBuilds = (_flutter.buildConfig && _flutter.buildConfig.builds) || [];
 
-for (const build of (_flutter.buildConfig?.builds ?? [])) {
+for (var index = 0; index < lighthouseBuilds.length; index += 1) {
+  var build = lighthouseBuilds[index];
   if (build.mainJsPath) {
-    const separator = build.mainJsPath.includes('?') ? '&' : '?';
-    build.mainJsPath = `${build.mainJsPath}${separator}v=${lighthouseBuildVersion}`;
+    var separator = build.mainJsPath.indexOf('?') === -1 ? '?' : '&';
+    build.mainJsPath += separator + 'v=' + lighthouseBuildVersion;
   }
 }
 
-// iPadOS 15 on older iPads can fail to initialize CanvasKit's WebGL surface.
-// Keep the workaround narrow so newer devices retain accelerated rendering.
-const isIPad = /iPad/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isSafari15 = /Version\/15\./.test(navigator.userAgent) ||
-    /OS 15_/.test(navigator.userAgent);
-const useCpuRenderer = isIPad && isSafari15;
-
-_flutter.loader.load({
-  config: useCpuRenderer ? { canvasKitForceCpuOnly: true } : {},
-});
+// The Flutter 3.27 build flag selects HTML, rather than CanvasKit.
+// Do not silently reintroduce the modern WebAssembly graphics dependency.
+_flutter.loader.load({});
