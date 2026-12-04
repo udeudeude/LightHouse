@@ -97,6 +97,7 @@ async function tryPage(engineName, engine, baseUrl, variant) {
     await page.waitForFunction(() =>
       window.__lighthouseFirstFrame === true &&
       document.querySelector('flt-glass-pane') !== null,
+      undefined,
       { timeout: 60000 },
     );
     entry.elapsedMs = Date.now() - started;
