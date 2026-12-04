@@ -71,7 +71,7 @@ const iphone18 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ' +
 const safe = launch({ userAgent: ipad15, platform: 'iPad' });
 assert.equal(safe.win.lighthouseGraphicsMode, 'cpu');
 assert.equal(safe.used[0].config.canvasKitForceCpuOnly, true);
-assert.equal(safe.flutter.buildConfig.builds[0].mainJsPath, 'main.dart.js?v=48');
+assert.equal(safe.flutter.buildConfig.builds[0].mainJsPath, 'main.dart.js?v=49');
 assert.equal(safe.body.children.length, 0);
 
 safe.timers[0]();
@@ -127,8 +127,8 @@ assert.equal(chooser.body.children.length, 0);
 
 const index = fs.readFileSync('web/index.html', 'utf8');
 assert.ok(
-  index.indexOf('graphics_compat.js?v=48') <
-  index.indexOf('flutter_bootstrap.js?v=48'),
+  index.indexOf('graphics_compat.js?v=49') <
+  index.indexOf('flutter_bootstrap.js?v=49'),
 );
 assert.equal(graphics.includes('Abandoned Lighthouse'), false);
 assert.ok(fs.readFileSync('web/support.html', 'utf8').includes('Canvas 2D'));
