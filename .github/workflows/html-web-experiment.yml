@@ -1,0 +1,41 @@
+name: Full Lighthouse older-browser HTML experiment
+
+on:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/html-web-experiment.yml'
+  workflow_dispatch:
+
+jobs:
+  full-html-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.27.4'
+          cache: true
+      - name: Identify exact legacy toolchain
+        run: flutter --version
+      - name: Resolve full Lighthouse dependencies
+        run: flutter pub get
+      - name: Compile the complete app with the retired HTML renderer
+        run: flutter build web --release --web-renderer html --base-href /LightHouse/html-experiment/
+      - name: Preserve full web build for actual Safari testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-html-web-experiment
+          path: build/web
+          if-no-files-found: error
+      - name: Verify Dart source compatibility
+        run: flutter analyze
+      - name: Verify board and Remote invariants
+        run: |
+          flutter test test/domain/board_state_test.dart
+          flutter test test/application/remote_session_test.dart
+          flutter test test/application/remote_transport_test.dart

@@ -31,10 +31,12 @@ import '../platform/motion_permission.dart';
 import 'board_painter.dart';
 import 'credits_overlay.dart';
 import 'dice_bubble.dart';
+import 'footprint_priority_hit_test.dart';
 import 'onboarding_overlay.dart';
 import 'remote_board_viewport.dart';
 import 'ripple_overlay.dart';
 import 'pyramid_love_board_icon.dart';
+import 'toy_needle_dial.dart';
 import 'toy_overlay.dart';
 import 'zendo_rule_library.dart';
 import 'zendo_stones.dart';
@@ -69,6 +71,8 @@ enum _ToyKind {
 }
 
 enum _DesktopBoardTool { gestures, move, rotate }
+
+enum _NeedleToy { turnTimer, redSweep }
 
 class _RemoteTableConnection {
   _RemoteTableConnection(this.session, this.nickname, this.state);
@@ -134,6 +138,7 @@ class _BoardScreenState extends State<BoardScreen>
 
   late final BoardController _controller;
   final BoardStore _store = BoardStore();
+  final GlobalKey _boardInputKey = GlobalKey();
 
   LightElement? _transformTarget;
   LightElement? _preciseTarget;
@@ -152,7 +157,6 @@ class _BoardScreenState extends State<BoardScreen>
   PhysicalPoint? _mouseLast;
   _DesktopBoardTool _desktopBoardTool = _DesktopBoardTool.move;
   _DesktopBoardTool _desktopDragTool = _DesktopBoardTool.gestures;
-  double _desktopTimerDragDx = 0;
 
   bool get _desktopPointerPlatform =>
       kIsWeb &&
@@ -197,7 +201,6 @@ class _BoardScreenState extends State<BoardScreen>
   double _radarAngleDegrees = 0;
   double _redSweepY = 0;
   double _redSweepPeriodSeconds = 13.33;
-  double _redSweepLongPressStartPeriod = 13.33;
   bool _redSweepNeedleVisible = false;
   DateTime? _eventZoneEndsAt;
   PhysicalPoint? _eventZoneCenter;
@@ -208,8 +211,12 @@ class _BoardScreenState extends State<BoardScreen>
   double? _turnTimerProgress;
   double _turnTimerDurationSeconds = 30;
   double _turnTimerActiveDurationSeconds = 30;
-  double _timerLongPressStartDuration = 30;
   bool _timerNeedleVisible = false;
+  Timer? _needleHoldTimer;
+  _NeedleToy? _adjustingNeedleToy;
+  int _needleHeldEdge = 0;
+  DateTime? _needleEdgeReachedAt;
+  DateTime? _needleLastHoldTick;
   List<ToyProjectile> _projectiles = const [];
   List<ToyImpact> _impacts = const [];
   final List<double> _sideGunAnglesDegrees = [45, 135, 315, 225];
@@ -429,6 +436,7 @@ class _BoardScreenState extends State<BoardScreen>
     _historyControlsTimer?.cancel();
     _entropyTimer?.cancel();
     _toyTicker?.cancel();
+    _needleHoldTimer?.cancel();
     _toyRevision.dispose();
     _onboardingAnimation.dispose();
     _effectGeneration += 1;
@@ -1554,82 +1562,167 @@ class _BoardScreenState extends State<BoardScreen>
     _ensureToyTicker();
   }
 
-  void _beginTimerAdjustment(LongPressStartDetails details) {
-    _startTimerAdjustment();
-  }
-
-  void _startTimerAdjustment() {
-    _timerLongPressStartDuration = _turnTimerDurationSeconds;
-    setState(() => _timerNeedleVisible = true);
-  }
-
-  void _updateTimerAdjustment(LongPressMoveUpdateDetails details) {
-    _adjustTimerByDx(details.offsetFromOrigin.dx);
-  }
-
-  void _adjustTimerByDx(double dx) {
-    final multiplier = math
-        .pow(2, -dx / 78)
-        .toDouble();
-    final next = (_timerLongPressStartDuration * multiplier)
-        .clamp(10.0, 300.0)
-        .toDouble();
-    final progress = _turnTimerProgress;
+  // The needle follows the absolute finger angle, not horizontal drag
+  // distance. Reaching an end stop and keeping the finger there extends the
+  // logarithmic range until its actual minimum or maximum is reached.
+  void _beginNeedleAdjustment(_NeedleToy toy, Offset finger) {
+    _needleHoldTimer?.cancel();
+    _adjustingNeedleToy = toy;
+    _needleHeldEdge = 0;
+    _needleEdgeReachedAt = null;
+    _needleLastHoldTick = null;
     setState(() {
-      _turnTimerDurationSeconds = next;
-      if (_turnTimerEndsAt != null && progress != null) {
-        _turnTimerActiveDurationSeconds = next;
-        _turnTimerEndsAt = DateTime.now().add(
-          Duration(milliseconds: (next * 1000 * progress).round()),
-        );
+      if (toy == _NeedleToy.turnTimer) {
+        _timerNeedleVisible = true;
+      } else {
+        _redSweepNeedleVisible = true;
+      }
+    });
+    _needleHoldTimer = Timer.periodic(
+      const Duration(milliseconds: 80),
+      _tickNeedleEndHold,
+    );
+    _updateNeedleFromFinger(toy, finger);
+  }
+
+  double _needleCenterSeconds(_NeedleToy toy) =>
+      toy == _NeedleToy.turnTimer
+          ? ToyNeedleDial.timerCenterSeconds
+          : ToyNeedleDial.sweepCenterSeconds;
+
+  double _needleSeconds(_NeedleToy toy) =>
+      toy == _NeedleToy.turnTimer
+          ? _turnTimerDurationSeconds
+          : _redSweepPeriodSeconds;
+
+  void _setNeedleSeconds(_NeedleToy toy, double next) {
+    final minimum = toy == _NeedleToy.turnTimer ? 10.0 : 2.0;
+    final maximum = toy == _NeedleToy.turnTimer ? 300.0 : 60.0;
+    final clamped = next.clamp(minimum, maximum).toDouble();
+    if (_needleSeconds(toy) == clamped) return;
+    setState(() {
+      if (toy == _NeedleToy.redSweep) {
+        _redSweepPeriodSeconds = clamped;
+      } else {
+        final progress = _turnTimerProgress;
+        _turnTimerDurationSeconds = clamped;
+        if (_turnTimerEndsAt != null && progress != null) {
+          _turnTimerActiveDurationSeconds = clamped;
+          _turnTimerEndsAt = DateTime.now().add(
+            Duration(milliseconds: (clamped * 1000 * progress).round()),
+          );
+        }
       }
     });
   }
 
-  void _endTimerAdjustment(LongPressEndDetails details) {
-    _finishTimerAdjustment();
+  void _updateNeedleFromFinger(_NeedleToy toy, Offset finger) {
+    if (_adjustingNeedleToy != toy) return;
+    final fraction = ToyNeedleDial.fractionForFinger(finger);
+    if (fraction == null) {
+      _needleHeldEdge = 0;
+      _needleEdgeReachedAt = null;
+      return;
+    }
+    final edge = fraction <= ToyNeedleDial.edgeThreshold
+        ? -1
+        : fraction >= 1 - ToyNeedleDial.edgeThreshold
+        ? 1
+        : 0;
+    final center = _needleCenterSeconds(toy);
+    if (edge == 0) {
+      _needleHeldEdge = 0;
+      _needleEdgeReachedAt = null;
+      _setNeedleSeconds(toy, ToyNeedleDial.secondsForFraction(fraction, center));
+      return;
+    }
+
+    if (edge != _needleHeldEdge) {
+      _needleHeldEdge = edge;
+      final now = DateTime.now();
+      _needleEdgeReachedAt = now;
+      _needleLastHoldTick = now;
+      final endValue = ToyNeedleDial.secondsForFraction(
+        edge == -1 ? 0 : 1,
+        center,
+      );
+      final current = _needleSeconds(toy);
+      // Do not destroy an already extended setting just because the finger
+      // landed on the corresponding end stop again.
+      final beyondEnd = edge == -1 ? current > endValue : current < endValue;
+      if (!beyondEnd) _setNeedleSeconds(toy, endValue);
+    }
   }
 
-  void _finishTimerAdjustment() {
-    setState(() => _timerNeedleVisible = false);
-    unawaited(_saveTurnTimerDuration());
+  void _tickNeedleEndHold(Timer timer) {
+    final toy = _adjustingNeedleToy;
+    final started = _needleEdgeReachedAt;
+    if (toy == null || started == null || _needleHeldEdge == 0 || !mounted) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = _needleLastHoldTick ?? now;
+    _needleLastHoldTick = now;
+    if (now.difference(started) < const Duration(milliseconds: 350)) return;
+    final elapsed = now.difference(last).inMicroseconds / 1000000;
+    _setNeedleSeconds(
+      toy,
+      ToyNeedleDial.extendAtEdge(
+        _needleSeconds(toy),
+        faster: _needleHeldEdge == 1,
+        elapsedSeconds: elapsed,
+        minimumSeconds: toy == _NeedleToy.turnTimer ? 10 : 2,
+        maximumSeconds: toy == _NeedleToy.turnTimer ? 300 : 60,
+      ),
+    );
+  }
+
+  void _finishNeedleAdjustment(_NeedleToy toy) {
+    if (_adjustingNeedleToy != toy) return;
+    _needleHoldTimer?.cancel();
+    _needleHoldTimer = null;
+    _adjustingNeedleToy = null;
+    _needleHeldEdge = 0;
+    _needleEdgeReachedAt = null;
+    _needleLastHoldTick = null;
+    setState(() {
+      if (toy == _NeedleToy.turnTimer) {
+        _timerNeedleVisible = false;
+      } else {
+        _redSweepNeedleVisible = false;
+      }
+    });
+    if (toy == _NeedleToy.turnTimer) {
+      unawaited(_saveTurnTimerDuration());
+    } else {
+      unawaited(_saveRedSweepPeriod());
+    }
     _scheduleSave();
   }
 
-  void _cancelTimerAdjustment() {
-    if (!_timerNeedleVisible) return;
-    setState(() => _timerNeedleVisible = false);
-    unawaited(_saveTurnTimerDuration());
-    _scheduleSave();
-  }
+  void _beginTimerAdjustment(LongPressStartDetails details) =>
+      _beginNeedleAdjustment(_NeedleToy.turnTimer, details.localPosition);
 
-  void _beginRedSweepAdjustment(LongPressStartDetails details) {
-    _redSweepLongPressStartPeriod = _redSweepPeriodSeconds;
-    setState(() => _redSweepNeedleVisible = true);
-  }
+  void _updateTimerAdjustment(LongPressMoveUpdateDetails details) =>
+      _updateNeedleFromFinger(_NeedleToy.turnTimer, details.localPosition);
 
-  void _updateRedSweepAdjustment(LongPressMoveUpdateDetails details) {
-    final multiplier = math
-        .pow(2, -details.offsetFromOrigin.dx / 78)
-        .toDouble();
-    final next = (_redSweepLongPressStartPeriod * multiplier)
-        .clamp(2.0, 60.0)
-        .toDouble();
-    setState(() => _redSweepPeriodSeconds = next);
-  }
+  void _endTimerAdjustment(LongPressEndDetails details) =>
+      _finishNeedleAdjustment(_NeedleToy.turnTimer);
 
-  void _endRedSweepAdjustment(LongPressEndDetails details) {
-    setState(() => _redSweepNeedleVisible = false);
-    unawaited(_saveRedSweepPeriod());
-    _scheduleSave();
-  }
+  void _cancelTimerAdjustment() =>
+      _finishNeedleAdjustment(_NeedleToy.turnTimer);
 
-  void _cancelRedSweepAdjustment() {
-    if (!_redSweepNeedleVisible) return;
-    setState(() => _redSweepNeedleVisible = false);
-    unawaited(_saveRedSweepPeriod());
-    _scheduleSave();
-  }
+  void _beginRedSweepAdjustment(LongPressStartDetails details) =>
+      _beginNeedleAdjustment(_NeedleToy.redSweep, details.localPosition);
+
+  void _updateRedSweepAdjustment(LongPressMoveUpdateDetails details) =>
+      _updateNeedleFromFinger(_NeedleToy.redSweep, details.localPosition);
+
+  void _endRedSweepAdjustment(LongPressEndDetails details) =>
+      _finishNeedleAdjustment(_NeedleToy.redSweep);
+
+  void _cancelRedSweepAdjustment() =>
+      _finishNeedleAdjustment(_NeedleToy.redSweep);
 
   void _toggleOverlayToy(_ToyKind toy) {
     setState(() {
@@ -4010,6 +4103,16 @@ class _BoardScreenState extends State<BoardScreen>
     return null;
   }
 
+  bool _footprintAtGlobalPosition(Offset globalPosition) {
+    final board = _boardInputKey.currentContext?.findRenderObject();
+    if (board is! RenderBox || !board.hasSize) return false;
+    final point = board.globalToLocal(globalPosition);
+    if (!board.size.contains(point)) return false;
+    // The visible polygon, not the gesture halo or a rectangular button
+    // boundary, decides whether a toy control yields to the footprint.
+    return _exactHit(_toPhysical(point)) != null;
+  }
+
   void _handleDoubleTapDown(TapDownDetails details) {
     if (_creditsVisible) return;
     final point = _toPhysical(details.localPosition);
@@ -4675,13 +4778,13 @@ class _BoardScreenState extends State<BoardScreen>
         .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
     final name = cleaned.isEmpty ? 'lighthouse-table' : cleaned;
-    final saved = await FileSaver.instance.saveAs(
+    await FileSaver.instance.saveFile(
       name: name,
       bytes: Uint8List.fromList(utf8.encode(raw)),
-      fileExtension: 'json',
+      ext: 'json',
       mimeType: MimeType.json,
     );
-    if (!mounted || saved == null) return;
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('Table JSON saved.'))));
   }
@@ -6141,7 +6244,7 @@ class _BoardScreenState extends State<BoardScreen>
               Semantics(
                 button: true,
                 label:
-                    'Turn Timer. Hold and drag left or right to adjust speed.',
+                    'Turn Timer. Hold, aim the needle, or hold an end to extend its range.',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _startTurnTimer,
@@ -6150,19 +6253,22 @@ class _BoardScreenState extends State<BoardScreen>
                   onLongPressEnd: _endTimerAdjustment,
                   onLongPressCancel: _cancelTimerAdjustment,
                   onHorizontalDragStart: _desktopPointerPlatform
-                      ? (_) {
-                          _desktopTimerDragDx = 0;
-                          _startTimerAdjustment();
-                        }
+                      ? (details) => _beginNeedleAdjustment(
+                          _NeedleToy.turnTimer,
+                          details.localPosition,
+                        )
                       : null,
                   onHorizontalDragUpdate: _desktopPointerPlatform
-                      ? (details) {
-                          _desktopTimerDragDx += details.delta.dx;
-                          _adjustTimerByDx(_desktopTimerDragDx);
-                        }
+                      ? (details) => _updateNeedleFromFinger(
+                          _NeedleToy.turnTimer,
+                          details.localPosition,
+                        )
                       : null,
                   onHorizontalDragEnd: _desktopPointerPlatform
-                      ? (_) => _finishTimerAdjustment()
+                      ? (_) => _finishNeedleAdjustment(_NeedleToy.turnTimer)
+                      : null,
+                  onHorizontalDragCancel: _desktopPointerPlatform
+                      ? () => _finishNeedleAdjustment(_NeedleToy.turnTimer)
                       : null,
                   child: SizedBox(
                     width: 40,
@@ -6185,6 +6291,7 @@ class _BoardScreenState extends State<BoardScreen>
                       child: CustomPaint(
                         painter: _TimerNeedlePainter(
                           durationSeconds: _turnTimerDurationSeconds,
+                          centerSeconds: ToyNeedleDial.timerCenterSeconds,
                         ),
                       ),
                     ),
@@ -6208,7 +6315,7 @@ class _BoardScreenState extends State<BoardScreen>
               Semantics(
                 button: true,
                 label:
-                    'Red Sweep. Hold and drag left or right to adjust speed.',
+                    'Red Sweep. Hold, aim the needle, or hold an end to extend its range.',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _activateToy(toy),
@@ -6216,6 +6323,24 @@ class _BoardScreenState extends State<BoardScreen>
                   onLongPressMoveUpdate: _updateRedSweepAdjustment,
                   onLongPressEnd: _endRedSweepAdjustment,
                   onLongPressCancel: _cancelRedSweepAdjustment,
+                  onHorizontalDragStart: _desktopPointerPlatform
+                      ? (details) => _beginNeedleAdjustment(
+                          _NeedleToy.redSweep,
+                          details.localPosition,
+                        )
+                      : null,
+                  onHorizontalDragUpdate: _desktopPointerPlatform
+                      ? (details) => _updateNeedleFromFinger(
+                          _NeedleToy.redSweep,
+                          details.localPosition,
+                        )
+                      : null,
+                  onHorizontalDragEnd: _desktopPointerPlatform
+                      ? (_) => _finishNeedleAdjustment(_NeedleToy.redSweep)
+                      : null,
+                  onHorizontalDragCancel: _desktopPointerPlatform
+                      ? () => _finishNeedleAdjustment(_NeedleToy.redSweep)
+                      : null,
                   child: SizedBox(
                     width: 40,
                     height: 40,
@@ -6237,6 +6362,7 @@ class _BoardScreenState extends State<BoardScreen>
                       child: CustomPaint(
                         painter: _TimerNeedlePainter(
                           durationSeconds: _redSweepPeriodSeconds,
+                          centerSeconds: ToyNeedleDial.sweepCenterSeconds,
                         ),
                       ),
                     ),
@@ -6413,6 +6539,7 @@ class _BoardScreenState extends State<BoardScreen>
           child: IgnorePointer(
             ignoring: _remoteDisplayInputBlocked,
             child: Listener(
+              key: _boardInputKey,
               onPointerDown: _onPointerDown,
               onPointerMove: _onPointerMove,
               onPointerUp: _onPointerUp,
@@ -6691,7 +6818,10 @@ class _BoardScreenState extends State<BoardScreen>
               alignment: Alignment.bottomRight,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: _toyControls(),
+                child: FootprintPriorityHitTest(
+                  isFootprintAtGlobalPosition: _footprintAtGlobalPosition,
+                  child: _toyControls(),
+                ),
               ),
             ),
           ),
@@ -6798,9 +6928,13 @@ class _MenuCirclePainter extends CustomPainter {
 }
 
 class _TimerNeedlePainter extends CustomPainter {
-  const _TimerNeedlePainter({required this.durationSeconds});
+  const _TimerNeedlePainter({
+    required this.durationSeconds,
+    required this.centerSeconds,
+  });
 
   final double durationSeconds;
+  final double centerSeconds;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -6809,14 +6943,23 @@ class _TimerNeedlePainter extends CustomPainter {
       ..color = Colors.white54
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
-    final rect = Rect.fromCircle(center: center, radius: 32);
-    canvas.drawArc(rect, math.pi * 1.12, math.pi * 0.76, false, gauge);
-    final logSpeed = (math.log(30 / durationSeconds) / math.ln2).clamp(
-      -1.5,
-      1.5,
+    final rect = Rect.fromCircle(
+      center: center,
+      radius: ToyNeedleDial.painterRadius,
     );
-    final fraction = (logSpeed + 1.5) / 3;
-    final angle = math.pi * 1.12 + math.pi * 0.76 * fraction;
+    canvas.drawArc(
+      rect,
+      ToyNeedleDial.startAngle,
+      ToyNeedleDial.sweepAngle,
+      false,
+      gauge,
+    );
+    final fraction = ToyNeedleDial.fractionForSeconds(
+      durationSeconds,
+      centerSeconds,
+    );
+    final angle =
+        ToyNeedleDial.startAngle + ToyNeedleDial.sweepAngle * fraction;
     final tip = Offset(
       center.dx + math.cos(angle) * 27,
       center.dy + math.sin(angle) * 27,
@@ -6832,7 +6975,9 @@ class _TimerNeedlePainter extends CustomPainter {
     canvas.drawCircle(center, 2.2, Paint()..color = Colors.white);
     final label = TextPainter(
       text: TextSpan(
-        text: '${durationSeconds.round()}s',
+        text: durationSeconds < 10
+            ? '${durationSeconds.toStringAsFixed(1)}s'
+            : '${durationSeconds.round()}s',
         style: const TextStyle(color: Colors.white70, fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
@@ -6842,5 +6987,6 @@ class _TimerNeedlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TimerNeedlePainter oldDelegate) =>
-      oldDelegate.durationSeconds != durationSeconds;
+      oldDelegate.durationSeconds != durationSeconds ||
+      oldDelegate.centerSeconds != centerSeconds;
 }
