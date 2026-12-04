@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/pages.yml'
       - 'scripts/verify_web_publishing.py'
+      - 'scripts/browser-smoke/**'
       - 'web/**'
   workflow_dispatch:
 
@@ -55,7 +56,8 @@ jobs:
           if-no-files-found: error
 
   build:
-    runs-on: ubuntu-latest
+    # Playwright 1.58's browser binaries require this supported runner.
+    runs-on: ubuntu-24.04
     needs: html-compatibility
     if: always()
     steps:
@@ -75,6 +77,21 @@ jobs:
           path: build/web/html-experiment
       - name: Validate the published site and mark HTML experiment availability
         run: python3 scripts/verify_web_publishing.py build/web
+      # First collect actual renderer results without gating deployment.
+      # Once the cross-engine baseline is stable, failures can become blocking.
+      - name: Smoke-test full Lighthouse in Chromium and Safari WebKit
+        continue-on-error: true
+        run: |
+          npm install --no-save --no-package-lock --prefix scripts/browser-smoke playwright@1.58.2
+          scripts/browser-smoke/node_modules/.bin/playwright install --with-deps chromium webkit
+          node scripts/browser-smoke/smoke.cjs build/web
+      - name: Preserve cross-browser startup results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-browser-startup-results
+          path: browser-smoke-results.json
+          if-no-files-found: warn
       - name: Keep Abandoned Lighthouse isolated at the existing legacy URL
         run: mkdir -p build/web/legacy && cp legacy/index.html build/web/legacy/index.html
       - uses: actions/configure-pages@v5
