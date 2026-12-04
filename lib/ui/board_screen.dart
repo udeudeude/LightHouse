@@ -6918,9 +6918,13 @@ class _MenuCirclePainter extends CustomPainter {
 }
 
 class _TimerNeedlePainter extends CustomPainter {
-  const _TimerNeedlePainter({required this.durationSeconds});
+  const _TimerNeedlePainter({
+    required this.durationSeconds,
+    required this.centerSeconds,
+  });
 
   final double durationSeconds;
+  final double centerSeconds;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -6929,14 +6933,23 @@ class _TimerNeedlePainter extends CustomPainter {
       ..color = Colors.white54
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
-    final rect = Rect.fromCircle(center: center, radius: 32);
-    canvas.drawArc(rect, math.pi * 1.12, math.pi * 0.76, false, gauge);
-    final logSpeed = (math.log(30 / durationSeconds) / math.ln2).clamp(
-      -1.5,
-      1.5,
+    final rect = Rect.fromCircle(
+      center: center,
+      radius: ToyNeedleDial.painterRadius,
     );
-    final fraction = (logSpeed + 1.5) / 3;
-    final angle = math.pi * 1.12 + math.pi * 0.76 * fraction;
+    canvas.drawArc(
+      rect,
+      ToyNeedleDial.startAngle,
+      ToyNeedleDial.sweepAngle,
+      false,
+      gauge,
+    );
+    final fraction = ToyNeedleDial.fractionForSeconds(
+      durationSeconds,
+      centerSeconds,
+    );
+    final angle =
+        ToyNeedleDial.startAngle + ToyNeedleDial.sweepAngle * fraction;
     final tip = Offset(
       center.dx + math.cos(angle) * 27,
       center.dy + math.sin(angle) * 27,
@@ -6952,7 +6965,9 @@ class _TimerNeedlePainter extends CustomPainter {
     canvas.drawCircle(center, 2.2, Paint()..color = Colors.white);
     final label = TextPainter(
       text: TextSpan(
-        text: '${durationSeconds.round()}s',
+        text: durationSeconds < 10
+            ? '${durationSeconds.toStringAsFixed(1)}s'
+            : '${durationSeconds.round()}s',
         style: const TextStyle(color: Colors.white70, fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
@@ -6962,5 +6977,6 @@ class _TimerNeedlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TimerNeedlePainter oldDelegate) =>
-      oldDelegate.durationSeconds != durationSeconds;
+      oldDelegate.durationSeconds != durationSeconds ||
+      oldDelegate.centerSeconds != centerSeconds;
 }
