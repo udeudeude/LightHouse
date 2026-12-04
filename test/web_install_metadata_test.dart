@@ -39,20 +39,20 @@ void main() {
     expect(manifest.containsKey('icons'), isFalse);
 
     final index = File('web/index.html').readAsStringSync();
-    const manifestLink = 'rel="manifest" href="manifest.json?v=48"';
+    const manifestLink = 'rel="manifest" href="manifest.json?v=49"';
     const touchIcon =
         'rel="apple-touch-icon" sizes="180x180" '
         'href="icons/Icon-180.png"';
     expect(index, contains(manifestLink));
-    expect(index, contains('favicon.png?v=48'));
-    expect(index, contains('flutter_bootstrap.js?v=48'));
+    expect(index, contains('favicon.png?v=49'));
+    expect(index, contains('flutter_bootstrap.js?v=49'));
     expect(index, contains(touchIcon));
 
     final icon = File('web/icons/Icon-180.png');
     expect(_isCompletePng(icon), isTrue);
 
     final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
-    expect(bootstrap, contains("lighthouseBuildVersion = 'html-test-2'"));
+    expect(bootstrap, contains("lighthouseBuildVersion = 'html-test-3'"));
     expect(bootstrap, isNot(contains('canvasKitForceCpuOnly')));
     expect(bootstrap, isNot(contains('lighthousePrepareFreshRuntime')));
   });
