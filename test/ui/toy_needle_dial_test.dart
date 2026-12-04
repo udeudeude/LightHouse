@@ -4,8 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/ui/toy_needle_dial.dart';
 
 Offset fingerAt(double fraction, {double radius = 32}) {
-  final angle =
-      ToyNeedleDial.startAngle + ToyNeedleDial.sweepAngle * fraction;
+  final angle = ToyNeedleDial.startAngle + ToyNeedleDial.sweepAngle * fraction;
   return ToyNeedleDial.buttonCenter +
       Offset(math.cos(angle) * radius, math.sin(angle) * radius);
 }
@@ -31,14 +30,8 @@ void main() {
   });
 
   test('outside the arc clamps to its nearest end without wrapping', () {
-    expect(
-      ToyNeedleDial.fractionForFinger(const Offset(-70, -11)),
-      0,
-    );
-    expect(
-      ToyNeedleDial.fractionForFinger(const Offset(110, -11)),
-      1,
-    );
+    expect(ToyNeedleDial.fractionForFinger(const Offset(-70, -11)), 0);
+    expect(ToyNeedleDial.fractionForFinger(const Offset(110, -11)), 1);
   });
 
   test('timer and sweep needles use the same invertible logarithmic arc', () {
