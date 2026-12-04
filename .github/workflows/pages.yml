@@ -56,7 +56,8 @@ jobs:
           if-no-files-found: error
 
   build:
-    runs-on: ubuntu-latest
+    # Playwright 1.58's browser binaries require this supported runner.
+    runs-on: ubuntu-24.04
     needs: html-compatibility
     if: always()
     steps:
