@@ -3,7 +3,7 @@
 
 // HTML-renderer compatibility experiment: keep this boot script compatible
 // with older Safari JavaScript parsers, independently of Flutter's Dart code.
-var lighthouseBuildVersion = 'html-test-2';
+var lighthouseBuildVersion = 'html-test-3';
 var lighthouseBuilds = (_flutter.buildConfig && _flutter.buildConfig.builds) || [];
 
 for (var index = 0; index < lighthouseBuilds.length; index += 1) {
