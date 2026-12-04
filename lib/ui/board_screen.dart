@@ -31,6 +31,7 @@ import '../platform/motion_permission.dart';
 import 'board_painter.dart';
 import 'credits_overlay.dart';
 import 'dice_bubble.dart';
+import 'footprint_priority_hit_test.dart';
 import 'onboarding_overlay.dart';
 import 'remote_board_viewport.dart';
 import 'ripple_overlay.dart';
@@ -134,6 +135,7 @@ class _BoardScreenState extends State<BoardScreen>
 
   late final BoardController _controller;
   final BoardStore _store = BoardStore();
+  final GlobalKey _boardInputKey = GlobalKey();
 
   LightElement? _transformTarget;
   LightElement? _preciseTarget;
@@ -4010,6 +4012,16 @@ class _BoardScreenState extends State<BoardScreen>
     return null;
   }
 
+  bool _footprintAtGlobalPosition(Offset globalPosition) {
+    final board = _boardInputKey.currentContext?.findRenderObject();
+    if (board is! RenderBox || !board.hasSize) return false;
+    final point = board.globalToLocal(globalPosition);
+    if (!board.size.contains(point)) return false;
+    // The visible polygon, not the gesture halo or a rectangular button
+    // boundary, decides whether a toy control yields to the footprint.
+    return _exactHit(_toPhysical(point)) != null;
+  }
+
   void _handleDoubleTapDown(TapDownDetails details) {
     if (_creditsVisible) return;
     final point = _toPhysical(details.localPosition);
@@ -6409,6 +6421,7 @@ class _BoardScreenState extends State<BoardScreen>
           child: IgnorePointer(
             ignoring: _remoteDisplayInputBlocked,
             child: Listener(
+              key: _boardInputKey,
               onPointerDown: _onPointerDown,
               onPointerMove: _onPointerMove,
               onPointerUp: _onPointerUp,
@@ -6687,7 +6700,10 @@ class _BoardScreenState extends State<BoardScreen>
               alignment: Alignment.bottomRight,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: _toyControls(),
+                child: FootprintPriorityHitTest(
+                  isFootprintAtGlobalPosition: _footprintAtGlobalPosition,
+                  child: _toyControls(),
+                ),
               ),
             ),
           ),
