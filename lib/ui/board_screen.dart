@@ -6267,6 +6267,9 @@ class _BoardScreenState extends State<BoardScreen>
                   onHorizontalDragEnd: _desktopPointerPlatform
                       ? (_) => _finishNeedleAdjustment(_NeedleToy.turnTimer)
                       : null,
+                  onHorizontalDragCancel: _desktopPointerPlatform
+                      ? () => _finishNeedleAdjustment(_NeedleToy.turnTimer)
+                      : null,
                   child: SizedBox(
                     width: 40,
                     height: 40,
@@ -6334,6 +6337,9 @@ class _BoardScreenState extends State<BoardScreen>
                       : null,
                   onHorizontalDragEnd: _desktopPointerPlatform
                       ? (_) => _finishNeedleAdjustment(_NeedleToy.redSweep)
+                      : null,
+                  onHorizontalDragCancel: _desktopPointerPlatform
+                      ? () => _finishNeedleAdjustment(_NeedleToy.redSweep)
                       : null,
                   child: SizedBox(
                     width: 40,
