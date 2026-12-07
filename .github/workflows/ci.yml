@@ -26,7 +26,9 @@ jobs:
         run: |
           node --check web/graphics_compat.js
           node scripts/test_web_graphics.cjs
-      - name: Exercise Dilapidated Lighthouse board in simulated older Safari\n        run: node scripts/test_dilapidated.cjs\n      - name: Test web publishing and fallback integrity
+      - name: Exercise Dilapidated Lighthouse board in simulated older Safari
+        run: node scripts/test_dilapidated.cjs
+      - name: Test web publishing and fallback integrity
         run: python3 -m unittest discover -s scripts -p 'test_web_publishing.py'
       - run: flutter analyze
       - run: flutter test
