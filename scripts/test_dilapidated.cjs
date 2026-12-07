@@ -16,12 +16,14 @@ const events = Object.create(null);
 const saved = Object.create(null);
 const prompts = [];
 const copies = [];
-const drawing = {strokes:0, lines:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0};
 const canvasContext = {
   fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
   closePath(){}, fill(){}, stroke(){}, save(){}, restore(){},
-  translate(){}, rotate(){}
+  translate(){}, rotate(){},
+  arc(){drawing.circles++;},
+  bezierCurveTo(){drawing.curves++;}
 };
 const canvas = {
   width:0, height:0,
@@ -158,5 +160,46 @@ ui.grid.onchange();
 assert.ok(drawing.lines>0 && drawing.lines<6000,
   'Infinite hex grid must be visible and viewport bounded');
 assert.equal(exported().underlay,'infiniteHex');
+// Specialized game boards must draw actual geometry, round-trip to modern
+// Lighthouse underlay names, and provide genuine physical snap locations.
+const specialExpected = [
+  ['lunarInvaders1',2,0],
+  ['lunarInvaders2',4,0],
+  ['petalBattle',1,20],
+  ['volcano',0,0]
+];
+for(const [name, minCircles, minCurves] of specialExpected){
+  drawing.circles=0;drawing.curves=0;drawing.strokes=0;
+  ui.grid.value=name;
+  ui.grid.onchange();
+  assert.equal(exported().underlay,name,'underlay '+name+' must round-trip');
+  assert.equal(ui.unrendered.style.display,'none');
+  assert.ok(drawing.circles>=minCircles,'missing circle geometry on '+name);
+  assert.ok(drawing.curves>=minCurves,'missing petal geometry on '+name);
+  if(name==='volcano') assert.ok(drawing.strokes>=26,'missing Volcano 5x5 cells');
+}
+// A screen gesture within ten physical millimeters must snap to a moon
+// reference point; a nearby off-board point must not snap.
+ui.grid.value='lunarInvaders1';ui.grid.onchange();
+click('snap');
+function dragTo(mmX,mmY) {
+  const b=board(),shape=b.shapes[0],centerX=canvas.width/2+b.ox,centerY=canvas.height/2+b.oy;
+  canvas.onmousedown({clientX:centerX+shape.x*b.ppm,clientY:centerY+shape.y*b.ppm,shiftKey:false});
+  window.onmousemove({clientX:centerX+mmX*b.ppm,clientY:centerY+mmY*b.ppm});
+  window.onmouseup({clientX:centerX+mmX*b.ppm,clientY:centerY+mmY*b.ppm});
+  return board().shapes[0];
+}
+const atMoon=dragTo(4,3);
+assert.ok(Math.abs(atMoon.x)<.0001&&Math.abs(atMoon.y)<.0001,'one moon should snap to its center');
+const offMoon=dragTo(90,82);
+assert.ok(Math.abs(offMoon.x-90)<.001&&Math.abs(offMoon.y-82)<.001,'off-board positions must not snap');
+// Modern imports for new game underlays must remain visible and editable.
+const specialImport=exported();
+specialImport.underlay='petalBattle';
+prompts.push(JSON.stringify(specialImport));
+click('import');
+assert.equal(ui.grid.value,'petalBattle');
+assert.equal(ui.unrendered.style.display,'none');
+assert.equal(exported().underlay,'petalBattle');
 assert.ok(!('abandoned-lighthouse-v1' in saved));
 console.log('Dilapidated Lighthouse: interactions, data fidelity, saves and grids passed.');
