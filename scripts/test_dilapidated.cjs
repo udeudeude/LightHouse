@@ -103,6 +103,8 @@ assert.notEqual(JSON.stringify(board()),before);
 click('undo');
 assert.equal(JSON.stringify(board()),before);
 // Named boards are independent, and restored pieces retain kind and shape.
+canvas.onmousedown({clientX:160,clientY:240,shiftKey:false});
+window.onmouseup({clientX:160,clientY:240});
 click('kind'); // pyramid -> wedge
 click('flat');
 prompts.push('Snapshot A');
