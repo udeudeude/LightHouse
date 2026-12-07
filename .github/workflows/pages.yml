@@ -94,8 +94,14 @@ jobs:
           if-no-files-found: warn
       - name: Keep Abandoned Lighthouse isolated at the existing legacy URL
         run: mkdir -p build/web/legacy && cp legacy/index.html build/web/legacy/index.html
-      - name: Publish isolated Dilapidated Lighthouse compatibility laboratory
-        run: mkdir -p build/web/dilapidated && cp dilapidated/index.html dilapidated/board.html build/web/dilapidated/
+      - name: Publish and validate Dilapidated Lighthouse playable board
+        run: |
+          mkdir -p build/web/dilapidated
+          cp dilapidated/index.html dilapidated/board.html build/web/dilapidated/
+          test -s build/web/dilapidated/index.html
+          test -s build/web/dilapidated/board.html
+          grep -Fq 'href="board.html"' build/web/dilapidated/index.html
+          grep -Fq 'id="c"' build/web/dilapidated/board.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -112,3 +118,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check public playable board after deployment
+        run: |
+          url="${{ steps.deployment.outputs.page_url }}"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/" | grep -Fq 'href="board.html"'
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/board.html" | grep -Fq 'id="c"'
