@@ -133,10 +133,25 @@ assert.equal(out.title,'Imported full Lighthouse board');
 assert.equal(out.elements[0].id,'keep-this-id');
 assert.equal(out.tableData.favoriteElementId,'keep-this-id');
 assert.equal(out.tableData.sessionNotes,'Retain modern metadata');
+// Do not silently discard a modern underlay we cannot draw yet.
+const wheel=JSON.parse(JSON.stringify(out));
+wheel.underlay='wheel';
+prompts.push(JSON.stringify(wheel));
+click('import');
+assert.equal(exported().underlay,'wheel');
+assert.equal(ui.unrendered.style.display,'block');
+// A rejected oversized import must leave the current board intact.
+const beforeInvalid=JSON.stringify(board());
+const oversized=JSON.parse(JSON.stringify(wheel));
+oversized.elements=Array(301).fill(wheel.elements[0]);
+prompts.push(JSON.stringify(oversized));
+assert.throws(()=>click('import'),/Too many elements/);
+assert.equal(JSON.stringify(board()),beforeInvalid);
 drawing.strokes=0;
 ui.grid.value='martianHalf';
 ui.grid.onchange();
 assert.ok(drawing.strokes<=25, 'Finite grid must not draw thousands of cells');
+assert.equal(ui.unrendered.style.display,'none', 'Choosing a new layout replaces unsupported one');
 drawing.lines=0;
 ui.grid.value='infiniteHex';
 ui.grid.onchange();
