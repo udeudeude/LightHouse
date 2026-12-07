@@ -5,6 +5,12 @@ on:
   pull_request:
 
 jobs:
+  dilapidated-board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Dilapidated board interactions and data fidelity
+        run: node scripts/test_dilapidated.cjs
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:
