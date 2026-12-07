@@ -5,6 +5,12 @@ on:
   pull_request:
 
 jobs:
+  dilapidated-board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Dilapidated board interactions and data fidelity
+        run: node scripts/test_dilapidated.cjs
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:
@@ -26,8 +32,6 @@ jobs:
         run: |
           node --check web/graphics_compat.js
           node scripts/test_web_graphics.cjs
-      - name: Exercise Dilapidated Lighthouse board in simulated older Safari
-        run: node scripts/test_dilapidated.cjs
       - name: Test web publishing and fallback integrity
         run: python3 -m unittest discover -s scripts -p 'test_web_publishing.py'
       - run: flutter analyze
