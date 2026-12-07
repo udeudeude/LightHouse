@@ -1,10 +1,5 @@
 name: CI
 
-# Superseded commits on the same branch should not consume runner time.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 on:
   push:
   pull_request:
