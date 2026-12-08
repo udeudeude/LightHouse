@@ -101,6 +101,11 @@ async function main(){
  await pump();
  assert.equal(display.connected(),true);
  assert.equal(sockets[2].sent.some(m=>m.kind==='app'&&m.payload.kind==='hello'),true);
+ const firstPresenceCount=sockets[2].sent.filter(m=>m.kind==='presence').length;
+ sockets[2].receive({sender:'modern-controller',sequence:2,kind:'join',payload:{role:'controller'}});
+ await pump();
+ assert.equal(sockets[2].sent.filter(m=>m.kind==='presence').length,firstPresenceCount,
+  'repeated joins must not trigger an infinite presence/join ping-pong');
  display.close();
  assert.equal(intervals.size,0);
  console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, reconnect and cleanup passed.');
