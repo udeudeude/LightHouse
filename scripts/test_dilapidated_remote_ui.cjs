@@ -177,12 +177,12 @@ async function main(){
  assert.equal(messages.at(-1).kind,'proposal');
  assert.equal(messages.at(-1).payload.role,'controller');
  assert.equal(messages.at(-1).payload.state.title,'Edited by Controller');
- const afterProposal=messages.length;
+ const afterControllerProposal=messages.length;
  controller.callbacks.onApp('state',{role:'display',state:{
   format:'lighthouse-board',version:4,title:'Confirmed by Display',elements:[],structures:[]}});
  assert.equal(documentState.title,'Confirmed by Display');
  boardChanged();await fireTimers();
- assert.equal(messages.length,afterProposal,'acknowledged board state does not echo');
+ assert.equal(messages.length,afterControllerProposal,'acknowledged board state does not echo');
  nextSendFails=true;documentState.title='Retry Controller edit';
  boardChanged();await fireTimers();
  assert.match(controls.remoteStatus.textContent,/could not send board state/);
