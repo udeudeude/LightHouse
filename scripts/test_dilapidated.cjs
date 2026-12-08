@@ -257,8 +257,15 @@ context.localStorage.setItem=(key,value)=>{
 click('archiveDamagedNamed');
 assert.equal(saved[namedKey],'{"truncated":','archive write failure preserves original');
 assert.equal(saved[damagedNamedKey],undefined);
-context.localStorage.setItem=normalSet;
+context.localStorage.setItem=(key,value)=>{
+  if(key===namedKey&&value==='{}') throw Error('simulated reset quota');
+  normalSet.call(context.localStorage,key,value);
+};
 click('archiveDamagedNamed');
+assert.equal(saved[damagedNamedKey],'{"truncated":','archive succeeds despite reset failure');
+assert.equal(saved[namedKey],'{"truncated":','failed reset cannot lose current catalogue');
+context.localStorage.setItem=normalSet;
+click('archiveDamagedNamed'); // Retry with the same archive bytes is safe.
 assert.equal(saved[damagedNamedKey],'{"truncated":','raw corrupt index must be archived');
 assert.equal(saved[namedKey],'{}','only after archival can a fresh list be started');
 assert.match(ui.namedStatus.textContent,/archived/);
