@@ -544,6 +544,25 @@ async function run(name,engine,origin){
     });
     if(Object.values(controllerGate).some(value=>!value))
       throw Error('Real-board Controller seed gate failed: '+JSON.stringify(controllerGate));
+    const authoritativeUndo=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const seed=board.exportState();
+      seed.title='New authoritative remote board';
+      seed.elements[0].position.xMm+=9;
+      if(!board.applyProposal(seed,'seed'))return {error:'seed rejected'};
+      const after=JSON.stringify(board.exportState());
+      document.getElementById('undo').click();
+      const seedCannotUndo=JSON.stringify(board.exportState())===after;
+      const changed=JSON.parse(after);
+      changed.title='Another authoritative display update';
+      if(!board.applyProposal(changed,'state'))return {error:'state rejected'};
+      const current=JSON.stringify(board.exportState());
+      document.getElementById('undo').click();
+      return {seedCannotUndo,stateCannotUndo:JSON.stringify(board.exportState())===current};
+    });
+    if(!authoritativeUndo.seedCannotUndo||!authoritativeUndo.stateCannotUndo)
+      throw Error('Controller Undo can resurrect a stale local board: '+
+        JSON.stringify(authoritativeUndo));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
