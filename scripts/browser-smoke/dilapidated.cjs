@@ -99,13 +99,13 @@ async function run(name,engine,origin){
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
     await page.locator('#zendoToggle').click();
     if(!(await page.locator('#zendoLayer').isVisible()))throw Error('Zendo stones failed to open');
+    await page.locator('#close').click(); // Palette stays available over the board, not the settings panel.
     await page.locator('#zendoWhite').click();
     await page.locator('#zendoBlack').click();
     await page.locator('#zendoGreen').click();
     let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
       throw Error('Three Zendo stone colors were not saved in board snapshot');
-    await page.locator('#close').click();
     const stone=page.locator('.zendo-stone').last();
     const stoneBox=await stone.boundingBox();
     const oldFraction=zendo.stones[2].xFraction;
