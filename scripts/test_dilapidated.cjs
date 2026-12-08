@@ -58,8 +58,15 @@ const window = {
   innerWidth:320,innerHeight:480,
   addEventListener(name,fn){events['window:'+name]=fn;}
 };
+class FakeFileReader {
+  readAsText(file) {
+    if(file.fail){this.onerror();return;}
+    this.result=file.contents;
+    this.onload();
+  }
+}
 const context = {
-  window, document, Date:FakeDate,
+  window, document, Date:FakeDate, FileReader:FakeFileReader,
   setInterval(callback) { const id=++toyIntervalId;toyIntervals.set(id,callback);return id; },
   clearInterval(id) { toyIntervals.delete(id); },
   navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
@@ -329,4 +336,27 @@ assert.equal(exported().elements.length,countBeforeEntropy,
 click('entropy');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.equal(toyIntervals.size,0,'stopping toys must release the animation timer');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts and timed toys passed.');
+// Old Safari file picker opens a real board document with undo and preserves
+// the original board when the file is too large or cannot be parsed.
+const beforeFileImport=exported();
+const picked=JSON.parse(JSON.stringify(beforeFileImport));
+picked.title='Opened from local file';
+const pickedText=JSON.stringify(picked);
+ui.importFile.files=[{name:'pyramids.json',size:pickedText.length,contents:pickedText}];
+ui.importFile.onchange();
+assert.equal(exported().title,'Opened from local file');
+assert.match(ui.importStatus.textContent,/Opened pyramids\.json/);
+click('undo');
+assert.equal(exported().title,beforeFileImport.title);
+const beforeBadFile=JSON.stringify(board());
+ui.importFile.files=[{name:'bad.json',size:3,contents:'{x}'}];
+ui.importFile.onchange();
+assert.equal(JSON.stringify(board()),beforeBadFile,
+  'malformed file must not alter the board');
+assert.match(ui.importStatus.textContent,/Could not open file/);
+ui.importFile.files=[{name:'huge.json',size:1048577,contents:'{}'}];
+ui.importFile.onchange();
+assert.equal(JSON.stringify(board()),beforeBadFile,
+  'oversized file must not alter the board');
+assert.match(ui.importStatus.textContent,/exceeds 1 MiB/);
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys and file imports passed.');
