@@ -407,4 +407,38 @@ events.touchend({preventDefault(){},touches:[],
 snapped=exported().elements[0].headingDegrees;
 assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
   'two-finger rotation must snap at gesture completion');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, imports and rotation snapping passed.');
+// Modern Lighthouse can translate and rotate a selected piece simultaneously
+// using two fingers. This mode must preserve grouped transforms, snapping and undo.
+ui.grid.value='none';ui.grid.onchange();
+const combinedBefore=board(),combinedPiece=combinedBefore.shapes[0],cx=canvas.width/2+combinedBefore.ox+combinedPiece.x*combinedBefore.ppm,
+  cy=canvas.height/2+combinedBefore.oy+combinedPiece.y*combinedBefore.ppm;
+canvas.onmousedown({clientX:cx,clientY:cy,shiftKey:false});
+window.onmouseup({clientX:cx,clientY:cy});
+click('rotateMode'); // rotate -> combined translate+rotate
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: move + rotate');
+assert.equal(saved['dilapidated-gesture-mode-v1'],'2');
+const combinedStart=board().shapes[0];
+events.touchstart({preventDefault(){},touches:[
+  {clientX:cx-15,clientY:cy},{clientX:cx+15,clientY:cy}],
+  changedTouches:[]});
+events.touchmove({preventDefault(){},touches:[
+  {clientX:cx-5,clientY:cy+10},{clientX:cx+21,clientY:cy+27}],
+  changedTouches:[]});
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:cx-5,clientY:cy+10}]});
+const combinedAfter=board().shapes[0];
+assert.ok(combinedAfter.x>combinedStart.x+1,
+  'two-finger transformation should translate selected piece');
+assert.ok(combinedAfter.y>combinedStart.y+1,
+  'combined gesture should translate vertically');
+assert.ok(Math.abs(combinedAfter.angle-combinedStart.angle)>10,
+  'two-finger transformation should also rotate selected piece');
+assert.ok(Math.abs(combinedAfter.angle/30-Math.round(combinedAfter.angle/30))<1e-8,
+  'combined transform should honor 30 degree rotation snapping');
+click('undo');
+const undone=board().shapes[0];
+assert.ok(Math.abs(undone.x-combinedStart.x)<1e-8&&
+  Math.abs(undone.y-combinedStart.y)<1e-8&&
+  Math.abs(undone.angle-combinedStart.angle)<1e-8,
+  'combined translation+rotation must undo in one step');
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, imports and combined transforms passed.');
