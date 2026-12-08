@@ -1,0 +1,108 @@
+// Deterministic encrypted Remote presence/session tests against a stub relay.
+// No external broker, WebRTC or physical device is used.
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const crypto=require('node:crypto').webcrypto;
+let sockets=[],now=0,intervals=new Map(),timeouts=new Map(),statuses=[],apps=[];
+function eventLoopTimer(map,fn){let id=++now;map.set(id,fn);return id;}
+const root={Uint8Array,Promise,Array,crypto,
+ setInterval(fn){return eventLoopTimer(intervals,fn);},
+ clearInterval(id){intervals.delete(id);},
+ setTimeout(fn){return eventLoopTimer(timeouts,fn);},
+ clearTimeout(id){timeouts.delete(id);}};
+root.window=root;
+function mockWire(){
+ return {supported:()=>true,derive:code=>Promise.resolve({topic:'lighthouse/remote/v1/abcdefghijklmnop',code}),
+  seal:async function(session,envelope){return JSON.stringify(envelope);},
+  open:async function(session,envelope){try{return JSON.parse(envelope);}catch(e){return null;}}};
+}
+root.DilapidatedRemoteWire=mockWire();
+root.DilapidatedRemoteRelay={
+ connect(topic,callbacks){
+  assert.equal(topic,'lighthouse/remote/v1/abcdefghijklmnop');
+  let connected=false,closed=false;
+  const socket={
+   sent:[],callbacks,
+   start(){connected=true;callbacks.onStatus('connected');},
+   receive(envelope){callbacks.onMessage(JSON.stringify(envelope));},
+   end(){connected=false;callbacks.onStatus('disconnected');},
+   connected(){return connected&&!closed;},
+   publish(data){socket.sent.push(JSON.parse(data));return true;},
+   close(){closed=true;connected=false;}
+  };
+  sockets.push(socket);
+  callbacks.onStatus('connecting');return socket;
+ }
+};
+vm.runInNewContext(fs.readFileSync('dilapidated/remote-session.js','utf8'),root);
+const sessionModule=root.DilapidatedRemoteSession;
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+async function pump(){await flush();await flush();await flush();await flush();}
+async function main(){
+ assert.throws(()=>sessionModule.create('ABC234','observer'),/role/);
+ const controller=sessionModule.create('ABC234','controller',{
+  onStatus:s=>statuses.push(s),onApp:(kind,payload,sender)=>apps.push([kind,payload,sender])
+ });
+ await controller.ready;
+ assert.equal(controller.connected(),false);
+ assert.equal(sockets.length,1);
+ assert.equal(sockets[0].sent.length,0,'no message before MQTT subscription');
+ sockets[0].start();await pump();
+ const sent=sockets[0].sent;
+ assert.deepEqual(sent.map(m=>m.kind),['presence','join']);
+ assert.equal(sent[0].payload.role,'controller');
+ assert.equal(controller.status(),'waiting');
+ sockets[0].receive({sender:'modern-display',sequence:1,kind:'presence',
+  payload:{role:'display'}});
+ await pump();
+ assert.equal(controller.connected(),true);
+ assert.equal(controller.status(),'paired');
+ assert.ok(sent.some(m=>m.kind==='app'&&m.payload.kind==='hello'&&
+  m.payload.payload.role==='controller'),'new peer receives hello');
+ let before=apps.length;
+ sockets[0].receive({sender:'modern-display',sequence:2,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Example'}}}});
+ await pump();
+ assert.equal(apps.length,before+1);
+ assert.equal(apps.at(-1)[0],'seed');
+ sockets[0].receive({sender:'modern-display',sequence:2,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Replay'}}}});
+ await pump();
+ assert.equal(apps.length,before+1,'replayed message is ignored');
+ sockets[0].receive({sender:'modern-display',sequence:1,kind:'app',
+  payload:{kind:'state',payload:{}}});
+ await pump();
+ assert.equal(apps.length,before+1,'out-of-order message is ignored');
+ const application=await controller.sendApp('proposal',{role:'controller',state:{}});
+ assert.equal(application,true);
+ assert.equal(sent.at(-1).kind,'app');
+ assert.equal(sent.at(-1).payload.kind,'proposal');
+ const previous=sockets.length;
+ sockets[0].end();await pump();
+ assert.equal(controller.connected(),false);
+ assert.equal(timeouts.size,1,'disconnect schedules one bounded retry');
+ const fn=Array.from(timeouts.values())[0];timeouts.clear();fn();
+ assert.equal(sockets.length,previous+1);
+ sockets[1].start();await pump();
+ assert.equal(controller.status(),'waiting');
+ assert.deepEqual(sockets[1].sent.map(m=>m.kind),['presence','join']);
+ assert.equal(controller.connected(),false,'no stale peer after reconnect');
+ await controller.disconnect();await pump();
+ assert.equal(controller.status(),'closed');
+ assert.equal(controller.connected(),false);
+ assert.equal(timeouts.size,0);
+ assert.equal(intervals.size,0);
+ assert.ok(sockets[1].sent.some(m=>m.kind==='bye'));
+ const display=sessionModule.create('ABC234','display',{onStatus:s=>statuses.push('display: '+s)});
+ await display.ready;sockets[2].start();await pump();
+ assert.deepEqual(sockets[2].sent.map(m=>m.kind),['presence'],
+  'display waits for controller rather than announcing join');
+ sockets[2].receive({sender:'modern-controller',sequence:1,kind:'join',payload:{role:'controller'}});
+ await pump();
+ assert.equal(display.connected(),true);
+ assert.equal(sockets[2].sent.some(m=>m.kind==='app'&&m.payload.kind==='hello'),true);
+ display.close();
+ assert.equal(intervals.size,0);
+ console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, reconnect and cleanup passed.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
