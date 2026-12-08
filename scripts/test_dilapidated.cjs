@@ -136,17 +136,17 @@ assert.equal(out.title,'Imported full Lighthouse board');
 assert.equal(out.elements[0].id,'keep-this-id');
 assert.equal(out.tableData.favoriteElementId,'keep-this-id');
 assert.equal(out.tableData.sessionNotes,'Retain modern metadata');
-// Do not silently discard a modern underlay we cannot draw yet.
-const wheel=JSON.parse(JSON.stringify(out));
-wheel.underlay='wheel';
-prompts.push(JSON.stringify(wheel));
+// Do not silently discard a future underlay we cannot draw yet.
+const unknown=JSON.parse(JSON.stringify(out));
+unknown.underlay='futureBoardDesign';
+prompts.push(JSON.stringify(unknown));
 click('import');
-assert.equal(exported().underlay,'wheel');
+assert.equal(exported().underlay,'futureBoardDesign');
 assert.equal(ui.unrendered.style.display,'block');
 // A rejected oversized import must leave the current board intact.
 const beforeInvalid=JSON.stringify(board());
-const oversized=JSON.parse(JSON.stringify(wheel));
-oversized.elements=Array(301).fill(wheel.elements[0]);
+const oversized=JSON.parse(JSON.stringify(unknown));
+oversized.elements=Array(301).fill(unknown.elements[0]);
 prompts.push(JSON.stringify(oversized));
 assert.throws(()=>click('import'),/Too many elements/);
 assert.equal(JSON.stringify(board()),beforeInvalid);
@@ -211,6 +211,35 @@ for(const layout of moreLayouts){
   assert.ok(drawing.circles>=layout.minCircles,'missing geometry for '+layout.name);
   assert.ok(drawing.strokes>=layout.minRects,'missing cells for '+layout.name);
 }
+// The final four game underlays use their actual drawings and physical snap points.
+for(const layout of [
+  {name:'wheel',lines:40,circles:0,curves:0,labels:0},
+  {name:'sandships',lines:40,circles:5,curves:0,labels:0},
+  {name:'martianBackgammon',lines:10,circles:150,curves:4,labels:0},
+  {name:'worldWar5',lines:45,circles:18,curves:0,labels:6}
+]){
+  drawing.lines=0;drawing.circles=0;drawing.curves=0;drawing.labels=0;
+  ui.grid.value=layout.name;ui.grid.onchange();
+  assert.equal(exported().underlay,layout.name);
+  assert.equal(ui.unrendered.style.display,'none');
+  assert.ok(drawing.lines>=layout.lines,'missing route geometry for '+layout.name);
+  assert.ok(drawing.circles>=layout.circles,'missing node geometry for '+layout.name);
+  assert.ok(drawing.curves>=layout.curves,'missing curves for '+layout.name);
+  assert.ok(drawing.labels>=layout.labels,'missing labels for '+layout.name);
+}
+ui.grid.value='wheel';ui.grid.onchange();
+const wheelX=(236.159564-147.6495)*127/141.2275;
+const wheelY=(173.468715-146.4045)*127/141.2275;
+const atWheel=dragTo(wheelX+2,wheelY+2);
+assert.ok(Math.abs(atWheel.x-wheelX)<.001&&Math.abs(atWheel.y-wheelY)<.001,
+  'Wheel must snap to the reference region centroid');
+ui.grid.value='sandships';ui.grid.onchange();
+const atCity=dragTo(-57,-47);
+assert.equal(atCity.x,-58);assert.equal(atCity.y,-48);
+const importedWheel=exported();importedWheel.underlay='wheel';
+prompts.push(JSON.stringify(importedWheel));click('import');
+assert.equal(ui.grid.value,'wheel');
+assert.equal(ui.unrendered.style.display,'none');
 ui.grid.value='looneyLudo4';ui.grid.onchange();
 const ludoSnap=dragTo(55,53);
 assert.ok(Math.abs(ludoSnap.x-50.8)<.0001 && Math.abs(ludoSnap.y-50.8)<.0001,
