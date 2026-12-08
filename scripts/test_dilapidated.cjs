@@ -594,4 +594,67 @@ for(let k=1;k<=8;k++)window.onmousemove({clientX:20,clientY:70+k*12});
 window.onmouseup({clientX:20,clientY:166});
 assert.equal(exported().elements[0].illumination,fullBefore,
   'a nonclosed line must never count as encirclement');
+// Mixed-size collision and automatic wall-only nesting must match modern Lighthouse.
+function collisionScene({secondX=30, firstOutline=true, secondOutline=true, firstKind='pyramid'}={}) {
+  const shape=(id,x,size,outline,kind)=>({id,x,y:0,size,angle:0,outline,
+    flat:false,group:null,kind,face:'triangle',groupKind:'nest'});
+  const data=JSON.stringify({shapes:[
+    shape('small',0,0,firstOutline,firstKind),
+    shape('large',secondX,2,secondOutline,'pyramid')],
+    grid:'none',snap:false,ox:0,oy:0,checkerUnderlays:false,title:'Collision test'});
+  ui.importFile.files=[{size:data.length,contents:data}];
+  ui.importFile.onchange();
+  assert.equal(board().shapes.length,2,'collision fixture must load without losing pieces');
+}
+const collisionScale=Number(ui.ppm.value),collisionCenter=canvas.width/2;
+function moveCollisionSmall(mm) {
+  canvas.onmousedown({clientX:collisionCenter,clientY:canvas.height/2});
+  window.onmousemove({clientX:collisionCenter+mm*collisionScale,clientY:canvas.height/2});
+  window.onmouseup({clientX:collisionCenter+mm*collisionScale,clientY:canvas.height/2});
+}
+click('collision');
+collisionScene();
+moveCollisionSmall(30);
+let nested=board().shapes;
+assert.equal(nested[0].group,nested[1].group,
+  'overlapping different-size wall-only upright pyramids must automatically nest');
+assert.ok(nested[0].group&&nested[0].groupKind==='nest');
+assert.ok(Math.abs(nested[0].x-30)<1e-8&&Math.abs(nested[1].x-30)<1e-8,
+  'automatic nests align to the largest pyramid footprint');
+click('undo');
+nested=board().shapes;
+assert.equal(nested[0].group,null,'Undo must restore independent pieces');
+assert.ok(Math.abs(nested[0].x)<1e-8,'Undo must restore pre-drag position');
+click('redo');
+assert.equal(board().shapes[0].group,board().shapes[1].group,
+  'Redo must recreate automatic nesting');
+collisionScene({secondX:23,firstOutline:false,secondOutline:false});
+const collisionPixels=[];
+const formerTranslate=canvasContext.translate;
+canvasContext.translate=(x)=>collisionPixels.push(x);
+canvas.onmousedown({clientX:collisionCenter,clientY:canvas.height/2});
+window.onmousemove({clientX:collisionCenter+8*collisionScale,clientY:canvas.height/2});
+assert.ok(collisionPixels.slice(-2)[1]>collisionCenter+23*collisionScale+.2,
+  'mixed-size solid pieces should visibly push during the drag, not only after release');
+window.onmouseup({clientX:collisionCenter+8*collisionScale,clientY:canvas.height/2});
+canvasContext.translate=formerTranslate;
+assert.ok(board().shapes[1].x>23.1,'mixed-size solid footprints must push apart');
+assert.equal(board().shapes[1].group,null,'solid pieces must not auto-nest');
+click('undo');
+assert.ok(Math.abs(board().shapes[1].x-23)<1e-8,
+  'Undo must restore the pushed stationary piece with the moving piece');
+collisionScene({secondX:23,firstOutline:true,secondOutline:false});
+moveCollisionSmall(8);
+assert.ok(board().shapes[1].x>23.1,
+  'a wall-only footprint cannot pass through a solid larger pyramid');
+assert.equal(board().shapes[0].group,null);
+collisionScene({secondX:23,firstOutline:true,secondOutline:true,firstKind:'wedge'});
+moveCollisionSmall(8);
+assert.ok(board().shapes[1].x>23.1,
+  'wedges must collide instead of being treated as nestable pyramids');
+click('collision');
+collisionScene();
+moveCollisionSmall(30);
+assert.ok(board().shapes[0].group,
+  'wall-only automatic nesting should work even when collision pushing is disabled');
 console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo document compatibility and combined transforms passed.');
