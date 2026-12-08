@@ -43,6 +43,29 @@ async function run(name,engine,origin){
       const c=document.getElementById('c');
       return c&&c.width===window.innerWidth&&c.height===window.innerHeight;
     });
+    // At narrow-phone width all three essential controls must be visible
+    // and tappable without scrolling, rather than pushing Undo offscreen.
+    await page.setViewportSize({width:320,height:568});
+    const narrow=await page.evaluate(()=>{
+      const ids=['menu','undo','redo'];
+      return ids.map(id=>{
+        const r=document.getElementById(id).getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};
+      });
+    });
+    if(narrow.some(rect=>rect.left<0||rect.right>320||rect.width<40||rect.bottom>80))
+      throw Error('Main toolbar clips a control at 320-pixel width');
+    if(narrow[0].right>narrow[1].left+1||narrow[1].right>narrow[2].left+1)
+      throw Error('Responsive toolbar controls overlap');
+    await page.locator('#menu').click();
+    const panelBounds=await page.locator('#panel').boundingBox();
+    if(!panelBounds||panelBounds.x<0||panelBounds.x+panelBounds.width>320||
+        panelBounds.y+panelBounds.height>568||panelBounds.y<narrow[0].bottom)
+      throw Error('Settings panel clips or overlaps toolbar at narrow width');
+    if(await page.locator('#menu').getAttribute('aria-expanded')!=='true')
+      throw Error('Menu accessibility state does not reflect opening');
+    await page.locator('#close').click();
+    await page.setViewportSize({width:414,height:896});
     await page.locator('#menu').click();
     await page.locator('#add').click();
     let data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));

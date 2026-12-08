@@ -70,11 +70,15 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 
 ## Durable autosave recovery and storage errors, December 8
 
-- [ ] Implemented in the current recovery pull request (merge and deployment pending): on startup, an unreadable local autosave is preserved without an automatic overwrite; a blocking recovery panel offers restoration of the preceding board, copying the damaged data, or archiving the damaged bytes before beginning a blank board. Archival failure does not destroy the original. Existing namespaced storage keys and modern/legacy editions are unchanged.
-- [ ] Primary autosave write errors now produce a persistent visible warning; failures to write the *optional* previous-autosave backup do not prevent saving the current board and are separately disclosed. Node failure-injection coverage checks corrupted JSON, unusable backup, failed archiving, primary storage quota, backup quota, and read denial. CI integration and staged browser checks pending.
+- [x] [#101](https://github.com/udeudeude/LightHouse/pull/101) merged after successful CI, staged browser tests, Android and iOS builds. On startup, an unreadable local autosave is preserved without an automatic overwrite; a blocking recovery panel offers restoration of the preceding board, copying the damaged data, or archiving the damaged bytes before beginning a blank board. Archival failure does not destroy the original. Existing namespaced storage keys and modern/legacy editions are unchanged.
+- [x] Primary autosave write errors now produce a persistent visible warning; failures to write the *optional* previous-autosave backup do not prevent saving the current board and are separately disclosed. Node failure-injection coverage checks corrupted JSON, unusable backup, failed archiving, primary storage quota, backup quota, and read denial. CI and staged Chromium/WebKit checks passed in [run 48018810971](https://github.com/udeudeude/LightHouse/actions/runs/48018810971); the subsequent public main-branch publication is tracked separately.
 - [ ] Confirm recovery controls on genuine older Safari, including text selection from the copy prompt, localStorage quota behavior, and automatic restoration after a browser crash. No hardware compatibility claim without this evidence.
 
 ## Modern structure import integrity, December 8
 
 - [ ] A new import-validation change rejects duplicate or invalid element identifiers, malformed structures, repeated or missing structure members, unknown structure kinds and overlapping membership, rather than silently losing or reassigning pieces. A valid two-member structure must round-trip and Undo atomically. Deterministic tests were added; merging, staged browser verification and physical older-Safari acceptance remain pending.
 - [ ] Continue testing older board versions and rare malformed metadata, including genuine exported files. This safeguard intentionally rejects ambiguous documents rather than guessing how to repair them.
+
+## Narrow-screen toolbar and menu, December 8
+
+- [ ] The standalone board's fixed single-line toolbar previously clipped Undo/Redo at phone-width viewports. A compact flex layout now preserves accessible menu, Undo and Redo controls at 320 CSS pixels, clips only the long descriptive title, and bounds the scrollable settings panel beneath the toolbar. A Chromium/WebKit browser regression checks nonoverlapping touch targets, panel containment and expanded-menu accessibility state. Full staged publishing and genuine older-Safari hardware acceptance remain pending.
