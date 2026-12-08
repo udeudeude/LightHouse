@@ -1,0 +1,149 @@
+/* Encrypted Remote pairing and application messages for the lightweight board.
+ * Uses the same relay protocol as modern Lighthouse, with a relay-only
+ * transport. This module does not read board data or modify application UI.
+ * The caller must explicitly install its own state/interaction handling.
+ */
+(function(root){
+ 'use strict';
+ function randomToken(){
+  if(!root.crypto||!root.crypto.getRandomValues)throw Error('Cryptographic random values unavailable.');
+  var bytes=new Uint8Array(9),hex='';
+  root.crypto.getRandomValues(bytes);
+  for(var i=0;i<bytes.length;i++)hex+=('0'+bytes[i].toString(16)).slice(-2);
+  return hex;
+ }
+ function create(code,role,callbacks){
+  if(role!=='display'&&role!=='controller')throw Error('Remote role must be display or controller.');
+  callbacks=callbacks||{};
+  var wire=root.DilapidatedRemoteWire,relayModule=root.DilapidatedRemoteRelay;
+  if(!wire||!relayModule)throw Error('Encrypted Remote modules unavailable.');
+  if(!wire.supported())throw Error('This browser lacks Web Crypto for encrypted Remote.');
+  var closed=false,peer=false,ready=false,transport=null,secret=null,retry=null,announcer=null,
+   clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
+   highestBySender=Object.create(null),retryCount=0,phase='deriving';
+  function emit(status){
+   phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
+  }
+  function clearTimer(){
+   if(retry!==null){root.clearTimeout(retry);retry=null;}
+   if(announcer!==null){root.clearInterval(announcer);announcer=null;}
+  }
+  function scheduleRetry(){
+   if(closed||retry!==null)return;
+   var delay=Math.min(30000,1000*Math.pow(2,Math.min(retryCount,5)));
+   retryCount++;
+   retry=root.setTimeout(function(){retry=null;if(!closed)connect();},delay);
+  }
+  function sendSignal(kind,payload){
+   if(closed||!ready||!secret||!transport||!transport.connected())return Promise.resolve(false);
+   var message={sender:clientId,sequence:++sequence,kind:kind,payload:payload};
+   sending=sending.then(function(){
+    if(closed||!transport||!transport.connected())return false;
+    return wire.seal(secret,message).then(function(encoded){
+     return !closed&&transport&&transport.connected()?transport.publish(encoded):false;
+    });
+   }).catch(function(){
+    if(!closed)emit('encryption error');
+    return false;
+   });
+   return sending;
+  }
+  function announce(){
+   if(closed||!ready||!secret)return;
+   sendSignal('presence',{role:role});
+   if(role==='controller')sendSignal('join',{role:role});
+  }
+  function startAnnouncer(){
+   if(announcer!==null)root.clearInterval(announcer);
+   announce();
+   announcer=root.setInterval(function(){
+    if(peer||closed||!ready){root.clearInterval(announcer);announcer=null;}
+    else announce();
+   },1400);
+  }
+  function accept(message){
+   if(closed||!message||typeof message!=='object')return;
+   var sender=message.sender,n=message.sequence,kind=message.kind,payload=message.payload;
+   if(typeof sender!=='string'||sender.length<3||sender.length>128||sender===clientId||
+     typeof n!=='number'||n<1||n!==Math.floor(n)||
+     typeof kind!=='string'||!payload||typeof payload!=='object'||Array.isArray(payload))return;
+   var previous=highestBySender[sender]||0;
+   if(n<=previous)return;
+   highestBySender[sender]=n;
+   if(kind==='presence'||kind==='join'){
+    if(payload.role===role){emit('opposite roles required');return;}
+    if(payload.role!=='display'&&payload.role!=='controller')return;
+    if(!peer){
+     peer=true;
+     if(announcer!==null){root.clearInterval(announcer);announcer=null;}
+     emit('paired');
+     sendApp('hello',{role:role});
+    }
+    // A new peer may have missed our original advertisement.
+    if(kind==='join'&&role==='display')sendSignal('presence',{role:role});
+   }else if(kind==='app'){
+    var app=payload;
+    if(typeof app.kind!=='string'||!app.payload||
+       typeof app.payload!=='object'||Array.isArray(app.payload))return;
+    if(!peer){peer=true;emit('paired');}
+    if(callbacks.onApp)callbacks.onApp(app.kind,app.payload,sender);
+   }else if(kind==='bye'){
+    if(peer){peer=false;emit('waiting');startAnnouncer();}
+   }else if(kind==='multi'){
+    // Current lightweight transport is relay-only, even with one controller.
+    if(callbacks.onMulti)callbacks.onMulti();
+   }
+  }
+  function receive(value){
+   receiving=receiving.then(function(){
+    if(closed||!secret)return;
+    return wire.open(secret,value).then(accept);
+   }).catch(function(){/* Invalid authenticated payload is discarded. */});
+  }
+  function connect(){
+   if(closed||!secret||transport)return;
+   ready=false;peer=false;emit('connecting');
+   try{
+    transport=relayModule.connect(secret.topic,{
+     onStatus:function(status){
+      if(closed)return;
+      if(status==='connected'){
+       retryCount=0;ready=true;emit('waiting');startAnnouncer();
+      }else if(status==='disconnected'||status==='network error'||
+       status==='broker rejected connection'||status==='subscription rejected'){
+       ready=false;peer=false;
+       clearTimer();emit(status);
+       if(transport){var old=transport;transport=null;old.close();}
+       scheduleRetry();
+      }else if(!ready)emit(status);
+     },
+     onMessage:receive
+    });
+   }catch(e){transport=null;emit('connection unavailable');scheduleRetry();}
+  }
+  function sendApp(kind,payload){
+   if(typeof kind!=='string'||!payload||typeof payload!=='object'||Array.isArray(payload))
+    return Promise.reject(Error('Invalid Remote application message.'));
+   return sendSignal('app',{kind:kind,payload:payload});
+  }
+  function disconnect(){
+   if(closed)return Promise.resolve();
+   // Best effort: send before marking closed so peers can report departure.
+   return sendSignal('bye',{role:role}).then(function(){close();},function(){close();});
+  }
+  function close(){
+   if(closed)return;
+   closed=true;ready=false;peer=false;clearTimer();
+   if(transport){var last=transport;transport=null;last.close();}
+   emit('closed');
+  }
+  var started=wire.derive(code).then(function(value){
+   if(closed)return;
+   secret=value;connect();
+  },function(error){if(!closed){emit('unavailable');if(callbacks.onError)callbacks.onError(error);}});
+  return {ready:started,sendApp:sendApp,disconnect:disconnect,close:close,
+   connected:function(){return ready&&peer&&!closed;},
+   status:function(){return phase;},role:role};
+ }
+ root.DilapidatedRemoteSession={create:create};
+})(typeof window!=='undefined'?window:this);
