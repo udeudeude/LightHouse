@@ -315,6 +315,47 @@ async function run(name,engine,origin){
     const undoneCircle=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(undoneCircle.shapes[circleIndex].outline!==beforeCircle.shapes[circleIndex].outline)
       throw Error('Encirclement did not undo as one board action');
+    // Test rigid collision with a genuine Canvas, mouse, FileReader and
+    // localStorage in both current Chromium and WebKit browser engines.
+    // This still does NOT establish compatibility with older physical iPads.
+    await page.locator('#menu').click();
+    const member=(id,x,size,group)=>({id,x,y:0,size,angle:0,outline:true,
+      flat:false,group,kind:'pyramid',face:'triangle',groupKind:'nest'});
+    const conflicting={
+      shapes:[member('outside',0,1,null),member('medium',23,1,'existing'),
+        member('large',23,2,'existing')],
+      grid:'none',snap:false,ox:0,oy:0,title:'Browser rigid contact test'
+    };
+    await page.locator('#importFile').setInputFiles({
+      name:'rigid-contact.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(conflicting))
+    });
+    await page.waitForFunction(()=>{
+      const raw=localStorage.getItem('dilapidated-lighthouse-v1');
+      return raw&&JSON.parse(raw).title==='Browser rigid contact test';
+    });
+    await page.locator('#collision').click();
+    await page.locator('#close').click();
+    const contactScreen=await page.evaluate(()=>({
+      x:innerWidth/2,y:innerHeight/2,
+      ppm:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).ppm
+    }));
+    await page.mouse.move(contactScreen.x,contactScreen.y);
+    await page.mouse.down();
+    await page.mouse.move(contactScreen.x+8*contactScreen.ppm,contactScreen.y,{steps:3});
+    await page.mouse.up();
+    const contactAfter=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(contactAfter.shapes[0].group||
+      contactAfter.shapes[1].group!==contactAfter.shapes[2].group||
+      contactAfter.shapes[1].x<=30||
+      Math.abs(contactAfter.shapes[1].x-contactAfter.shapes[2].x)>.001)
+      throw Error('Complete-structure collision allowed duplicate-size nesting or split a rigid nest');
+    await page.locator('#undo').click();
+    const contactUndo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(Math.abs(contactUndo.shapes[0].x)>.001||
+      Math.abs(contactUndo.shapes[1].x-23)>.001||
+      Math.abs(contactUndo.shapes[2].x-23)>.001)
+      throw Error('Rigid group collision Undo failed to restore all original footprints');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

@@ -754,6 +754,69 @@ collisionScene();
 moveCollisionSmall(30);
 assert.ok(board().shapes[0].group,
   'wall-only automatic nesting should work even when collision pushing is disabled');
+// Test the complete structure when determining natural-nesting eligibility.
+function groupedCollisionScene(externalSize,memberSizes,memberOutline) {
+  const item=(id,x,size,outline,group)=>({id,x,y:0,size,angle:0,
+    outline,flat:false,group,kind:'pyramid',face:'triangle',groupKind:'nest'});
+  const shapes=[item('external',0,externalSize,true,null)];
+  for(let k=0;k<memberSizes.length;k++)
+    shapes.push(item('member-'+k,23,memberSizes[k],
+      memberOutline===undefined?true:memberOutline[k],'rigid-nest'));
+  const data=JSON.stringify({shapes,grid:'none',snap:false,ox:0,oy:0,
+    title:'Nested collision integrity'});
+  ui.importFile.files=[{size:data.length,contents:data}];
+  ui.importFile.onchange();
+}
+click('collision');
+groupedCollisionScene(1,[1,2]);
+moveCollisionSmall(8);
+let rigid=board().shapes;
+assert.equal(rigid[0].group,null,
+  'duplicate Medium size must prevent combining the two nests');
+assert.equal(rigid[1].group,rigid[2].group,
+  'a pushed existing nest must remain a rigid structure');
+assert.ok(rigid[1].x>30,
+  'pushing must clear both nested members, including the larger footprint');
+assert.ok(Math.abs(rigid[1].x-rigid[2].x)<1e-8,
+  'both nested members must translate by the same distance');
+click('undo');
+rigid=board().shapes;
+assert.ok(Math.abs(rigid[0].x)<1e-8&&Math.abs(rigid[1].x-23)<1e-8&&
+  Math.abs(rigid[2].x-23)<1e-8,
+  'one Undo must restore the full pre-push group');
+groupedCollisionScene(0,[1,2]);
+moveCollisionSmall(23);
+rigid=board().shapes;
+assert.ok(rigid.every(p=>p.group===rigid[0].group&&p.group),
+  'a valid three-size wall-only combination should still nest naturally');
+assert.ok(rigid.every(p=>Math.abs(p.x-23)<1e-8),
+  'a valid combined nest must align to the largest footprint');
+groupedCollisionScene(0,[1,2],[false,true]);
+moveCollisionSmall(8);
+rigid=board().shapes;
+assert.equal(rigid[0].group,null,
+  'a solid member anywhere in the target structure must prevent nesting');
+assert.ok(rigid[1].x>23&&Math.abs(rigid[1].x-rigid[2].x)<1e-8,
+  'mixed solidity must push the entire nest together');
+// Contact is transitive: first piece moves second, which moves third.
+const chainItems=[
+  {id:'chain-a',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
+  {id:'chain-b',x:23,y:0,size:2,angle:0,outline:false,flat:false,kind:'pyramid'},
+  {id:'chain-c',x:48,y:0,size:1,angle:0,outline:false,flat:false,kind:'pyramid'}
+];
+const chainText=JSON.stringify({shapes:chainItems,grid:'none',snap:false,ox:0,oy:0});
+ui.importFile.files=[{size:chainText.length,contents:chainText}];
+ui.importFile.onchange();
+moveCollisionSmall(8);
+rigid=board().shapes;
+assert.ok(rigid[1].x>23&&rigid[2].x>48,
+  'pushing through multiple contacts must propagate through the chain');
+click('undo');
+rigid=board().shapes;
+assert.ok(Math.abs(rigid[0].x)<1e-8&&Math.abs(rigid[1].x-23)<1e-8&&
+  Math.abs(rigid[2].x-48)<1e-8,
+  'chain pushing should be one atomic Undo action');
+click('collision');
 // Viewport culling must skip far-offscreen pieces without altering their saved data.
 const farFixture=JSON.stringify({shapes:[
   {id:'visible',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
