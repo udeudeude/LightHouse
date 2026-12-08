@@ -68,6 +68,13 @@ async function run(name,engine,origin){
     await page.setViewportSize({width:414,height:896});
     await page.locator('#menu').click();
     await page.locator('#add').click();
+    await page.locator('#diagnostics').click();
+    const paintReport=await page.locator('#diagnosticOutput').textContent();
+    if(!paintReport.includes('Visible pieces: 1')||
+       !paintReport.includes('Offscreen skipped: 0')||
+       !/Repaints this session: [1-9]/.test(paintReport)||
+       !paintReport.includes('Browser:'))
+      throw Error('Local performance report did not reflect visible board');
     let data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(!data||data.shapes.length!==1)throw Error('Adding a piece did not persist');
     await page.locator('#grid').selectOption('lunarInvaders1');

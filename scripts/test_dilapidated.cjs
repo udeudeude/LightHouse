@@ -28,12 +28,12 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0};
 const canvasContext = {
   fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
   closePath(){}, fill(){}, stroke(){}, save(){}, restore(){},
-  translate(){}, rotate(){},
+  translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
   bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
 };
@@ -696,4 +696,28 @@ collisionScene();
 moveCollisionSmall(30);
 assert.ok(board().shapes[0].group,
   'wall-only automatic nesting should work even when collision pushing is disabled');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo document compatibility and combined transforms passed.');
+// Viewport culling must skip far-offscreen pieces without altering their saved data.
+const farFixture=JSON.stringify({shapes:[
+  {id:'visible',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
+  {id:'hidden',x:4000,y:4000,size:2,angle:45,outline:false,flat:true,kind:'wedge',face:'rectangle'}],
+  grid:'none',snap:false,ox:0,oy:0,title:'Culling verification'});
+ui.importFile.files=[{size:farFixture.length,contents:farFixture}];
+ui.importFile.onchange();
+assert.equal(board().shapes.length,2,'offscreen pieces remain in saved board');
+const transformsBefore=drawing.transforms;
+click('diagnostics');
+assert.equal(drawing.transforms-transformsBefore,1,
+  'one onscreen piece should be painted, with the far-offscreen wedge culled');
+assert.match(ui.diagnosticOutput.textContent,/Visible pieces: 1/);
+assert.match(ui.diagnosticOutput.textContent,/Offscreen skipped: 1/);
+assert.match(ui.diagnosticOutput.textContent,/Repaints this session: [1-9]/);
+const edgeFixture=JSON.stringify({shapes:[
+  {id:'edge',x:200/Number(ui.ppm.value),y:0,size:2,angle:45,outline:false,
+    flat:true,kind:'wedge',face:'rectangle'}],grid:'none',ox:0,oy:0});
+ui.importFile.files=[{size:edgeFixture.length,contents:edgeFixture}];
+ui.importFile.onchange();
+const edgeBefore=drawing.transforms;
+click('diagnostics');
+assert.equal(drawing.transforms-edgeBefore,1,
+  'rotated flat wedge intersecting viewport edge must remain visible');
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo, culling and diagnostics passed.');

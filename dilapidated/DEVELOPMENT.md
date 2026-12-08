@@ -76,9 +76,14 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 
 ## Modern structure import integrity, December 8
 
-- [ ] A new import-validation change rejects duplicate or invalid element identifiers, malformed structures, repeated or missing structure members, unknown structure kinds and overlapping membership, rather than silently losing or reassigning pieces. A valid two-member structure must round-trip and Undo atomically. Deterministic tests were added; merging, staged browser verification and physical older-Safari acceptance remain pending.
+- [x] Merged [#102](https://github.com/udeudeude/LightHouse/pull/102) after CI, Android, iOS and staged web checks. Import validation rejects duplicate or invalid element identifiers, malformed structures, repeated or missing structure members, unknown structure kinds and overlapping membership, rather than silently losing or reassigning pieces. A valid two-member structure must round-trip and Undo atomically. Deterministic data-integrity tests passed; physical older-Safari acceptance remains pending.
 - [ ] Continue testing older board versions and rare malformed metadata, including genuine exported files. This safeguard intentionally rejects ambiguous documents rather than guessing how to repair them.
 
 ## Narrow-screen toolbar and menu, December 8
 
 - [ ] The standalone board's fixed single-line toolbar previously clipped Undo/Redo at phone-width viewports. A compact flex layout now preserves accessible menu, Undo and Redo controls at 320 CSS pixels, clips only the long descriptive title, and bounds the scrollable settings panel beneath the toolbar. A Chromium/WebKit browser regression checks nonoverlapping touch targets, panel containment and expanded-menu accessibility state. Full staged publishing and genuine older-Safari hardware acceptance remain pending.
+
+## Viewport visibility and diagnostic counters, December 8
+
+- [ ] A branch adds conservative bounding-radius culling for shapes outside the playable canvas, without deleting or changing their saved data. Flat rotated wedges use the full diagonal, not only the base width; Node regression tests check an offscreen wedge is skipped while a partly visible one is drawn. CI and live deployment remain to be verified.
+- [ ] A user-triggered, on-board diagnostics report shows browser version, screen size, device ratio, calibration, counts of visible and skipped pieces and per-paint timings. It is not uploaded and uses bounded counters rather than retaining frame histories. Actual old-iPad paint timings and ten-minute stability are unmeasured.
