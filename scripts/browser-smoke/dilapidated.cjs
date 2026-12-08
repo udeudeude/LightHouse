@@ -49,6 +49,52 @@ async function run(name,engine,origin){
     await page.reload({waitUntil:'load'});
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(data.shapes.length!==1||data.grid!=='lunarInvaders1')throw Error('Board did not survive reload');
+    // Exercise newer controls in actual Chromium and Safari WebKit, not only
+    // in the simulated Canvas test harness.
+    await page.locator('#menu').click();
+    await page.locator('#lightLottery').click();
+    if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
+      throw Error('Light Lottery did not start');
+    await page.locator('#stopLottery').click();
+    await page.locator('#timerSeconds').fill('10');
+    await page.locator('#timerSeconds').dispatchEvent('change');
+    await page.locator('#turnTimer').click();
+    if(!(await page.locator('#toyStatus').innerText()).includes('Turn Timer'))
+      throw Error('Turn Timer did not start');
+    await page.locator('#stopTurnTimer').click();
+    await page.locator('#redSweep').click();
+    if(!(await page.locator('#toyStatus').innerText()).includes('Red Sweep'))
+      throw Error('Red Sweep did not start');
+    await page.locator('#redSweep').click();
+    await page.locator('#rotationSnap').selectOption('30');
+    if(await page.evaluate(()=>localStorage.getItem('dilapidated-rotation-snap-v1'))!=='30')
+      throw Error('Rotation snapping preference did not persist');
+    const imported={
+      format:'lighthouse-board',version:4,title:'WebKit FileReader import',
+      underlay:'wheel',tableData:{},structures:[],
+      elements:[{id:'from-file',size:'small',pose:'upright',
+        position:{xMm:40,yMm:50},headingDegrees:0,illumination:'full',kind:'pyramid'}]
+    };
+    await page.locator('#importFile').setInputFiles({
+      name:'pyramids.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(imported))
+    });
+    await page.waitForFunction(()=>{
+      const raw=localStorage.getItem('dilapidated-lighthouse-v1');
+      return raw&&JSON.parse(raw).title==='WebKit FileReader import';
+    },null,{timeout:5000});
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(data.grid!=='wheel'||data.shapes.length!==1)
+      throw Error('FileReader import did not restore the requested board');
+    const beforeBadImport=JSON.stringify(data);
+    await page.locator('#importFile').setInputFiles({
+      name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{broken')
+    });
+    await page.waitForFunction(()=>document.getElementById('importStatus')
+      .textContent.includes('Could not open file'),null,{timeout:5000});
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(JSON.stringify(data)!==beforeBadImport)
+      throw Error('Invalid JSON file damaged the existing board');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

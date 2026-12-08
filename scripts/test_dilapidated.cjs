@@ -58,8 +58,15 @@ const window = {
   innerWidth:320,innerHeight:480,
   addEventListener(name,fn){events['window:'+name]=fn;}
 };
+class FakeFileReader {
+  readAsText(file) {
+    if(file.fail){this.onerror();return;}
+    this.result=file.contents;
+    this.onload();
+  }
+}
 const context = {
-  window, document, Date:FakeDate,
+  window, document, Date:FakeDate, FileReader:FakeFileReader,
   setInterval(callback) { const id=++toyIntervalId;toyIntervals.set(id,callback);return id; },
   clearInterval(id) { toyIntervals.delete(id); },
   navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
@@ -164,6 +171,26 @@ const oversized=JSON.parse(JSON.stringify(unknown));
 oversized.elements=Array(301).fill(unknown.elements[0]);
 prompts.push(JSON.stringify(oversized));
 assert.throws(()=>click('import'),/Too many elements/);
+assert.equal(JSON.stringify(board()),beforeInvalid);
+// Reject files that this older renderer cannot represent faithfully, and
+// reject geometry that would overflow an old WebKit Canvas transform.
+for(const [label,mutate] of [
+  ['future schema',d=>{d.version=999;}],
+  ['extreme coordinate',d=>{d.elements[0].position.xMm=1e12;}],
+  ['invalid heading',d=>{d.elements[0].headingDegrees='not-a-number';}],
+  ['unknown illumination',d=>{d.elements[0].illumination='future-glow';}]
+]){
+  const bad=JSON.parse(JSON.stringify(unknown));
+  mutate(bad);
+  prompts.push(JSON.stringify(bad));
+  assert.throws(()=>click('import'),/original board unchanged|Unsupported element/,
+    label+' must be rejected');
+  assert.equal(JSON.stringify(board()),beforeInvalid,label+' must not mutate board');
+}
+const badLegacy=JSON.parse(JSON.stringify(board()));
+badLegacy.shapes[0].angle='bad-angle';
+prompts.push(JSON.stringify(badLegacy));
+assert.throws(()=>click('import'),/Invalid saved piece/);
 assert.equal(JSON.stringify(board()),beforeInvalid);
 drawing.strokes=0;
 ui.grid.value='martianHalf';
@@ -329,4 +356,55 @@ assert.equal(exported().elements.length,countBeforeEntropy,
 click('entropy');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.equal(toyIntervals.size,0,'stopping toys must release the animation timer');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts and timed toys passed.');
+// Old Safari file picker opens a real board document with undo and preserves
+// the original board when the file is too large or cannot be parsed.
+const beforeFileImport=exported();
+const picked=JSON.parse(JSON.stringify(beforeFileImport));
+picked.title='Opened from local file';
+const pickedText=JSON.stringify(picked);
+ui.importFile.files=[{name:'pyramids.json',size:pickedText.length,contents:pickedText}];
+ui.importFile.onchange();
+assert.equal(exported().title,'Opened from local file');
+assert.match(ui.importStatus.textContent,/Opened pyramids\.json/);
+click('undo');
+assert.equal(exported().title,beforeFileImport.title);
+const beforeBadFile=JSON.stringify(board());
+ui.importFile.files=[{name:'bad.json',size:3,contents:'{x}'}];
+ui.importFile.onchange();
+assert.equal(JSON.stringify(board()),beforeBadFile,
+  'malformed file must not alter the board');
+assert.match(ui.importStatus.textContent,/Could not open file/);
+ui.importFile.files=[{name:'huge.json',size:1048577,contents:'{}'}];
+ui.importFile.onchange();
+assert.equal(JSON.stringify(board()),beforeBadFile,
+  'oversized file must not alter the board');
+assert.match(ui.importStatus.textContent,/exceeds 1 MiB/);
+// Rotation snapping is persistent and only applied after a rotation gesture.
+ui.rotationSnap.value='30';
+ui.rotationSnap.onchange();
+assert.equal(saved['dilapidated-rotation-snap-v1'],'30');
+const snapState=board(), snapPiece=snapState.shapes[0];
+const px=canvas.width/2+snapState.ox+snapPiece.x*snapState.ppm;
+const py=canvas.height/2+snapState.oy+snapPiece.y*snapState.ppm;
+canvas.onmousedown({clientX:px+10,clientY:py,shiftKey:true});
+window.onmousemove({clientX:px+7,clientY:py+7});
+window.onmouseup({clientX:px+7,clientY:py+7});
+let snapped=exported().elements[0].headingDegrees;
+assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
+  'desktop shift-drag must end at 30 degree increment');
+click('undo');
+assert.ok(Math.abs(exported().elements[0].headingDegrees-snapPiece.angle)<1e-8,
+  'rotation snap must be undoable');
+canvas.onmousedown({clientX:px,clientY:py,shiftKey:false});
+window.onmouseup({clientX:px,clientY:py});
+click('rotateMode');
+events.touchstart({preventDefault(){},touches:[
+  {clientX:px,clientY:py},{clientX:px+30,clientY:py}],changedTouches:[]});
+events.touchmove({preventDefault(){},touches:[
+  {clientX:px,clientY:py},{clientX:px+25,clientY:py+17}],changedTouches:[]});
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:px,clientY:py}]});
+snapped=exported().elements[0].headingDegrees;
+assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
+  'two-finger rotation must snap at gesture completion');
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, imports and rotation snapping passed.');
