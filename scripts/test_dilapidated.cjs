@@ -43,6 +43,8 @@ const canvas = {
   addEventListener(name, callback){events[name] = callback;}
 };
 const document = {
+  hidden:false,
+  addEventListener(name, callback){events['document:'+name]=callback;},
   body: {appendChild(){},removeChild(){}},
   createElement(){return {style:{},click(){}};},
   getElementById(id) {
@@ -1025,3 +1027,57 @@ assert.doesNotMatch(diagnosticText,/test failure 0/,
  'only the eight latest errors are retained');
 
 console.log('Dilapidated Lighthouse: diagnostics, toy integrity, and existing interaction regressions passed.');
+
+// Older Safari may freeze background pages or restore them from its back-forward
+// cache. Timed toys must preserve their deadlines and stop drawing in background.
+assert.equal(typeof events['document:visibilitychange'],'function');
+assert.equal(typeof events['window:pagehide'],'function');
+assert.equal(typeof events['window:pageshow'],'function');
+const backgroundFixture=JSON.stringify({shapes:[{
+  id:'background-toy',x:0,y:0,size:0,angle:0,outline:false,
+  flat:false,group:null,kind:'pyramid'
+}],grid:'none',ox:0,oy:0});
+ui.importFile.files=[{name:'background.json',size:backgroundFixture.length,
+  contents:backgroundFixture}];
+ui.importFile.onchange();
+click('turnTimer');
+click('entropy');
+assert.ok(toyIntervals.size>0,'live toys should have an active ticker');
+document.hidden=true;
+events['document:visibilitychange']();
+events['window:pagehide'](); // duplicate suspension must be idempotent
+assert.equal(toyIntervals.size,0,
+  'no interval may repaint when the page becomes hidden');
+advanceToys(65000);
+assert.equal(board().shapes.length,1,
+  'Entropy Delete must not remove pieces while Safari is in the background');
+document.hidden=false;
+events['window:pageshow']();
+events['document:visibilitychange'](); // duplicate resume must be idempotent
+assert.equal(toyIntervals.size,1,
+  'resume should restore exactly one ticker');
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 30s/,
+  'time elapsed in the background must not consume the turn timer');
+advanceToys(1000);
+assert.equal(board().shapes.length,1,
+  'a resumed entropy timer must not immediately delete a piece');
+advanceToys(29001);
+assert.equal(board().shapes.length,1,
+  'Entropy Delete must still animate before removal');
+advanceToys(1100);
+assert.equal(board().shapes.length,0,
+  'Entropy Delete resumes from its prior deadline after the tab returns');
+click('entropy');
+assert.equal(toyIntervals.size,0,
+  'turn timer and entropy ticker should clean up when toys finish');
+click('turnTimer');
+events['window:pagehide'](); // Safari back-forward cache, even without hidden flag
+assert.equal(toyIntervals.size,0);
+advanceToys(120000);
+events['window:pageshow']();
+assert.equal(toyIntervals.size,1);
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 30s/,
+  'pagehide/pageshow should preserve the timer through back-forward cache');
+click('stopTurnTimer');
+assert.equal(toyIntervals.size,0);
+console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
