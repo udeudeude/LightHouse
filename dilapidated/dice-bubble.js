@@ -1,0 +1,173 @@
+/* Lightweight ES5 Dice Bubble. Standalone so old WebKit can load it without Flutter.
+   Faces use the same numbering and symbols as lib/ui/dice_bubble.dart.
+   This intentionally does not simulate the full Flutter 3D physics renderer. */
+(function () {
+  'use strict';
+  var root = document.getElementById('diceBubble');
+  if (!root) return;
+  var facesNode = document.getElementById('diceFaces');
+  var statusNode = document.getElementById('diceStatus');
+  var toggle = document.getElementById('diceToggle');
+  var chooser = document.getElementById('diceChoice');
+  var key = 'dilapidated-dice-bubble-v1';
+  var options = [
+    ['standard','Regular D6',6], ['lightning','Lightning die',6],
+    ['pyramid','Pyramid die',6], ['treehouse','Treehouse die',6],
+    ['color','Color die',6], ['fate','Fudge / Fate die',6],
+    ['d4','D4',4], ['d8','D8',8], ['d10','D10',10],
+    ['dPercentile','Percentile D10',10], ['d12','D12',12], ['d20','D20',20]
+  ];
+  var byKind = {};
+  for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
+  var kinds=['standard'], results=[0], xFraction=.12, yFraction=.12, visible=false;
+  var timer=null, drag=null;
+  function el(id){ return document.getElementById(id); }
+  function finiteFraction(n){ return typeof n==='number' && isFinite(n) && n>=0 && n<=1; }
+  function save(){
+    try {
+      localStorage.setItem(key,JSON.stringify({
+        version:1,kinds:kinds,results:results,xFraction:xFraction,
+        yFraction:yFraction,visible:visible
+      }));
+    } catch(e) {} // Dice preferences must never break the board.
+  }
+  function restore(){
+    try {
+      var data=JSON.parse(localStorage.getItem(key)||'null');
+      if (!data || data.version!==1 || Object.prototype.toString.call(data.kinds)!=='[object Array]') return;
+      var parsed=[], values=[];
+      for(var i=0;i<data.kinds.length && parsed.length<3;i++){
+        var kind=data.kinds[i];
+        if(typeof kind!=='string' || !Object.prototype.hasOwnProperty.call(byKind,kind)) continue;
+        var raw=data.results && data.results[i];
+        parsed.push(kind);
+        values.push(typeof raw==='number' && raw%1===0 && raw>=0 && raw<byKind[kind][2] ? raw : 0);
+      }
+      if(parsed.length){ kinds=parsed; results=values; }
+      if(finiteFraction(data.xFraction)) xFraction=data.xFraction;
+      if(finiteFraction(data.yFraction)) yFraction=data.yFraction;
+      visible=data.visible===true;
+    }catch(e){}
+  }
+  function format(kind,face) {
+    if(kind==='dPercentile') return face===0?'00':String(face*10);
+    if(kind==='d10') return String((face+1)%10);
+    if(kind==='fate') return face<2?'+':face<4?'−':'·';
+    if(kind==='lightning') return ['⚡','⚛','◐','➜','▲▲','♻'][face];
+    if(kind==='pyramid') return ['S','M','L','S+M','S+L','M+L'][face];
+    if(kind==='treehouse') return ['AIM','DIG','HOP','SWAP','TIP','WILD'][face];
+    if(kind==='color') return ['Red','Orange','Yellow','Green','Blue','Purple'][face];
+    return String(face+1);
+  }
+  function faceClass(kind){return kind==='lightning'||kind==='treehouse'?'dice-face dice-dark':'dice-face';}
+  function render(){
+    while(facesNode.firstChild) facesNode.removeChild(facesNode.firstChild);
+    for(var i=0;i<kinds.length;i++){
+      var node=document.createElement('div'),kind=kinds[i],face=results[i];
+      node.className=faceClass(kind);
+      node.textContent=format(kind,face);
+      node.title=byKind[kind][1];
+      if(kind==='color'){
+        var colors=['#c62828','#d86b1d','#d5b82f','#28834a','#206bc1','#8746b5'];
+        node.style.backgroundColor=colors[face];
+        node.style.color=face===2?'#121212':'#fff';
+      }
+      facesNode.appendChild(node);
+    }
+    el('diceAdd').disabled=kinds.length>=3;
+    el('diceRemove').disabled=kinds.length<=1;
+    statusNode.textContent=kinds.length+' die'+(kinds.length===1?'':'s')+
+      ' • Tap Roll to randomize all faces.';
+  }
+  function place(){
+    var w=Math.max(0,(window.innerWidth||320)-(root.offsetWidth||260));
+    var h=Math.max(0,(window.innerHeight||480)-(root.offsetHeight||200));
+    root.style.left=Math.round(w*xFraction)+'px';
+    root.style.top=Math.round(h*yFraction)+'px';
+  }
+  function setVisible(value){
+    visible=!!value;
+    root.style.display=visible?'block':'none';
+    toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+    if(visible){render();place();}
+    if(!visible)stopRoll();
+    save();
+  }
+  function stopRoll(){
+    if(timer!==null){clearInterval(timer);timer=null;save();}
+    el('diceRoll').disabled=false;
+  }
+  function toss(){
+    for(var i=0;i<kinds.length;i++) results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
+    render();
+  }
+  function roll(){
+    stopRoll();
+    toss();
+    save(); // retain results even if an old tablet suspends animation
+    var ticks=0;
+    el('diceRoll').disabled=true;
+    statusNode.textContent='Rolling…';
+    timer=setInterval(function(){
+      toss();
+      ticks++;
+      if(ticks>=8)stopRoll();
+      else statusNode.textContent='Rolling…';
+    },85);
+  }
+  function startDrag(px,py){
+    stopRoll();
+    drag={x:px,y:py,left:root.offsetLeft,top:root.offsetTop};
+  }
+  function dragTo(px,py){
+    if(!drag)return;
+    var w=Math.max(0,(window.innerWidth||320)-(root.offsetWidth||260));
+    var h=Math.max(0,(window.innerHeight||480)-(root.offsetHeight||200));
+    var x=Math.max(0,Math.min(w,drag.left+px-drag.x));
+    var y=Math.max(0,Math.min(h,drag.top+py-drag.y));
+    root.style.left=Math.round(x)+'px';
+    root.style.top=Math.round(y)+'px';
+    xFraction=w?x/w:0;
+    yFraction=h?y/h:0;
+  }
+  function stopDrag(){if(drag){drag=null;save();}}
+  var header=el('diceHeader');
+  header.onmousedown=function(e){
+    if(e.target && e.target.id==='diceClose')return;
+    startDrag(e.clientX,e.clientY);if(e.preventDefault)e.preventDefault();
+  };
+  document.addEventListener('mousemove',function(e){if(drag)dragTo(e.clientX,e.clientY);},false);
+  document.addEventListener('mouseup',stopDrag,false);
+  header.addEventListener('touchstart',function(e){
+    if(e.target && e.target.id==='diceClose')return;
+    if(e.touches.length===1){startDrag(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}
+  },false);
+  document.addEventListener('touchmove',function(e){
+    if(drag && e.touches.length===1){dragTo(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}
+  },false);
+  document.addEventListener('touchend',function(e){if(drag && !e.touches.length)stopDrag();},false);
+  document.addEventListener('touchcancel',stopDrag,false);
+  el('diceRoll').onclick=roll;
+  el('diceClose').onclick=function(){setVisible(false);};
+  el('diceAdd').onclick=function(){
+    var kind=chooser.value;
+    if(kinds.length>=3 || !Object.prototype.hasOwnProperty.call(byKind,kind))return;
+    stopRoll();kinds.push(kind);results.push(0);render();save();
+  };
+  el('diceRemove').onclick=function(){
+    if(kinds.length<=1)return;
+    stopRoll();kinds.pop();results.pop();render();save();
+  };
+  toggle.onclick=function(){setVisible(!visible);};
+  for(var i=0;i<options.length;i++){
+    var opt=document.createElement('option');
+    opt.value=options[i][0];opt.textContent=options[i][1];
+    chooser.appendChild(opt);
+  }
+  chooser.value='standard';
+  restore();
+  root.style.display=visible?'block':'none';
+  toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+  render();if(visible)place();
+  if(window.addEventListener)window.addEventListener('resize',function(){if(visible)place();},false);
+})();
