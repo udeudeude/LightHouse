@@ -100,6 +100,13 @@ async function run(name,engine,origin){
     await page.locator('#zendoToggle').click();
     if(!(await page.locator('#zendoLayer').isVisible()))throw Error('Zendo stones failed to open');
     await page.locator('#close').click(); // Palette stays available over the board, not the settings panel.
+    const trayUsable=await page.evaluate(()=>{
+      const a=document.querySelector('#zendoTray').getBoundingClientRect();
+      const b=document.querySelector('#toolbar').getBoundingClientRect();
+      const overlap=a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+      return a.width>0 && a.height>0 && a.top>=0 && a.bottom<=innerHeight && !overlap;
+    });
+    if(!trayUsable)throw Error('Zendo palette overlaps the toolbar or viewport');
     await page.locator('#zendoWhite').click();
     await page.locator('#zendoBlack').click();
     await page.locator('#zendoGreen').click();
