@@ -1005,6 +1005,145 @@ assert.ok(board().shapes.every(p=>p.group==='entropy-nest'),
  'one Undo restores both grouped pieces and their membership');
 click('entropy');
 
+// Manual nesting must respect actual hollow upright geometry; explicit stacks
+// may contain solid or repeated-size pieces without inventing natural nests.
+function manualFixture(shapes) {
+ const data=JSON.stringify({shapes,grid:'none',snap:false,ox:0,oy:0,title:'Manual grouping'});
+ ui.importFile.files=[{name:'manual-groups.json',size:data.length,contents:data}];
+ ui.importFile.onchange();
+ advanceToys(500);
+ canvas.onmousedown({clientX:160,clientY:240});
+ window.onmouseup({clientX:160,clientY:240});
+ assert.equal(board().shapes.length,shapes.length);
+}
+function manualPiece(id,size,outline=true,group=null,kind='pyramid',groupKind='nest') {
+ return {id,x:0,y:0,size,angle:0,outline,flat:false,group,kind,
+  face:'triangle',groupKind};
+}
+manualFixture([
+ manualPiece('group-medium',1),manualPiece('group-large',2),manualPiece('group-small',0)
+]);
+click('stack');
+let manualPieces=board().shapes;
+assert.equal(new Set(manualPieces.map(p=>p.group)).size,1,
+ 'three different-size hollow pyramids may be nested manually');
+assert.ok(manualPieces[0].group&&manualPieces.every(p=>p.groupKind==='nest'));
+click('undo');
+assert.ok(board().shapes.every(p=>!p.group),'manual nesting must be atomic Undo');
+click('redo');
+assert.ok(board().shapes.every(p=>p.group),'manual nesting must be atomic Redo');
+// Rotated polygon overlap counts even when centers are farther apart than
+// half the smaller pyramid's width (the previous false-negative heuristic).
+manualFixture([Object.assign(manualPiece('offset-large',2),{x:13}),manualPiece('offset-small',0)]);
+click('stack');
+assert.ok(board().shapes.every(p=>p.group&&p.group===board().shapes[0].group),
+ 'manual nesting must use actual footprint overlap, not center-distance alone');
+click('undo');
+assert.equal(board().shapes[0].group,null);
+manualFixture([manualPiece('same-size-a',1),manualPiece('same-size-b',1)]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'two pyramids of the same size must never manually form a nest');
+assert.match(ui.structureStatus.textContent,/No compatible/);
+manualFixture([manualPiece('solid-a',1),manualPiece('solid-b',2,false)]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'a solid member prevents manual nesting');
+manualFixture([manualPiece('block-a',1,false,null,'block'),manualPiece('block-b',1,false,null,'block')]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'blocks cannot masquerade as hollow pyramid nests');
+click('stackSolid');
+manualPieces=board().shapes;
+assert.equal(manualPieces[0].group,manualPieces[1].group,
+ 'explicit stack supports two solid blocks of identical size');
+assert.ok(manualPieces[0].group&&manualPieces.every(p=>p.groupKind==='stack'));
+click('undo');
+assert.ok(board().shapes.every(p=>!p.group),'stack creation has one Undo');
+click('redo');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'));
+manualFixture([
+ manualPiece('pair-small',0,true,'manual-pair'),
+ manualPiece('pair-medium',1,true,'manual-pair'),
+ manualPiece('separate-large',2)
+]);
+click('stack');
+manualPieces=board().shapes;
+assert.ok(manualPieces.every(p=>p.group&&p.group===manualPieces[0].group),
+ 'manual nesting must merge whole existing groups, not orphan a previous member');
+click('undo');
+assert.equal(board().shapes[0].group,'manual-pair');
+assert.equal(board().shapes[1].group,'manual-pair');
+assert.equal(board().shapes[2].group,null);
+manualFixture([
+ manualPiece('stack-small',0,true,'old-stack','pyramid','stack'),
+ manualPiece('stack-large',2,true,'old-stack','pyramid','stack'),
+ manualPiece('new-medium',1)
+]);
+click('stack');
+assert.equal(board().shapes[2].group,null,
+ 'a deliberate stack cannot be silently converted into a natural nest');
+assert.equal(board().shapes[0].group,'old-stack');
+// A group remains physically valid after ordinary board editing and rotation.
+manualFixture([manualPiece('edit-large',2),manualPiece('edit-small',0)]);
+click('stack');
+click('right');
+assert.ok(board().shapes.every(p=>p.angle===45),
+ 'rotation buttons must turn a complete nest, not just the selected member');
+click('undo');
+assert.ok(board().shapes.every(p=>p.angle===0),
+ 'rotation Undo restores every member of a rigid nest');
+selectGroupedPiece();
+click('light');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'turning a nested member solid must detach it and clean orphan membership');
+assert.equal(board().shapes[1].outline,false);
+click('undo');
+assert.ok(board().shapes.every(p=>p.group),
+ 'Undo restores wall-only member and original group after invalidating edit');
+selectGroupedPiece();
+click('size');
+assert.equal(board().shapes[1].size,1);
+assert.ok(board().shapes.every(p=>p.group),'different sizes remain safely nested');
+click('size');
+assert.equal(board().shapes[1].size,2);
+assert.ok(board().shapes.every(p=>!p.group),
+ 'cycling a member into the same size as its neighbor detaches before corruption');
+click('undo');
+assert.equal(board().shapes[1].size,1);
+assert.ok(board().shapes.every(p=>p.group),
+ 'invalid-size edit has atomic Undo');
+manualFixture([manualPiece('toggle-solid-a',1,false),manualPiece('toggle-solid-b',1,false)]);
+click('stackSolid');
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'same-size solid stack cannot be converted into a physically impossible nest');
+assert.match(ui.structureStatus.textContent,/Cannot convert/);
+manualFixture([manualPiece('toggle-hollow-a',1),manualPiece('toggle-hollow-b',2)]);
+click('stackSolid');
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'),
+ 'a stack of unique-size hollow pyramids can intentionally become a nest');
+click('undo');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'structure-kind conversion remains Undoable');
+// An imported stack can have an old non-colocated group; converting it to
+// a hollow nest must snap every member onto the Large's exact footprint.
+manualFixture([
+ Object.assign(manualPiece('imported-small',0,true,'offset-stack','pyramid','stack'),{x:-17,y:9,angle:30}),
+ Object.assign(manualPiece('imported-large',2,true,'offset-stack','pyramid','stack'),{x:5,y:7,angle:90})
+]);
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'&&p.x===5&&p.y===7&&p.angle===90),
+ 'conversion to a nest must align positions and headings with the largest pyramid');
+click('undo');
+assert.equal(board().shapes[0].x,-17);
+assert.equal(board().shapes[0].y,9);
+assert.equal(board().shapes[0].angle,30);
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'conversion Undo must restore both the old footprint positions and structure type');
+console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
+
 // Diagnostics retain a bounded window of paint durations and recent failures.
 // Simulate slow paint clocks and unhandled exceptions without relying on sleep.
 let diagnosticNow=0;
