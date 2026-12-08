@@ -15,8 +15,8 @@ const board={
  onChange:callback=>{boardChanged=callback;},
  setRemotePaired:(value,role,interactive)=>{
   remotePaired=value;
-  if(value&&role==='controller')remoteControls.displayInteractionsEnabled=interactive===true;
   if(!value)remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}};
+  else if(role==='controller')remoteControls.displayInteractionsEnabled=interactive===true;
   else remoteControls={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
  },
  controlState:()=>remoteControls,
