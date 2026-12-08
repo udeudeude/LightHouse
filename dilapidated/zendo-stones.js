@@ -1,0 +1,150 @@
+/* Zendo marking stones for older Safari. Uses the same board-file snapshot
+   format as lib/ui/zendo_stones.dart; no Flutter or pointer-event dependency. */
+(function () {
+  'use strict';
+  var layer=document.getElementById('zendoLayer');
+  if (!layer) return;
+  var tray=document.getElementById('zendoTray');
+  var surface=document.getElementById('zendoSurface');
+  var bridge=window.dilapidatedZendoBridge;
+  var stones=[],revision=0,nextId=1,visible=false,drag=null;
+  var selected=-1,lastTap=0,lastId=-1;
+  function node(id){return document.getElementById(id);}
+  function clamp(x){return Math.max(0,Math.min(1,x));}
+  function isArray(a){return Object.prototype.toString.call(a)==='[object Array]';}
+  function validKind(k){return k==='white'||k==='black'||k==='green';}
+  function snapshot(){
+    var result=[];
+    for(var i=0;i<stones.length;i++){
+      var s=stones[i];
+      result.push({id:s.id,kind:s.kind,xFraction:s.xFraction,yFraction:s.yFraction});
+    }
+    return {revision:revision,stones:result};
+  }
+  function normalize(raw){
+    var result={revision:0,stones:[]},ids={};
+    if(!raw||typeof raw!=='object'||!isArray(raw.stones))return result;
+    if(typeof raw.revision==='number'&&isFinite(raw.revision)&&raw.revision>=0)
+      result.revision=Math.floor(raw.revision);
+    for(var i=0;i<raw.stones.length&&i<150;i++){
+      var s=raw.stones[i];
+      if(!s||!validKind(s.kind)||typeof s.id!=='number'||
+         !isFinite(s.id)||s.id<1||Math.floor(s.id)!==s.id||
+         ids[s.id]||typeof s.xFraction!=='number'||typeof s.yFraction!=='number'||
+         !isFinite(s.xFraction)||!isFinite(s.yFraction))continue;
+      ids[s.id]=true;
+      result.stones.push({id:s.id,kind:s.kind,
+        xFraction:clamp(s.xFraction),yFraction:clamp(s.yFraction)});
+    }
+    return result;
+  }
+  function publish(){
+    revision++;
+    if(bridge&&bridge.changed)bridge.changed(snapshot());
+    node('zendoStatus').textContent=stones.length+' marking stones.';
+  }
+  function place(el,s){
+    el.style.left=Math.round(clamp(s.xFraction)*window.innerWidth-21)+'px';
+    el.style.top=Math.round(clamp(s.yFraction)*window.innerHeight-21)+'px';
+  }
+  function indexById(id){
+    for(var i=0;i<stones.length;i++)if(stones[i].id===id)return i;
+    return -1;
+  }
+  function eventXY(e){
+    var p=e.touches&&e.touches.length?e.touches[0]:
+      e.changedTouches&&e.changedTouches.length?e.changedTouches[0]:e;
+    return {x:p.clientX,y:p.clientY};
+  }
+  function startDrag(e,id,el){
+    if(drag||indexById(id)<0)return;
+    var p=eventXY(e),s=stones[indexById(id)];
+    drag={id:id,el:el,x:p.x,y:p.y,fx:s.xFraction,fy:s.yFraction,moved:false};
+    selected=id;
+    if(e.preventDefault)e.preventDefault();
+    if(e.stopPropagation)e.stopPropagation();
+  }
+  function moveDrag(e){
+    if(!drag)return;
+    var p=eventXY(e),i=indexById(drag.id);
+    if(i<0)return;
+    var dx=p.x-drag.x,dy=p.y-drag.y;
+    if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
+    stones[i].xFraction=clamp(drag.fx+dx/Math.max(1,window.innerWidth));
+    stones[i].yFraction=clamp(drag.fy+dy/Math.max(1,window.innerHeight));
+    place(drag.el,stones[i]);
+    if(e.preventDefault)e.preventDefault();
+  }
+  function finishDrag(e,cancel){
+    if(!drag)return;
+    var d=drag,i=indexById(d.id);
+    drag=null;
+    if(i>=0){
+      if(cancel){
+        stones[i].xFraction=d.fx;stones[i].yFraction=d.fy;
+        place(d.el,stones[i]);
+      }else if(d.moved&&(stones[i].xFraction!==d.fx||stones[i].yFraction!==d.fy))
+        publish();
+      else if(!d.moved){
+        var now=(new Date()).getTime();
+        if(now-lastTap<440&&lastId===d.id){lastTap=0;removeSelected();}
+        else{lastTap=now;lastId=d.id;render();}
+      }
+    }
+    if(e&&e.preventDefault)e.preventDefault();
+  }
+  function makeStone(s){
+    var el=document.createElement('button');
+    el.type='button';
+    el.className='zendo-stone zendo-'+s.kind+(selected===s.id?' zendo-selected':'');
+    el.setAttribute('aria-label',s.kind+' Zendo marking stone. Drag to move; double tap to remove.');
+    el.setAttribute('data-stone-id',String(s.id));
+    place(el,s);
+    el.onmousedown=function(e){startDrag(e,s.id,el);};
+    el.addEventListener('touchstart',function(e){startDrag(e,s.id,el);},false);
+    return el;
+  }
+  function render(){
+    while(surface.firstChild)surface.removeChild(surface.firstChild);
+    for(var i=0;i<stones.length;i++)surface.appendChild(makeStone(stones[i]));
+    node('zendoRemove').disabled=selected<0||indexById(selected)<0;
+    node('zendoStatus').textContent=stones.length+' marking stones.';
+  }
+  function add(kind){
+    if(!validKind(kind)||stones.length>=150)return;
+    var id=nextId++,spread=(stones.length%7-3)*.022;
+    stones.push({id:id,kind:kind,xFraction:clamp(.5+spread),
+      yFraction:clamp(.5+(stones.length%3-1)*.025)});
+    selected=id;publish();render();
+  }
+  function removeSelected(){
+    var i=indexById(selected);
+    if(i<0)return;
+    stones.splice(i,1);selected=-1;
+    publish();render();
+  }
+  function load(raw){
+    var d=normalize(raw),current=JSON.stringify(snapshot());
+    if(current===JSON.stringify(d))return;
+    revision=d.revision;stones=d.stones;selected=-1;nextId=1;
+    for(var i=0;i<stones.length;i++)nextId=Math.max(nextId,stones[i].id+1);
+    drag=null;lastTap=0;render();
+  }
+  function setVisible(next){
+    visible=!!next;layer.style.display=visible?'block':'none';
+    node('zendoToggle').textContent='Zendo Stones: '+(visible?'hide':'show');
+  }
+  node('zendoWhite').onclick=function(){add('white');};
+  node('zendoBlack').onclick=function(){add('black');};
+  node('zendoGreen').onclick=function(){add('green');};
+  node('zendoRemove').onclick=removeSelected;
+  window.addEventListener('mousemove',moveDrag,false);
+  window.addEventListener('mouseup',function(e){finishDrag(e,false);},false);
+  window.addEventListener('touchmove',moveDrag,false);
+  window.addEventListener('touchend',function(e){finishDrag(e,false);},false);
+  window.addEventListener('touchcancel',function(e){finishDrag(e,true);},false);
+  window.addEventListener('resize',render,false);
+  window.DilapidatedZendo={load:load,setVisible:setVisible,snapshot:snapshot};
+  load(bridge&&bridge.state?bridge.state():null);
+  setVisible(bridge&&bridge.visible?bridge.visible():false);
+}());
