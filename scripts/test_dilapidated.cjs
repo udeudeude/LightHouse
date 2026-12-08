@@ -16,14 +16,14 @@ const events = Object.create(null);
 const saved = Object.create(null);
 const prompts = [];
 const copies = [];
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0};
 const canvasContext = {
   fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
   closePath(){}, fill(){}, stroke(){}, save(){}, restore(){},
   translate(){}, rotate(){},
   arc(){drawing.circles++;},
-  bezierCurveTo(){drawing.curves++;}, fillText(){drawing.labels++;}
+  bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
 };
 const canvas = {
   width:0, height:0,
@@ -71,6 +71,7 @@ assert.deepEqual(Array.from(original.elements),[]);
 click('add');
 click('kind'); // pyramid -> wedge
 click('flat');
+assert.ok(drawing.roundedTips>0, 'flat triangles need the rounded apex used by modern Lighthouse');
 click('face'); // triangular -> rectangular face
 let out=exported();
 assert.equal(out.elements[0].kind,'wedge');
