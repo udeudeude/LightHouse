@@ -128,6 +128,47 @@ window.onmouseup({clientX:160,clientY:260});
 assert.ok(exported().elements[0].headingDegrees>80);
 click('undo');
 assert.ok(Math.abs(exported().elements[0].headingDegrees)<1);
+// Directional swipes tip around the base hinge without becoming drags.
+// The explicit gesture mode keeps ordinary one-finger piece movement intact.
+click('gestureMode');
+assert.equal(ui.gestureMode.innerHTML,'One-finger: tip / stand');
+const hinge=(14.2875+25.4)/2;
+const pixelScale=132/25.4;
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:240,clientY:240});
+window.onmouseup({clientX:240,clientY:240});
+let tipped=exported();
+assert.equal(tipped.elements[0].pose,'flat');
+assert.ok(Math.abs(board().shapes[0].x-hinge)<.001,'tip must shift along drag direction by hinge travel');
+assert.equal(tipped.elements[0].headingDegrees,90);
+click('undo');
+assert.equal(exported().elements[0].pose,'upright');
+assert.ok(Math.abs(board().shapes[0].x)<.001);
+click('redo');
+assert.equal(exported().elements[0].pose,'flat');
+// A swipe out through the tip cannot stand the piece.
+let flatAt=160+hinge*pixelScale,previous=JSON.stringify(board());
+canvas.onmousedown({clientX:flatAt,clientY:240});
+window.onmousemove({clientX:flatAt+170,clientY:240});
+window.onmouseup({clientX:flatAt+170,clientY:240});
+assert.equal(JSON.stringify(board()),previous,'standing needs the actual flat base edge');
+// Crossing the short base edge reverses the hinge translation.
+canvas.onmousedown({clientX:flatAt,clientY:240});
+window.onmousemove({clientX:flatAt-170,clientY:240});
+window.onmouseup({clientX:flatAt-170,clientY:240});
+assert.equal(exported().elements[0].pose,'upright');
+assert.ok(Math.abs(board().shapes[0].x)<.001,'standing restores original hinge position');
+click('undo');
+assert.equal(exported().elements[0].pose,'flat');
+click('redo');
+assert.equal(exported().elements[0].pose,'upright');
+click('gestureMode');
+// Plain dragging must still move the piece, not tip it.
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:165,clientY:250});
+window.onmouseup({clientX:165,clientY:250});
+assert.equal(exported().elements[0].pose,'upright');
+click('undo');
 // Touch cancellation must undo an interrupted pan.
 const gesture = (x,y) => ({preventDefault(){},touches:[{clientX:x,clientY:y},{clientX:x+30,clientY:y}],
   changedTouches:[{clientX:x,clientY:y}]});
