@@ -458,4 +458,26 @@ assert.ok(Math.abs(undone.x-combinedStart.x)<1e-8&&
   Math.abs(undone.y-combinedStart.y)<1e-8&&
   Math.abs(undone.angle-combinedStart.angle)<1e-8,
   'combined translation+rotation must undo in one step');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, imports and combined transforms passed.');
+// Zendo stones are carried in the same board document and Undo stack.
+const preZendo=exported();
+click('zendoToggle');
+assert.equal(board().tableData.zendoVisible,true);
+assert.ok(board().tableData.activeToys.indexOf('zendoStones')>=0);
+click('undo');
+assert.equal(!!board().tableData.zendoVisible,false);
+const modernZendo={revision:7,stones:[{id:19,kind:'green',xFraction:.25,yFraction:.6}]};
+const restoredZendo=JSON.parse(JSON.stringify(preZendo));
+restoredZendo.tableData.zendo=modernZendo;
+restoredZendo.tableData.activeToys=['zendoStones'];
+restoredZendo.title='Imported Zendo board';
+const jsonZendo=JSON.stringify(restoredZendo);
+ui.importFile.files=[{name:'zendo.json',size:jsonZendo.length,contents:jsonZendo}];
+ui.importFile.onchange();
+assert.equal(board().tableData.zendo.stones[0].kind,'green');
+assert.equal(exported().tableData.zendo.stones[0].id,19);
+assert.equal(exported().tableData.activeToys[0],'zendoStones');
+click('undo');
+assert.equal(exported().title,preZendo.title,
+  'Undo should restore the board before importing Zendo stones');
+assert.ok(html.includes('src="zendo-stones.js"'));
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo document compatibility and combined transforms passed.');

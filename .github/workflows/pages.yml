@@ -10,6 +10,8 @@ on:
       - 'scripts/verify_web_publishing.py'
       - 'scripts/browser-smoke/**'
       - 'scripts/test_dilapidated.cjs'
+      - 'scripts/test_zendo_stones.cjs'
+      - 'scripts/test_zendo_rules.cjs'
       - 'dilapidated/**'
       - 'web/**'
   workflow_dispatch:
@@ -99,13 +101,17 @@ jobs:
       - name: Publish and validate Dilapidated Lighthouse playable board
         run: |
           mkdir -p build/web/dilapidated
-          cp dilapidated/index.html dilapidated/board.html dilapidated/dice-bubble.js build/web/dilapidated/
+          cp dilapidated/index.html dilapidated/board.html dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js build/web/dilapidated/
           test -s build/web/dilapidated/index.html
           test -s build/web/dilapidated/board.html
           test -s build/web/dilapidated/dice-bubble.js
+          test -s build/web/dilapidated/zendo-stones.js
+          test -s build/web/dilapidated/zendo-rules.js
           grep -Fq 'href="board.html"' build/web/dilapidated/index.html
           grep -Fq 'id="c"' build/web/dilapidated/board.html
           grep -Fq 'src="dice-bubble.js"' build/web/dilapidated/board.html
+          grep -Fq 'src="zendo-stones.js"' build/web/dilapidated/board.html
+          grep -Fq 'src="zendo-rules.js"' build/web/dilapidated/board.html
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
       - name: Preserve Dilapidated browser results
@@ -137,3 +143,5 @@ jobs:
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/" | grep -Fq 'href="board.html"'
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/board.html" | grep -Fq 'id="c"'
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/dice-bubble.js" | grep -Fq "Lightweight ES5 Dice Bubble"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/zendo-stones.js" | grep -Fq "Zendo marking stones for older Safari"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/zendo-rules.js" | grep -Fq "Zendo secret-rule picker for older Safari"
