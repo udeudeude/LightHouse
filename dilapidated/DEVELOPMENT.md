@@ -17,6 +17,11 @@
 - [ ] **9. Older-device performance.** Grid drawing is viewport-bounded. Measurements on genuine older Safari and older iPads still pending; modern WebKit is not an adequate substitute.
 - [ ] **10. Verification and documentation.** Automated JavaScript data/geometry/timer tests and Chromium/WebKit board interactions run during publishing; browser smoke now includes Dice Bubble loading, rolling and storage isolation, Zendo markers and rules, native FileReader import, damaged-file preservation, and physical calibration checks. A separate Node test exercises 12 dice, persistence, limits, dragging, invalid preferences and timer cleanup. Deployment probes are enabled. The physical acceptance protocol is recorded in [ACCEPTANCE.md](ACCEPTANCE.md), but target-hardware verification remains pending.
 
+## Named-board directory integrity, December 8
+
+- [ ] Proposed change: never turn a malformed named-board catalogue into an empty object during Save, Open, or Delete. Validate its structure before mutating storage, preserve raw bytes for manual copying, and expose an explicit archive-and-reset action which refuses to overwrite an earlier archive. Storage failures must preserve the damaged original. Dedicated regression cases cover invalid JSON, invalid entries, archival quota failure, repeat damage and corrupt individual snapshots.
+- [ ] Validate the new change through the full automated board suite, staged publishing, merge, public deployment, and actual older-Safari acceptance before marking integration complete. Archive storage is device-local, not backed up remotely; users should copy the raw JSON off-device.
+
 ## Immediate work sequence
 
 1. Validate and merge the parity milestone, and retire superseded #82 after verifying its behavior.
