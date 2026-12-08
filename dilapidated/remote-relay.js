@@ -1,0 +1,140 @@
+/* Minimal MQTT 3.1.1/WebSocket transport for Dilapidated Remote.
+ * Compatible with the broker/topic used by modern Lighthouse.
+ * All application data MUST be encrypted by remote-wire.js before publish.
+ * No board access, persistent pairing credentials or unencrypted fallback.
+ */
+(function(root){
+ 'use strict';
+ var broker='wss://broker.emqx.io:8084/mqtt',maximum=1048576;
+ function utf8(value){
+  if(root.TextEncoder)return new root.TextEncoder().encode(value);
+  var raw=unescape(encodeURIComponent(value)),a=new Uint8Array(raw.length);
+  for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);
+  return a;
+ }
+ function fromUtf8(a){
+  if(root.TextDecoder)return new root.TextDecoder('utf-8',{fatal:true}).decode(a);
+  var s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);
+  return decodeURIComponent(escape(s));
+ }
+ function join(chunks){
+  var n=0,i,at=0;for(i=0;i<chunks.length;i++)n+=chunks[i].length;
+  var result=new Uint8Array(n);
+  for(i=0;i<chunks.length;i++){result.set(chunks[i],at);at+=chunks[i].length;}
+  return result;
+ }
+ function word(n){return new Uint8Array([n>>8&255,n&255]);}
+ function string(value){var bytes=utf8(value);if(bytes.length>65535)throw Error('MQTT string too long');return join([word(bytes.length),bytes]);}
+ function packet(header,body){
+  var n=body.length,out=[header],digit;
+  do{digit=n%128;n=Math.floor(n/128);out.push(digit|(n?128:0));}while(n);
+  return join([new Uint8Array(out),body]);
+ }
+ function clientId(){
+  var c=root.crypto;if(!c||!c.getRandomValues)throw Error('Secure random values unavailable.');
+  var bytes=new Uint8Array(9),hex='';c.getRandomValues(bytes);
+  for(var i=0;i<bytes.length;i++)hex+=('0'+bytes[i].toString(16)).slice(-2);
+  return 'lh-'+hex;
+ }
+ function connect(topic,callbacks){
+  if(!/^lighthouse\/remote\/v1\/[A-Za-z0-9_-]{16}$/.test(topic))
+   throw Error('Invalid Remote relay topic.');
+  if(!root.WebSocket)throw Error('This browser does not support WebSocket.');
+  callbacks=callbacks||{};
+  var socket=new root.WebSocket(broker,'mqtt'),connected=false,closed=false,ping=null,requestId=1;
+  socket.binaryType='arraybuffer';
+  function status(value){
+   if(callbacks.onStatus)callbacks.onStatus(value);
+  }
+  function send(buffer){socket.send(buffer);}
+  function subscribe(){
+   send(packet(0x82,join([word(requestId),string(topic),new Uint8Array([1])])));
+  }
+  function decode(bytes){
+   var i=0;
+   while(i<bytes.length){
+    var header=bytes[i++],length=0,multiplier=1,digit,count=0;
+    do{
+     if(i>=bytes.length||count++>=4)return;
+     digit=bytes[i++];length+=(digit&127)*multiplier;multiplier*=128;
+    }while(digit&128);
+    if(length>maximum||i+length>bytes.length){status('protocol error');return;}
+    var start=i,end=i+length,type=header>>4;
+    if(type===2){
+     if(length!==2||bytes[start+1]!==0){status('broker rejected connection');return;}
+     subscribe();
+    }else if(type===9){
+     if(length>=3&&bytes[start]===0&&bytes[start+1]===requestId&&bytes[start+2]<128){
+      connected=true;status('connected');
+     }else status('subscription rejected');
+    }else if(type===3){
+     if(length>=2){
+      var nameLength=bytes[start]*256+bytes[start+1],payloadStart=start+2+nameLength;
+      var qos=(header>>1)&3;
+      if(payloadStart<=end&&qos<=1){
+       var name=fromUtf8(bytes.subarray(start+2,payloadStart));
+       var packetId=null;
+       if(qos===1&&payloadStart+2<=end){
+        packetId=bytes[payloadStart]*256+bytes[payloadStart+1];
+        payloadStart+=2;
+       }
+       if(name===topic&&payloadStart<=end&&connected){
+        try{
+         var encrypted=fromUtf8(bytes.subarray(payloadStart,end));
+         if(encrypted.length<=maximum&&/^[A-Za-z0-9_-]+$/.test(encrypted)&&callbacks.onMessage)
+          callbacks.onMessage(encrypted);
+        }catch(e){status('invalid message');}
+       }
+       if(packetId!==null)send(new Uint8Array([0x40,0x02,packetId>>8,packetId&255]));
+      }
+     }
+    }
+    i=end;
+   }
+  }
+  socket.onopen=function(){
+   if(closed)return;
+   var protocol=new Uint8Array([0,4,77,81,84,84,4,2,0,20]);
+   send(packet(0x10,join([protocol,string(clientId())])));
+   ping=root.setInterval(function(){if(connected&&!closed)send(new Uint8Array([0xC0,0]));},10000);
+   status('handshaking');
+  };
+  socket.onmessage=function(message){
+   if(closed)return;
+   var data=message.data;
+   try{
+    if(data instanceof ArrayBuffer){decode(new Uint8Array(data));return;}
+    if(data&&typeof data.byteLength==='number'){decode(new Uint8Array(data));return;}
+    if(root.FileReader&&data&&typeof data.size==='number'){
+     var reader=new root.FileReader();
+     reader.onload=function(){if(!closed)decode(new Uint8Array(reader.result));};
+     reader.onerror=function(){status('unreadable message');};
+     reader.readAsArrayBuffer(data);
+    }
+   }catch(e){status('invalid packet');}
+  };
+  socket.onerror=function(){if(!closed)status('network error');};
+  socket.onclose=function(){
+   connected=false;
+   if(ping!==null){root.clearInterval(ping);ping=null;}
+   if(!closed)status('disconnected');
+  };
+  status('connecting');
+  return {
+   publish:function(encrypted){
+    if(!connected||closed||typeof encrypted!=='string'||encrypted.length>maximum||
+      !/^[A-Za-z0-9_-]+$/.test(encrypted))return false;
+    send(packet(0x30,join([string(topic),utf8(encrypted)])));return true;
+   },
+   connected:function(){return connected&&!closed;},
+   close:function(){
+    if(closed)return;
+    closed=true;connected=false;
+    if(ping!==null){root.clearInterval(ping);ping=null;}
+    if(socket.readyState===1)send(new Uint8Array([0xE0,0]));
+    socket.close();status('closed');
+   }
+  };
+ }
+ root.DilapidatedRemoteRelay={connect:connect};
+})(typeof window!=='undefined'?window:this);
