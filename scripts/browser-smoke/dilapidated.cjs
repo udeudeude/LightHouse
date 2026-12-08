@@ -202,6 +202,31 @@ async function run(name,engine,origin){
     await page.reload({waitUntil:'load'});
     if(Number(await page.locator('#ppm').inputValue())!==6.5)
       throw Error('Physical calibration did not survive a full reload');
+    // Browser-level one-finger encirclement, separate from ordinary dragging.
+    await page.locator('#menu').click();
+    if(await page.locator('#zendoLayer').isVisible())
+      await page.locator('#zendoToggle').click();
+    await page.locator('#add').click();
+    await page.locator('#close').click();
+    const beforeCircle=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    const circleIndex=beforeCircle.shapes.length-1;
+    const circleX=207+beforeCircle.ox,circleY=448+beforeCircle.oy,
+      circleRadius=22*beforeCircle.ppm;
+    await page.mouse.move(circleX+circleRadius,circleY);
+    await page.mouse.down();
+    for(let i=1;i<=20;i++){
+      const angle=2*Math.PI*i/20;
+      await page.mouse.move(circleX+circleRadius*Math.cos(angle),
+        circleY+circleRadius*Math.sin(angle));
+    }
+    await page.mouse.up();
+    const afterCircle=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(afterCircle.shapes[circleIndex].outline===beforeCircle.shapes[circleIndex].outline)
+      throw Error('Closed one-finger loop did not toggle piece illumination');
+    await page.locator('#undo').click();
+    const undoneCircle=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(undoneCircle.shapes[circleIndex].outline!==beforeCircle.shapes[circleIndex].outline)
+      throw Error('Encirclement did not undo as one board action');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
