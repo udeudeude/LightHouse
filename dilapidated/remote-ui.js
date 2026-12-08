@@ -70,6 +70,9 @@
   role=roleInput.value;
   if(role!=='display'&&role!=='controller'){notice('Select a valid Remote role.');return;}
   input.value=code;
+  // A Controller must not modify its local board while waiting for a seed,
+  // including during pairing and temporary relay disconnections.
+  if(role==='controller')board.setRemotePaired(true,'controller',false);
   notice('Deriving encrypted pairing key...');
   var session;
   try{
@@ -78,7 +81,7 @@
      if(active!==session)return;
      if(value!=='paired'){
       seeded=false;cancelPublish();lastSent=null;
-      board.setRemotePaired(false);
+      board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
       seeded=role==='display';
@@ -99,7 +102,8 @@
      else notice('Remote: '+value+'. Retry or disconnect if needed.');
     },
     onError:function(error){
-     if(active===session)notice('Encrypted Remote unavailable: '+String(error.message||error));
+     if(active===session)notice('Encrypted Remote unavailable: '+String(error.message||error)+
+      '. Disconnect Remote to edit locally.');
     },
     onApp:function(kind,payload){
      if(active!==session)return;
@@ -129,13 +133,18 @@
       }
      }
      if(kind==='disconnect'){
-      seeded=false;
-      board.setRemotePaired(false);
-      notice('Peer disconnected. Waiting for a new peer...');
+      seeded=false;cancelPublish();lastSent=null;
+      board.setRemotePaired(role==='controller','controller',false);
+      notice(role==='controller'
+       ?'Display disconnected. Controller editing paused until a new seed. Disconnect Remote to edit locally.'
+       :'Peer disconnected. Waiting for a new peer...');
      }
     }
    });
-  }catch(e){notice('Could not start Remote: '+String(e.message||e));return;}
+  }catch(e){
+   board.setRemotePaired(false);
+   notice('Could not start Remote: '+String(e.message||e));return;
+  }
   active=session;
  }
  button.onclick=connect;
