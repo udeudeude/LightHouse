@@ -16,14 +16,14 @@ const events = Object.create(null);
 const saved = Object.create(null);
 const prompts = [];
 const copies = [];
-const drawing = {strokes:0, lines:0, circles:0, curves:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0};
 const canvasContext = {
   fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
   closePath(){}, fill(){}, stroke(){}, save(){}, restore(){},
   translate(){}, rotate(){},
   arc(){drawing.circles++;},
-  bezierCurveTo(){drawing.curves++;}
+  bezierCurveTo(){drawing.curves++;}, fillText(){drawing.labels++;}
 };
 const canvas = {
   width:0, height:0,
@@ -193,6 +193,34 @@ const atMoon=dragTo(4,3);
 assert.ok(Math.abs(atMoon.x)<.0001&&Math.abs(atMoon.y)<.0001,'one moon should snap to its center');
 const offMoon=dragTo(90,82);
 assert.ok(Math.abs(offMoon.x-90)<.001&&Math.abs(offMoon.y-82)<.001,'off-board positions must not snap');
+// Four more modern underlays use custom drawing, not plain 3x3 grids.
+const moreLayouts = [
+  {name:'launchpad23',minLines:12,minLabels:9,minCircles:0},
+  {name:'twinWin',minLines:22,minLabels:0,minCircles:9},
+  {name:'looneyLudo1',minLines:30,minLabels:0,minCircles:2},
+  {name:'looneyLudo4',minLines:120,minLabels:0,minCircles:8}
+];
+for(const layout of moreLayouts){
+  drawing.lines=0;drawing.labels=0;drawing.circles=0;drawing.strokes=0;
+  ui.grid.value=layout.name;ui.grid.onchange();
+  assert.equal(exported().underlay,layout.name);
+  assert.equal(ui.unrendered.style.display,'none','must be supported: '+layout.name);
+  assert.ok(drawing.lines>=layout.minLines,'missing topology for '+layout.name);
+  assert.ok(drawing.labels>=layout.minLabels,'missing labeled nodes for '+layout.name);
+  assert.ok(drawing.circles>=layout.minCircles,'missing geometry for '+layout.name);
+  assert.ok(drawing.strokes>=9,'missing cells for '+layout.name);
+}
+ui.grid.value='looneyLudo4';ui.grid.onchange();
+const ludoSnap=dragTo(55,53);
+assert.ok(Math.abs(ludoSnap.x-50.8)<.0001 && Math.abs(ludoSnap.y-50.8)<.0001,
+  'four tile Ludo must snap to physical tile centers');
+// Imported modern files must restore these boards, not just preserve their names.
+const newLayoutSource=exported();
+newLayoutSource.underlay='launchpad23';
+prompts.push(JSON.stringify(newLayoutSource));click('import');
+assert.equal(ui.grid.value,'launchpad23');
+assert.equal(ui.unrendered.style.display,'none');
+
 // Modern imports for new game underlays must remain visible and editable.
 const specialImport=exported();
 specialImport.underlay='petalBattle';
