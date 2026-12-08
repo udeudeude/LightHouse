@@ -50,3 +50,7 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 
 - [ ] Introduce a 50 mm ruler and 25.4 mm Large pyramid square alongside a fine 2–8 logical-pixel/mm slider and numeric entry. Store manual calibration in its own per-device key so imported or reopened legacy board settings cannot overwrite the measured physical scale. Test persistence, reference width, and reload on both browser engines. Implemented in the calibration branch; mark merged only once integration and publish checks pass.
 - [ ] Measure against a real ruler and actual Icehouse pyramids on target iPads in portrait and landscape. Code-level 50 mm equality alone does not establish actual display calibration.
+
+## Encirclement gesture, December 8
+
+- [ ] Add empty-surface one-finger closed-loop recognition with the same minimum winding, path length, closure and radius criteria used by modern Lighthouse. On a completed loop, toggle the encircled upright shape between full and outline, with a single-step Undo. Reject open swipes, cap stroke samples to 128 for older Safari, and do not interfere with dragging pieces. Code and deterministic regression checks are on the gesture branch; actual physical touch acceptance and publishing remain pending.
