@@ -162,6 +162,28 @@ click('undo');
 assert.equal(exported().elements[0].pose,'flat');
 click('redo');
 assert.equal(exported().elements[0].pose,'upright');
+// Wedge tipping selects its resting face from the quarter-turn direction.
+click('kind'); // pyramid -> wedge
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:245,clientY:240});
+window.onmouseup({clientX:245,clientY:240});
+assert.equal(exported().elements[0].pose,'flat');
+assert.equal(exported().elements[0].wedgeFlatFace,'rectangle');
+assert.ok(board().shapes[0].x>(14.2875+25.4)/2);
+click('undo');
+assert.equal(exported().elements[0].wedgeFlatFace,'triangle');
+click('kind'); // wedge -> block
+click('kind'); // block -> pyramid
+// The same directional gesture works through the older Safari touch-event path.
+const single=(x,y)=>({preventDefault(){},touches:[{clientX:x,clientY:y}],
+  changedTouches:[{clientX:x,clientY:y}]});
+events.touchstart(single(160,240));
+events.touchmove(single(245,240));
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:245,clientY:240}]});
+assert.equal(exported().elements[0].pose,'flat','single-finger touch tip must work');
+click('undo');
+assert.equal(exported().elements[0].pose,'upright');
 click('gestureMode');
 // Plain dragging must still move the piece, not tip it.
 canvas.onmousedown({clientX:160,clientY:240});
