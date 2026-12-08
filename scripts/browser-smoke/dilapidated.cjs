@@ -465,6 +465,59 @@ async function run(name,engine,origin){
     if(manualState.shapes[0].group!=='existing-nest'||
       manualState.shapes[1].group!=='existing-nest'||manualState.shapes[2].group!==null)
       throw Error('Manual nest Undo did not restore previous structure membership');
+
+    // Authenticated control commands must affect the actual playable canvas,
+    // not merely toggle a status string in a mocked Remote UI.
+    const realRemoteControls=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c');
+      const before=JSON.stringify(board.exportState().elements);
+      function drag(){
+        const x=c.width/2,y=c.height/2;
+        c.dispatchEvent(new MouseEvent('mousedown',{clientX:x,clientY:y,bubbles:true}));
+        window.dispatchEvent(new MouseEvent('mousemove',{clientX:x+26,clientY:y,bubbles:true}));
+        window.dispatchEvent(new MouseEvent('mouseup',{clientX:x+26,clientY:y,bubbles:true}));
+      }
+      board.setRemotePaired(true);
+      const defaultLock=board.controlState().displayInteractionsEnabled===false;
+      drag();
+      // A second finger must not create a pan after the first touch was
+      // ignored, even if two-finger rotation mode is selected.
+      const rotate=document.getElementById('rotateMode');
+      if(rotate.textContent.indexOf('pan')>=0)rotate.click();
+      function touch(kind,dx){
+        const event=document.createEvent('Event');event.initEvent(kind,true,true);
+        const points=kind==='touchend'?[]:[
+          {clientX:c.width/2+dx,clientY:c.height/2},
+          {clientX:c.width/2+30+dx,clientY:c.height/2}
+        ];
+        Object.defineProperty(event,'touches',{value:points});
+        Object.defineProperty(event,'changedTouches',{value:points.length?points:[
+          {clientX:c.width/2+dx,clientY:c.height/2}
+        ]});
+        c.dispatchEvent(event);
+      }
+      touch('touchstart',0);touch('touchmove',70);touch('touchend',70);
+      const locked=JSON.stringify(board.exportState().elements)===before;
+      const id=board.exportState().elements[0].id;
+      const ripple=board.applyControlCommand({command:'setRipple',elementId:id,level:2})&&
+        board.controlState().rippleLevels[id]===2;
+      const noFakeRipple=!board.applyControlCommand({
+        command:'setRipple',elementId:'missing-piece',level:2});
+      board.applyControlCommand({command:'clearRipples'});
+      const cleared=Object.keys(board.controlState().rippleLevels).length===0;
+      const hidden=board.applyControlCommand({command:'setDisplayShapesVisible',visible:false})&&
+        board.controlState().displayShapesVisible===false;
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:true});
+      board.applyControlCommand({command:'setDisplayInteractions',enabled:true});
+      drag();
+      const unlocked=JSON.stringify(board.exportState().elements)!==before;
+      board.setRemotePaired(false);
+      return {defaultLock,locked,ripple,noFakeRipple,cleared,hidden,unlocked,
+        localAgain:board.controlState().displayInteractionsEnabled===true};
+    });
+    if(Object.values(realRemoteControls).some(value=>!value))
+      throw Error('Real-board Remote commands or paired gesture lock failed: '+
+        JSON.stringify(realRemoteControls));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

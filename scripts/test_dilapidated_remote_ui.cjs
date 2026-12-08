@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,boardChanged=null,nextSendFails=false,documentState={format:'lighthouse-board',version:4,
+let next=0,boardChanged=null,nextSendFails=false,remotePaired=false,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode']){
  controls[id]={id,textContent:'',value:'',onclick:null};
@@ -13,6 +13,21 @@ const board={
  dimensions:()=>({widthMm:88,heightMm:142,pixelsPerMm:4}),
  selectedId:()=>null,
  onChange:callback=>{boardChanged=callback;},
+ setRemotePaired:value=>{
+  remotePaired=value;
+  if(!value)remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}};
+  else remoteControls={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
+ },
+ controlState:()=>remoteControls,
+ applyControlCommand:payload=>{
+  if(!remotePaired)return false;
+  if(payload.command==='setDisplayInteractions')remoteControls.displayInteractionsEnabled=payload.enabled===true;
+  else if(payload.command==='setDisplayShapesVisible')remoteControls.displayShapesVisible=payload.visible!==false;
+  else if(payload.command==='clearRipples')remoteControls.rippleLevels={};
+  else if(payload.command==='setRipple')remoteControls.rippleLevels[payload.elementId]=payload.level;
+  else return false;
+  return true;
+ },
  applyProposal:incoming=>{
   if(!incoming||incoming.format!=='lighthouse-board'||!Array.isArray(incoming.elements))return false;
   documentState=JSON.parse(JSON.stringify(incoming));
@@ -61,12 +76,29 @@ async function main(){
  assert.equal(sessions.length,1);
  assert.equal(controls.remoteCode.value,'ABC234');
  const session=sessions[0];session.paired=true;session.callbacks.onStatus('paired');
+ assert.equal(remotePaired,true);
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
  await tick();
  assert.equal(messages.length,1);
  assert.equal(messages[0].kind,'seed');
  assert.equal(messages[0].payload.state.title,'Test table');
  assert.equal(messages[0].payload.widthMm,88);
  assert.equal(messages[0].payload.origin,'display-client');
+ assert.equal(messages[0].payload.control.displayInteractionsEnabled,false);
+ session.callbacks.onApp('controlCommand',{command:'setDisplayInteractions',enabled:true});
+ await tick();
+ assert.equal(remoteControls.displayInteractionsEnabled,true);
+ assert.equal(messages.at(-1).kind,'controlState');
+ assert.equal(messages.at(-1).payload.control.displayInteractionsEnabled,true);
+ session.callbacks.onApp('controlCommand',{command:'setDisplayShapesVisible',visible:false});
+ await tick();
+ assert.equal(remoteControls.displayShapesVisible,false);
+ assert.equal(messages.at(-1).payload.control.displayShapesVisible,false);
+ session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'sample',level:2});
+ await tick();assert.equal(remoteControls.rippleLevels.sample,2);
+ session.callbacks.onApp('controlCommand',{command:'clearRipples'});
+ await tick();assert.deepEqual(remoteControls.rippleLevels,{});
+
  documentState.title='Changed locally';
  boardChanged();boardChanged();
  assert.equal(timers.size,1,'board changes are debounced');
@@ -102,6 +134,7 @@ async function main(){
  controls.remoteDisconnect.onclick();
  assert.equal(session.closed,true);
  assert.equal(session.disconnected,true,'disconnect must send authenticated bye');
+ assert.equal(remotePaired,false,'disconnect must unlock local gestures');
  assert.equal(root.DilapidatedRemoteUI.active(),false);
  assert.equal(timers.size,0);
  assert.equal(controls.remoteStatus.textContent,'Remote disconnected.');
