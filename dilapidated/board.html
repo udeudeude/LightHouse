@@ -187,12 +187,13 @@ bind('archiveDamagedNamed',function(){
   if(raw===null){namedNotice('There is no saved-board list to recover.');return;}
   try{namedBoards();namedNotice('Saved-board list is readable. No reset performed.');return;}
   catch(invalid){}
-  if(localStorage.getItem(namedDamagedKey)!==null){
+  var archived=localStorage.getItem(namedDamagedKey);
+  if(archived!==null&&archived!==raw){
    namedNotice('An earlier damaged list is already archived. Copy both lists before attempting another recovery; nothing was changed.');
    return;
   }
   if(!confirm('Archive the damaged named-board list before resetting it? Copy the raw data first.'))return;
-  localStorage.setItem(namedDamagedKey,raw);
+  if(archived===null)localStorage.setItem(namedDamagedKey,raw);
   localStorage.setItem(namedBoardsKey,'{}');
   namedNotice('Damaged list archived on this device. The new named-board list is empty; copy the archive for long-term recovery.');
  }catch(e){namedNotice('Recovery could not finish: '+e.message+'. Original data must be preserved.');}
