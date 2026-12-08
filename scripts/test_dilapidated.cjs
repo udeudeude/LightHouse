@@ -802,6 +802,11 @@ function groupedFixture() {
   window.onmouseup({clientX:160,clientY:240});
   assert.equal(board().shapes.length,2);
 }
+function selectGroupedPiece() {
+  advanceToys(500);
+  canvas.onmousedown({clientX:160,clientY:240});
+  window.onmouseup({clientX:160,clientY:240});
+}
 groupedFixture();
 const beforeKeyboard=JSON.stringify(board());
 assert.equal(pressKey('ArrowRight'),true);
@@ -812,9 +817,11 @@ assert.equal(JSON.stringify(board()),beforeKeyboard,'one keyboard Undo restores 
 assert.equal(pressKey('Z',{metaKey:true,shiftKey:true}),true);
 assert.equal(board().shapes[1].x,1,'Command-Shift-Z must redo keyboard movement');
 pressKey('z',{metaKey:true});
+selectGroupedPiece();
 assert.equal(pressKey('ArrowDown',{shiftKey:true}),true);
 assert.equal(board().shapes[0].y,5,'Shift arrows move five physical millimeters');
 pressKey('z',{ctrlKey:true});
+selectGroupedPiece();
 assert.equal(pressKey(']'),true);
 assert.equal(board().shapes[0].angle,15,'rotation shortcut turns a nested structure');
 assert.equal(board().shapes[1].angle,15);
@@ -837,6 +844,7 @@ window.onmousemove({clientX:185,clientY:240});
 assert.equal(pressKey('Escape'),true);
 window.onmouseup({clientX:185,clientY:240});
 assert.equal(JSON.stringify(board()),beforeKeyboard,'Escape must cancel the entire drag');
+selectGroupedPiece();
 // Removing or detaching one of exactly two nested pieces must clear the
 // now-invalid singleton group, so no phantom structure survives in autosave.
 click('detach');
@@ -845,6 +853,7 @@ assert.equal(board().shapes[1].group,null);
 click('undo');
 assert.equal(board().shapes[0].group,'nested-pair');
 assert.equal(board().shapes[1].group,'nested-pair');
+selectGroupedPiece();
 assert.equal(pressKey('Delete'),true);
 assert.equal(board().shapes.length,1,'Delete removes the selected pyramid');
 assert.equal(board().shapes[0].group,null,'deleting a member clears orphan group');
