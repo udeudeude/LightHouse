@@ -502,13 +502,15 @@ assert.ok(Math.abs(Number(saved['dilapidated-display-ppm-v1'])-132/25.4)<1e-10,
 click('clear');click('add');
 const fullBefore=exported().elements[0].illumination;
 const physicalRadius=22,screenRadius=physicalRadius*Number(ui.ppm.value);
-canvas.onmousedown({clientX:160+screenRadius,clientY:240});
+const loopBoard=board(),loopX=canvas.width/2+loopBoard.ox,
+  loopY=canvas.height/2+loopBoard.oy;
+canvas.onmousedown({clientX:loopX+screenRadius,clientY:loopY});
 for(let k=1;k<=20;k++){
   const angle=2*Math.PI*k/20;
-  window.onmousemove({clientX:160+screenRadius*Math.cos(angle),
-    clientY:240+screenRadius*Math.sin(angle)});
+  window.onmousemove({clientX:loopX+screenRadius*Math.cos(angle),
+    clientY:loopY+screenRadius*Math.sin(angle)});
 }
-window.onmouseup({clientX:160+screenRadius,clientY:240});
+window.onmouseup({clientX:loopX+screenRadius,clientY:loopY});
 assert.notEqual(exported().elements[0].illumination,fullBefore,
   'encirclement must toggle illumination instead of silently doing nothing');
 click('undo');
