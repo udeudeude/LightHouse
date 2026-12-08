@@ -478,16 +478,25 @@ var startupText=null;try{startupText=localStorage.getItem(key);if(startupText!==
  setRemotePaired:setRemotePaired,
  controlState:remoteControlState,
  applyControlCommand:applyRemoteControlCommand,
- applyProposal:function(document){
+ applyProposal:function(document,source){
   if(!document||document.format!=='lighthouse-board')return false;
-  var before=snapshot();
+  var before=snapshot(),priorUndo=h.slice(),priorRedo=redo.slice();
   remoteApplying=true;
   try{
    load(JSON.stringify(document));
-   if(snapshot()!==before){h.push(before);if(h.length>50)h.shift();redo=[];}
+   var changed=snapshot()!==before;
+   // An initial Controller seed replaces an unrelated local board. Never
+   // allow Undo to resurrect and publish that unrelated board to the Display.
+   // Likewise, an unexpected authoritative change invalidates old history;
+   // an identical proposal acknowledgment preserves Controller Undo.
+   if(source==='seed'||source==='state'&&changed){h=[];redo=[];}
+   else if(changed&&source!=='state'){h.push(before);if(h.length>50)h.shift();redo=[];}
    return true;
-  }catch(e){if(snapshot()!==before)load(before);return false;}
-  finally{remoteApplying=false;}
+  }catch(e){
+   if(snapshot()!==before)load(before);
+   h=priorUndo;redo=priorRedo;
+   return false;
+  }finally{remoteApplying=false;}
  }
 };
 resize();window.addEventListener('resize',function(){resize();if(remoteBoardChange)remoteBoardChange();},false);})();
