@@ -59,5 +59,11 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 ## Directional tipping workstream, December 8
 
 - [x] Merge [#98](https://github.com/udeudeude/LightHouse/pull/98), the encirclement illumination gesture, after all checks passed. Live deployment still follows the main-branch publication workflow.
-- [ ] Implement and integrate directional tip/stand swipes in a deliberate one-finger gesture mode so existing drag-to-move is preserved. Match the modern board controller's hinge translation, direction quantization, wedge face selection, cross-base-edge standing check, and group detachment. Require a stroke that begins inside the exact footprint and crosses outside, not the touch hit halo. A successful transformation is one undoable operation; an invalid stroke leaves the board intact. Initial implementation and deterministic/browser tests are in the directional-tip pull request, pending CI and deployment checks.
+- [x] Implement and integrate directional tip/stand swipes in a deliberate one-finger gesture mode via [#99](https://github.com/udeudeude/LightHouse/pull/99), after the final CI, Android, iOS and staged web checks passed. Exact-footprint exit, wedge face selection, group detachment and atomic Undo are covered by deterministic and browser regression tests; physical target-iPad acceptance remains outstanding.
 - [ ] Evaluate whether the explicit mode should give way to modern single-finger line gestures while preserving intuitive one-finger piece movement on older touchscreens. Do not claim native gesture parity yet.
+
+## Mixed-size contact and natural nests, December 8
+
+- [ ] Port the modern controller's critical distinction between different-size upright, wall-only pyramids (eligible for automatic nesting) and other overlapping footprints (must push even when sizes differ). Align automatic nests to the largest member; reject duplicate sizes or incompatible groups; make drag, grouped moves and undo/redo atomic. Implementation and Node regression tests are proposed on this branch, pending final integration and deployment verification.
+- [ ] Resolve contacts continuously during a drag rather than waiting for touch release. Verify both mixed-size pushes and natural nests physically on an older iPad. The collision toggle is intentionally separate from automatic nesting, matching modern semantics.
+- [ ] Check interactions for multiple simultaneous contacts, edge grazing, flat-piece groups and mobile Safari over a ten-minute play session. Browser simulation does not establish hardware parity.
