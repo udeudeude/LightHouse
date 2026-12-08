@@ -1081,4 +1081,38 @@ assert.match(ui.toyStatus.innerHTML,/Turn Timer: 30s/,
   'pagehide/pageshow should preserve the timer through back-forward cache');
 click('stopTurnTimer');
 assert.equal(toyIntervals.size,0);
+// A removal animation already underway must be paused too, not completed
+// immediately when Safari foregrounds the board.
+ui.importFile.files=[{name:'fade.json',size:backgroundFixture.length,
+  contents:backgroundFixture}];
+ui.importFile.onchange();
+click('entropy');
+advanceToys(30001); // fade has begun; piece has not been deleted
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(60000);
+document.hidden=false;
+events['document:visibilitychange']();
+advanceToys(1000);
+assert.equal(board().shapes.length,1,
+  'a partially completed deletion fade must survive a minute hidden');
+advanceToys(81);
+assert.equal(board().shapes.length,0,
+  'the deletion fade should finish only after its remaining visible time');
+click('entropy');
+// Lottery should also retain its selection phase while tab visibility changes.
+click('add');
+click('lightLottery');
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/);
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(60000);
+document.hidden=false;
+events['document:visibilitychange']();
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/,
+  'backgrounding must not silently select a winner');
+advanceToys(10001);
+assert.match(ui.toyStatus.innerHTML,/Lottery: winner selected/);
+click('stopLottery');
+assert.equal(toyIntervals.size,0);
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
