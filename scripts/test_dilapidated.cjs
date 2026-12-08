@@ -720,4 +720,61 @@ const edgeBefore=drawing.transforms;
 click('diagnostics');
 assert.equal(drawing.transforms-edgeBefore,1,
   'rotated flat wedge intersecting viewport edge must remain visible');
-console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo, culling and diagnostics passed.');
+
+ 
+// A second finger joining a live one-finger drag must retain the original
+// snapshot, even when the selected piece switches to move+rotate mode.
+const gestureFixture=JSON.stringify({shapes:[{
+  id:'transition-piece',x:0,y:0,size:0,angle:0,outline:false,
+  flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'
+}],grid:'none',snap:false,ox:0,oy:0,title:'Gesture boundary tests'});
+ui.importFile.files=[{name:'gesture.json',size:gestureFixture.length,contents:gestureFixture}];
+ui.importFile.onchange();
+advanceToys(500);
+const gestureCenter={clientX:160,clientY:240};
+canvas.onmousedown(gestureCenter);window.onmouseup(gestureCenter); // select
+const atomicBefore=JSON.stringify(board());
+events.touchstart(single(160,240));
+events.touchmove(single(180,240));
+events.touchstart(gesture(180,240)); // a second finger joins the ongoing drag
+events.touchmove(gesture(195,255));
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:195,clientY:255}]});
+assert.notEqual(JSON.stringify(board()),atomicBefore,
+  'transitioning to two-finger manipulation should transform the board');
+click('undo');
+assert.equal(JSON.stringify(board()),atomicBefore,
+  'one Undo must restore the entire one-to-two-finger gesture, not only its latter half');
+// A canceled transition must similarly roll back every movement.
+events.touchstart(single(160,240));
+events.touchmove(single(180,240));
+events.touchstart(gesture(180,240));
+events.touchmove(gesture(195,255));
+events.touchcancel();
+assert.equal(JSON.stringify(board()),atomicBefore,
+  'touchcancel must restore the board from before the first finger moved');
+// Browser focus loss must terminate an in-progress mouse drag without leaving
+// a latent gesture that commits when the pointer is released later.
+canvas.onmousedown(gestureCenter);
+window.onmousemove({clientX:180,clientY:240});
+assert.equal(typeof events['window:blur'],'function',
+  'board should cancel an active mouse gesture when its window loses focus');
+events['window:blur']();
+window.onmouseup({clientX:180,clientY:240});
+assert.equal(JSON.stringify(board()),atomicBefore,
+  'blur and a subsequent mouseup must not commit an interrupted drag');
+// Each kind of gesture must obey the existing 50-entry Undo memory cap,
+// including repeated drag operations that bypass the checkpoint helper.
+for(let k=0;k<60;k++){
+  const fromX=k%2===0?160:180,toX=k%2===0?180:160;
+  canvas.onmousedown({clientX:fromX,clientY:240});
+  window.onmousemove({clientX:toX,clientY:240});
+  window.onmouseup({clientX:toX,clientY:240});
+}
+for(let k=0;k<50;k++)click('undo');
+const capState=JSON.stringify(board());
+click('undo');
+assert.equal(JSON.stringify(board()),capState,
+  'a 51st Undo must not reach unbounded earlier drag history');
+
+console.log('Dilapidated Lighthouse: gesture transitions, cancellation and bounded Undo passed.');
