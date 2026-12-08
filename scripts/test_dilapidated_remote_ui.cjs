@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const controls={},timers=new Map(),messages=[],sessions=[];
 let next=0,boardChanged=null,nextSendFails=false,remotePaired=false,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
-for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode']){
+for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole']){
  controls[id]={id,textContent:'',value:'',onclick:null};
 }
 const board={
@@ -13,8 +13,9 @@ const board={
  dimensions:()=>({widthMm:88,heightMm:142,pixelsPerMm:4}),
  selectedId:()=>null,
  onChange:callback=>{boardChanged=callback;},
- setRemotePaired:value=>{
+ setRemotePaired:(value,role,interactive)=>{
   remotePaired=value;
+  if(value&&role==='controller')remoteControls.displayInteractionsEnabled=interactive===true;
   if(!value)remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}};
   else remoteControls={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
  },
@@ -42,8 +43,8 @@ const root={window:null,document:{getElementById:id=>controls[id]},
  },
  DilapidatedRemoteSession:{
   create(code,role,callbacks){
-   assert.equal(code,'ABC234');assert.equal(role,'display');
-   const session={callbacks,closed:false,paired:false,clientId:'display-client',
+   assert.equal(code,'ABC234');assert.ok(role==='display'||role==='controller');
+   const session={callbacks,closed:false,paired:false,clientId:'display-client',role,
     close(){this.closed=true;this.paired=false;},
     disconnect(){this.disconnected=true;this.close();return Promise.resolve();},
     connected(){return this.paired;},
@@ -71,6 +72,7 @@ async function fireTimers(){
 }
 async function main(){
  assert.equal(typeof boardChanged,'function');
+ controls.remoteRole.value='display';
  controls.remoteCode.value='ab-c234';
  controls.remoteConnect.onclick();
  assert.equal(sessions.length,1);
@@ -142,6 +144,56 @@ async function main(){
  controls.remoteConnect.onclick();
  assert.equal(sessions.length,1,'unsupported browser does not start session');
  assert.match(controls.remoteStatus.textContent,/Web Crypto/);
- console.log('Dilapidated Remote Table Display: pairing UI, seed, proposals, debounce and disconnect passed.');
+ // As Controller, the local board is locked until the Display seed arrives.
+ allowCrypto=true;
+ controls.remoteRole.value='controller';
+ controls.remoteConnect.onclick();
+ assert.equal(sessions.length,2);
+ const controller=sessions[1];
+ assert.equal(controller.role,'controller');
+ controller.paired=true;controller.callbacks.onStatus('paired');
+ assert.equal(remotePaired,true);
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
+ assert.equal(messages.at(-1).kind,'hello');
+ assert.equal(messages.at(-1).payload.role,'controller');
+ const beforeSeed=messages.length;
+ documentState.title='Unsynced local state';
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,beforeSeed,'Controller must not send unsynchronized proposals');
+ controller.callbacks.onApp('seed',{role:'controller',state:proposal});
+ assert.equal(remoteControls.displayInteractionsEnabled,false,'wrong-role seed ignored');
+ controller.callbacks.onApp('seed',{role:'display',state:{bad:true}});
+ assert.match(controls.remoteStatus.textContent,/board rejected/);
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
+ const seed={format:'lighthouse-board',version:4,title:'Authoritative Display',
+  elements:[],structures:[]};
+ controller.callbacks.onApp('seed',{role:'display',state:seed});
+ assert.equal(documentState.title,'Authoritative Display');
+ assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
+ assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
+ documentState.title='Edited by Controller';boardChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'proposal');
+ assert.equal(messages.at(-1).payload.role,'controller');
+ assert.equal(messages.at(-1).payload.state.title,'Edited by Controller');
+ const afterProposal=messages.length;
+ controller.callbacks.onApp('state',{role:'display',state:{
+  format:'lighthouse-board',version:4,title:'Confirmed by Display',elements:[],structures:[]}});
+ assert.equal(documentState.title,'Confirmed by Display');
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,afterProposal,'acknowledged board state does not echo');
+ nextSendFails=true;documentState.title='Retry Controller edit';
+ boardChanged();await fireTimers();
+ assert.match(controls.remoteStatus.textContent,/could not send board state/);
+ const afterFailure=messages.length;
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,afterFailure+1,'failed Controller proposals must retry');
+ const beforeWrongProposal=messages.length;
+ controller.callbacks.onApp('proposal',{role:'controller',state:seed});
+ assert.equal(messages.length,beforeWrongProposal,'Controllers ignore peer proposals');
+ controller.callbacks.onApp('disconnect',{});
+ assert.equal(remotePaired,false,'peer disconnect releases local input');
+ controls.remoteDisconnect.onclick();
+ assert.equal(controller.disconnected,true);
+ console.log('Dilapidated Remote roles: Table Display and seed-gated Controller state synchronization passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

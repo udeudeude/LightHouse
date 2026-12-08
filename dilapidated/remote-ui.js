@@ -1,8 +1,8 @@
-/* Experimental encrypted Remote Table Display for Dilapidated Lighthouse.
- * Deliberately only a Table Display: controllers use modern Lighthouse.
- * Board edits remain in local storage and support Undo. This does not yet
- * synchronize toys, ripple controls, WebRTC or full modern feature parity.
- * Never stores pairing codes in localStorage.
+/* Experimental encrypted Remote for the lightweight board.
+ * The Table Display owns authoritative board data. A Controller must receive
+ * a valid seed before it may edit and propose changes to that board.
+ * Transport is encrypted and relay-only; toy runtime is not yet synchronized.
+ * Pairing codes are not stored in localStorage.
  */
 (function(root){
  'use strict';
@@ -10,26 +10,30 @@
  var status=document.getElementById('remoteStatus'),
   button=document.getElementById('remoteConnect'),
   stop=document.getElementById('remoteDisconnect'),
-  input=document.getElementById('remoteCode');
- if(!board||!remote||!status||!button||!stop||!input)return;
- var active=null,scheduled=null,lastSent=null;
+  input=document.getElementById('remoteCode'),
+  roleInput=document.getElementById('remoteRole');
+ if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
+ var active=null,role='display',seeded=false,scheduled=null,lastSent=null;
  function notice(message){status.textContent=message;}
  function cancelPublish(){
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
  }
  function outbound(kind){
   var session=active;
-  if(!session||!session.connected())return;
+  if(!session||!session.connected()||(role==='controller'&&!seeded))return;
   var state=board.exportState(),snapshot=JSON.stringify(state);
-  if(kind==='state'&&snapshot===lastSent)return;
-  var metrics=board.dimensions();
+  if((kind==='state'||kind==='proposal')&&snapshot===lastSent)return;
   var payload={
-   role:'display',origin:session.clientId,state:state,
-   selectedId:board.selectedId(),
-   widthMm:metrics.widthMm,heightMm:metrics.heightMm,
-   pixelsPerMm:metrics.pixelsPerMm,
-   control:board.controlState()
+   role:role,origin:session.clientId,state:state,
+   selectedId:board.selectedId()
   };
+  if(role==='display'){
+   var metrics=board.dimensions();
+   payload.widthMm=metrics.widthMm;
+   payload.heightMm=metrics.heightMm;
+   payload.pixelsPerMm=metrics.pixelsPerMm;
+   payload.control=board.controlState();
+  }
   session.sendApp(kind,payload).then(function(sent){
    if(active!==session)return;
    if(sent)lastSent=snapshot;
@@ -37,19 +41,18 @@
   },function(){if(active===session)notice('Remote board delivery failed.');});
  }
  function changed(){
-  if(!active||!active.connected())return;
+  if(!active||!active.connected()||(role==='controller'&&!seeded))return;
   if(scheduled!==null)return;
   scheduled=setTimeout(function(){
-   scheduled=null;outbound('state');
+   scheduled=null;outbound(role==='display'?'state':'proposal');
   },80);
  }
  function clearSession(){
-  cancelPublish();lastSent=null;
+  cancelPublish();lastSent=null;seeded=false;
   board.setRemotePaired(false);
   var old=active;active=null;
   if(old){
-   // Relay the modern protocol's authenticated bye before closing the socket.
-   // Close still happens if the notification cannot be delivered.
+   // Publish authenticated bye before closing the socket, if possible.
    try{
     var pending=old.disconnect();
     if(pending&&typeof pending.then==='function')
@@ -64,19 +67,32 @@
   }
   var code=root.DilapidatedRemoteWire.normalizeCode(input.value);
   if(code.length!==6){notice('Enter a six-character pairing code.');return;}
+  role=roleInput.value;
+  if(role!=='display'&&role!=='controller'){notice('Select a valid Remote role.');return;}
   input.value=code;
   notice('Deriving encrypted pairing key...');
   var session;
   try{
-   session=remote.create(code,'display',{
+   session=remote.create(code,role,{
     onStatus:function(value){
      if(active!==session)return;
-     if(value!=='paired')board.setRemotePaired(false);
+     if(value!=='paired'){
+      seeded=false;cancelPublish();lastSent=null;
+      board.setRemotePaired(false);
+     }
      if(value==='paired'){
-      board.setRemotePaired(true);
-      notice('Remote paired. This tablet is the Table Display.');
-      lastSent=null;outbound('seed');
-     }else if(value==='waiting')notice('Connected to encrypted relay. Waiting for Controller...');
+      seeded=role==='display';
+      board.setRemotePaired(true,role,false);
+      lastSent=null;
+      if(role==='display'){
+       notice('Remote paired. This tablet is the Table Display.');
+       outbound('seed');
+      }else{
+       notice('Remote paired. Waiting for the Table Display board...');
+       // The modern Display responds to Controller hello with its seed.
+       session.sendApp('hello',{role:'controller',creator:false});
+      }
+     }else if(value==='waiting')notice('Connected to encrypted relay. Waiting for peer...');
      else if(value==='connecting'||value==='handshaking')
       notice('Connecting to encrypted relay...');
      else if(value==='closed')notice('Remote disconnected.');
@@ -87,19 +103,35 @@
     },
     onApp:function(kind,payload){
      if(active!==session)return;
-     if(kind==='hello'&&payload.role==='controller'){
-      lastSent=null;outbound('seed');
-     }else if(kind==='proposal'&&payload.role==='controller'){
-      if(!board.applyProposal(payload.state)){
-       notice('Remote proposal rejected (unsupported or invalid board).');return;
+     if(role==='display'){
+      if(kind==='hello'&&payload.role==='controller'){
+       lastSent=null;outbound('seed');
+      }else if(kind==='proposal'&&payload.role==='controller'){
+       if(!board.applyProposal(payload.state)){
+        notice('Remote proposal rejected (unsupported or invalid board).');return;
+       }
+       lastSent=null;outbound('state');
+      }else if(kind==='controlCommand'){
+       if(board.applyControlCommand(payload))
+        session.sendApp('controlState',{role:'display',control:board.controlState()});
       }
-      lastSent=null;outbound('state');
-     }else if(kind==='controlCommand'){
-      if(board.applyControlCommand(payload))
-       session.sendApp('controlState',{control:board.controlState()});
-     }else if(kind==='disconnect'){
+     }else if(role==='controller'){
+      if((kind==='seed'||kind==='state')&&payload.role==='display'){
+       if(!board.applyProposal(payload.state)){
+        notice('Remote board rejected (unsupported or invalid board).');return;
+       }
+       seeded=true;
+       board.setRemotePaired(true,'controller',true);
+       lastSent=JSON.stringify(board.exportState());
+       notice('Controller connected. Changes are sent to the Table Display.');
+      }else if(kind==='hello'&&payload.role==='display'&&!seeded){
+       session.sendApp('hello',{role:'controller',creator:false});
+      }
+     }
+     if(kind==='disconnect'){
+      seeded=false;
       board.setRemotePaired(false);
-      notice('Controller disconnected. Waiting for another Controller...');
+      notice('Peer disconnected. Waiting for a new peer...');
      }
     }
    });
