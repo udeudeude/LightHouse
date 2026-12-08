@@ -117,7 +117,7 @@
       }
      }else if(role==='controller'){
       if((kind==='seed'||kind==='state')&&payload.role==='display'){
-       if(!board.applyProposal(payload.state)){
+       if(!board.applyProposal(payload.state,kind)){
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
        seeded=true;
