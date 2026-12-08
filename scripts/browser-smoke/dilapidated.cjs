@@ -9,10 +9,15 @@ const {chromium,webkit}=require('playwright');
 const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
 const html=fs.readFileSync(file,'utf8');
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
+const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const server=http.createServer((req,res)=>{
   if(req.url==='/dice-bubble.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(diceAsset);return;
+  }
+  if(req.url==='/zendo-stones.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(zendoAsset);return;
   }
   if(req.url!=='/board.html'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -91,6 +96,34 @@ async function run(name,engine,origin){
     if(await page.locator('#diceFaces .dice-face').count()!==3)
       throw Error('Dice Bubble lost selected dice after reopening');
     await page.locator('#diceClose').click();
+    // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
+    await page.locator('#zendoToggle').click();
+    if(!(await page.locator('#zendoLayer').isVisible()))throw Error('Zendo stones failed to open');
+    await page.locator('#zendoWhite').click();
+    await page.locator('#zendoBlack').click();
+    await page.locator('#zendoGreen').click();
+    let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
+      throw Error('Three Zendo stone colors were not saved in board snapshot');
+    await page.locator('#close').click();
+    const stone=page.locator('.zendo-stone').last();
+    const stoneBox=await stone.boundingBox();
+    const oldFraction=zendo.stones[2].xFraction;
+    await page.mouse.move(stoneBox.x+20,stoneBox.y+20);
+    await page.mouse.down();
+    await page.mouse.move(stoneBox.x+90,stoneBox.y+38,{steps:5});
+    await page.mouse.up();
+    zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(!(zendo.stones[2].xFraction>oldFraction+.05))
+      throw Error('Dragging a Zendo stone failed to update its normalized position');
+    await page.locator('#undo').click();
+    zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(Math.abs(zendo.stones[2].xFraction-oldFraction)>.001)
+      throw Error('Zendo drag was not undoable with the board');
+    await page.reload({waitUntil:'load'});
+    zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(zendo.stones.length!==3)throw Error('Zendo stones did not survive reload');
+    await page.locator('#menu').click();
     await page.locator('#lightLottery').click();
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
