@@ -56,7 +56,7 @@
     if(kind==='lightning') return ['⚡','⚛','◐','➜','▲▲','♻'][face];
     if(kind==='pyramid') return ['S','M','L','S+M','S+L','M+L'][face];
     if(kind==='treehouse') return ['AIM','DIG','HOP','SWAP','TIP','WILD'][face];
-    if(kind==='color') return ['Red','Orange','Yellow','Green','Blue','Purple'][face];
+    if(kind==='color') return ['♠','♥','♦','♣','★','⚛'][face];
     return String(face+1);
   }
   function faceClass(kind){return kind==='lightning'||kind==='treehouse'?'dice-face dice-dark':'dice-face';}
@@ -68,9 +68,9 @@
       node.textContent=format(kind,face);
       node.title=byKind[kind][1];
       if(kind==='color'){
-        var colors=['#c62828','#d86b1d','#d5b82f','#28834a','#206bc1','#8746b5'];
+        var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#f2f2f2'];
         node.style.backgroundColor=colors[face];
-        node.style.color=face===2?'#121212':'#fff';
+        node.style.color=face===4||face===5?'#121212':'#fff';
       }
       facesNode.appendChild(node);
     }
