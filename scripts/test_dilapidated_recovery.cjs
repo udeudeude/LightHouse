@@ -13,7 +13,7 @@ const previous='dilapidated-lighthouse-previous-v1';
 const damaged='dilapidated-lighthouse-damaged-v1';
 function snapshot(title, pieces) {
   return JSON.stringify({shapes: pieces || [], ppm:4, grid:'none', ox:0, oy:0,
-    snap:false, checkerUnderlays:false, title, tableData:{}});
+    snap:false, checkerUnderlays:false, title, tableData:{}, unrenderedUnderlay:''});
 }
 function piece() {
   return {id:'piece-1',x:0,y:0,size:0,angle:0,outline:false,flat:false,
