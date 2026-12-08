@@ -375,8 +375,11 @@ async function run(name,engine,origin){
     let manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(manualState.shapes.some(p=>p.group))
       throw Error('Two solid blocks must not create an impossible hollow nest');
-    if(!(await page.locator('#structureStatus').textContent()).includes('No compatible'))
-      throw Error('Invalid manual nest did not provide visible feedback');
+    // A selected solid block is itself ineligible, so the board reports
+    // "Cannot nest" before looking for compatible overlapping neighbors.
+    // "No compatible" is reserved for a valid hollow source with no match.
+    if(!(await page.locator('#structureStatus').textContent()).includes('Cannot nest: selected structure'))
+      throw Error('Invalid solid-block nest did not provide its specific reason');
     await page.locator('#stackSolid').click();
     manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(!manualState.shapes[0].group||
