@@ -1005,6 +1005,87 @@ assert.ok(board().shapes.every(p=>p.group==='entropy-nest'),
  'one Undo restores both grouped pieces and their membership');
 click('entropy');
 
+// Manual nesting must respect actual hollow upright geometry; explicit stacks
+// may contain solid or repeated-size pieces without inventing natural nests.
+function manualFixture(shapes) {
+ const data=JSON.stringify({shapes,grid:'none',snap:false,ox:0,oy:0,title:'Manual grouping'});
+ ui.importFile.files=[{name:'manual-groups.json',size:data.length,contents:data}];
+ ui.importFile.onchange();
+ advanceToys(500);
+ canvas.onmousedown({clientX:160,clientY:240});
+ window.onmouseup({clientX:160,clientY:240});
+ assert.equal(board().shapes.length,shapes.length);
+}
+function manualPiece(id,size,outline=true,group=null,kind='pyramid',groupKind='nest') {
+ return {id,x:0,y:0,size,angle:0,outline,flat:false,group,kind,
+  face:'triangle',groupKind};
+}
+manualFixture([
+ manualPiece('group-medium',1),manualPiece('group-large',2),manualPiece('group-small',0)
+]);
+click('stack');
+let manualPieces=board().shapes;
+assert.equal(new Set(manualPieces.map(p=>p.group)).size,1,
+ 'three different-size hollow pyramids may be nested manually');
+assert.ok(manualPieces[0].group&&manualPieces.every(p=>p.groupKind==='nest'));
+click('undo');
+assert.ok(board().shapes.every(p=>!p.group),'manual nesting must be atomic Undo');
+click('redo');
+assert.ok(board().shapes.every(p=>p.group),'manual nesting must be atomic Redo');
+// Rotated polygon overlap counts even when centers are farther apart than
+// half the smaller pyramid's width (the previous false-negative heuristic).
+manualFixture([Object.assign(manualPiece('offset-large',2),{x:13}),manualPiece('offset-small',0)]);
+click('stack');
+assert.ok(board().shapes.every(p=>p.group&&p.group===board().shapes[0].group),
+ 'manual nesting must use actual footprint overlap, not center-distance alone');
+click('undo');
+assert.equal(board().shapes[0].group,null);
+manualFixture([manualPiece('same-size-a',1),manualPiece('same-size-b',1)]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'two pyramids of the same size must never manually form a nest');
+assert.match(ui.structureStatus.textContent,/No compatible/);
+manualFixture([manualPiece('solid-a',1),manualPiece('solid-b',2,false)]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'a solid member prevents manual nesting');
+manualFixture([manualPiece('block-a',1,false,null,'block'),manualPiece('block-b',1,false,null,'block')]);
+click('stack');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'blocks cannot masquerade as hollow pyramid nests');
+click('stackSolid');
+manualPieces=board().shapes;
+assert.equal(manualPieces[0].group,manualPieces[1].group,
+ 'explicit stack supports two solid blocks of identical size');
+assert.ok(manualPieces[0].group&&manualPieces.every(p=>p.groupKind==='stack'));
+click('undo');
+assert.ok(board().shapes.every(p=>!p.group),'stack creation has one Undo');
+click('redo');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'));
+manualFixture([
+ manualPiece('pair-small',0,true,'manual-pair'),
+ manualPiece('pair-medium',1,true,'manual-pair'),
+ manualPiece('separate-large',2)
+]);
+click('stack');
+manualPieces=board().shapes;
+assert.ok(manualPieces.every(p=>p.group&&p.group===manualPieces[0].group),
+ 'manual nesting must merge whole existing groups, not orphan a previous member');
+click('undo');
+assert.equal(board().shapes[0].group,'manual-pair');
+assert.equal(board().shapes[1].group,'manual-pair');
+assert.equal(board().shapes[2].group,null);
+manualFixture([
+ manualPiece('stack-small',0,true,'old-stack','pyramid','stack'),
+ manualPiece('stack-large',2,true,'old-stack','pyramid','stack'),
+ manualPiece('new-medium',1)
+]);
+click('stack');
+assert.equal(board().shapes[2].group,null,
+ 'a deliberate stack cannot be silently converted into a natural nest');
+assert.equal(board().shapes[0].group,'old-stack');
+console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
+
 // Diagnostics retain a bounded window of paint durations and recent failures.
 // Simulate slow paint clocks and unhandled exceptions without relying on sleep.
 let diagnosticNow=0;

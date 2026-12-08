@@ -28,3 +28,7 @@
 - Failures, screen recordings, screenshots: **none yet collected**
 
 Do not mark List 1's physical compatibility complete until this test matrix is run on genuine target hardware.
+
+## Manual nesting and stacking acceptance (not yet tested)
+
+On each physical older iPad, first export a backup. Add a Medium and Large wall-only upright pyramid, select the smaller and tap **Nest selected with overlapping**. Add a Small and repeat; all three should form a single rigid nest, with no unexpected piece movement or loss on Undo, Redo, save and reload. Repeat after constructing a two-piece nest first, ensuring the third joins without orphaning either original member. Now try two Mediums, a solid pyramid, a wedge and a block in turn: none may be manually nested as if hollow, and the board should give visible feedback without altering the save. For a valid stack, select two overlapping solid pieces of the same size and tap **Stack selected with overlapping**. They must acquire stack membership, move rigidly, support detachment, and round-trip through Undo/Redo and exported JSON. These checks are pending physical Safari acceptance; modern-browser automation is not a substitute.
