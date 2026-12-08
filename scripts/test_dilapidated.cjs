@@ -1277,6 +1277,7 @@ remoteBoard.setRemotePaired(true,'controller',true);
 click('add');
 assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'authorized Controller edit is available after an authoritative seed');
+remoteBoard.setRemotePaired(false); // switching roles requires explicit disconnect
 remoteBoard.setRemotePaired(true,'display',false);
 click('clear');
 assert.equal(exported().elements.length,lockedBoard.elements.length+1,
