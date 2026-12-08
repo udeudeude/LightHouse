@@ -52,6 +52,14 @@ async function main(){
  assert.deepEqual(sent.map(m=>m.kind),['presence','join']);
  assert.equal(sent[0].payload.role,'controller');
  assert.equal(controller.status(),'waiting');
+ // Same-role presence and an unsolicited application packet must not pair.
+ sockets[0].receive({sender:'other-controller',sequence:1,kind:'presence',
+  payload:{role:'controller'}});
+ sockets[0].receive({sender:'unpaired-display',sequence:1,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Unsolicited'}}}});
+ await pump();
+ assert.equal(controller.connected(),false);
+ assert.equal(apps.length,0,'unpaired application packets never reach the board');
  sockets[0].receive({sender:'modern-display',sequence:1,kind:'presence',
   payload:{role:'display'}});
  await pump();
@@ -60,6 +68,17 @@ async function main(){
  assert.ok(sent.some(m=>m.kind==='app'&&m.payload.kind==='hello'&&
   m.payload.payload.role==='controller'),'new peer receives hello');
  let before=apps.length;
+ // A second holder of the room code cannot replace the current Display,
+ // supply a board, or spoof a departure while that peer is still paired.
+ sockets[0].receive({sender:'other-display',sequence:1,kind:'presence',
+  payload:{role:'display'}});
+ sockets[0].receive({sender:'other-display',sequence:2,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Wrong peer'}}}});
+ sockets[0].receive({sender:'other-display',sequence:3,kind:'bye',
+  payload:{role:'display'}});
+ await pump();
+ assert.equal(controller.connected(),true,'foreign departure must not drop the peer');
+ assert.equal(apps.length,before,'foreign peer must not publish board data');
  sockets[0].receive({sender:'modern-display',sequence:2,kind:'app',
   payload:{kind:'seed',payload:{state:{title:'Example'}}}});
  await pump();
@@ -77,6 +96,22 @@ async function main(){
  assert.equal(application,true);
  assert.equal(sent.at(-1).kind,'app');
  assert.equal(sent.at(-1).payload.kind,'proposal');
+ sockets[0].receive({sender:'modern-display',sequence:3,kind:'bye',
+  payload:{role:'display'}});
+ await pump();
+ assert.equal(controller.connected(),false,'paired peer departure revokes authority');
+ sockets[0].receive({sender:'replacement-display',sequence:1,kind:'presence',
+  payload:{role:'display'}});
+ await pump();
+ assert.equal(controller.connected(),true,'a new peer may pair after authenticated departure');
+ const beforeReplacement=apps.length;
+ sockets[0].receive({sender:'modern-display',sequence:4,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Former peer'}}}});
+ sockets[0].receive({sender:'replacement-display',sequence:2,kind:'app',
+  payload:{kind:'seed',payload:{state:{title:'Replacement peer'}}}});
+ await pump();
+ assert.equal(apps.length,beforeReplacement+1,'old peer remains unauthorized');
+ assert.equal(apps.at(-1)[1].state.title,'Replacement peer');
  const previous=sockets.length;
  sockets[0].end();await pump();
  assert.equal(controller.connected(),false);
