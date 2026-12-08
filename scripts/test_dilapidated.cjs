@@ -282,6 +282,45 @@ badLegacy.shapes[0].angle='bad-angle';
 prompts.push(JSON.stringify(badLegacy));
 assert.throws(()=>click('import'),/Invalid saved piece/);
 assert.equal(JSON.stringify(board()),beforeInvalid);
+// Ambiguous structure identifiers must not silently change a modern board.
+// A valid pair of uniquely identified members must still round-trip and Undo.
+const structured=JSON.parse(JSON.stringify(unknown));
+structured.elements=[
+  {...structured.elements[0],id:'element-one'},
+  {...structured.elements[0],id:'element-two'}
+];
+structured.structures=[{id:'nest-one',kind:'nest',memberIds:['element-one','element-two']}];
+prompts.push(JSON.stringify(structured));click('import');
+const structuredOut=exported();
+assert.equal(structuredOut.structures.length,1);
+assert.equal(structuredOut.structures[0].kind,'nest');
+assert.deepEqual(Array.from(structuredOut.structures[0].memberIds),
+  ['element-one','element-two'],'valid memberships should not be dropped');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid,
+  'valid structure import must undo atomically');
+for(const [label,mutate] of [
+  ['duplicate element identifiers',d=>{d.elements[1].id=d.elements[0].id;}],
+  ['invalid element identifier',d=>{d.elements[0].id=12;}],
+  ['unknown structure member',d=>{d.structures[0].memberIds[1]='missing';}],
+  ['repeated structure member',d=>{d.structures[0].memberIds[1]='element-one';}],
+  ['invalid member list',d=>{d.structures[0].memberIds='element-one';}],
+  ['unknown structure kind',d=>{d.structures[0].kind='future-kind';}],
+  ['overlapping structures',d=>{d.structures.push({
+    id:'nest-two',kind:'stack',memberIds:['element-one','element-two']});}],
+  ['duplicate structure identifiers',d=>{d.structures.push({
+    id:'nest-one',kind:'nest',memberIds:[]});}],
+  ['non-array structures',d=>{d.structures={};}]
+]){
+  const invalid=JSON.parse(JSON.stringify(structured));
+  mutate(invalid);
+  prompts.push(JSON.stringify(invalid));
+  assert.throws(()=>click('import'),
+    /Duplicate or invalid|Invalid structure|Invalid or repeated/,
+    label+' must reject ambiguous imported memberships');
+  assert.equal(JSON.stringify(board()),beforeInvalid,
+    label+' must leave the existing board unchanged');
+}
 drawing.strokes=0;
 ui.grid.value='martianHalf';
 ui.grid.onchange();
