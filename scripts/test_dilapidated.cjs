@@ -230,6 +230,64 @@ prompts.push('Snapshot A');
 click('loadNamed');
 assert.equal(exported().elements[0].kind,'wedge');
 assert.equal(exported().elements[0].size,'small');
+// A malformed named-board index must never be silently converted to an
+// empty directory by Save, Open, or Delete. Copying must expose the raw bytes.
+const namedKey='dilapidated-named-boards-v1';
+const damagedNamedKey='dilapidated-named-boards-damaged-v1';
+const validNamedDirectory=saved[namedKey];
+const namedBaseline=JSON.stringify(board());
+saved[namedKey]='{"truncated":';
+prompts.push('New board after corruption');
+click('saveNamed');
+assert.equal(saved[namedKey],'{"truncated":','saving must not overwrite corrupt named-board data');
+assert.match(ui.namedStatus.textContent,/damaged/);
+click('loadNamed');
+assert.equal(JSON.stringify(board()),namedBaseline,'failed named-board read must not change board');
+click('deleteNamed');
+assert.equal(saved[namedKey],'{"truncated":','delete must not erase damaged index');
+click('copyNamedData');
+assert.equal(saved[namedKey],'{"truncated":','raw copy must be read-only');
+// Archival must succeed before the original damaged directory is reset.
+// If storage is full, leave the original bytes untouched.
+const normalSet=context.localStorage.setItem;
+context.localStorage.setItem=(key,value)=>{
+  if(key===damagedNamedKey) throw Error('simulated storage quota');
+  normalSet.call(context.localStorage,key,value);
+};
+click('archiveDamagedNamed');
+assert.equal(saved[namedKey],'{"truncated":','archive write failure preserves original');
+assert.equal(saved[damagedNamedKey],undefined);
+context.localStorage.setItem=(key,value)=>{
+  if(key===namedKey&&value==='{}') throw Error('simulated reset quota');
+  normalSet.call(context.localStorage,key,value);
+};
+click('archiveDamagedNamed');
+assert.equal(saved[damagedNamedKey],'{"truncated":','archive succeeds despite reset failure');
+assert.equal(saved[namedKey],'{"truncated":','failed reset cannot lose current catalogue');
+context.localStorage.setItem=normalSet;
+click('archiveDamagedNamed'); // Retry with the same archive bytes is safe.
+assert.equal(saved[damagedNamedKey],'{"truncated":','raw corrupt index must be archived');
+assert.equal(saved[namedKey],'{}','only after archival can a fresh list be started');
+assert.match(ui.namedStatus.textContent,/archived/);
+// Do not overwrite a prior damaged archive if another failure occurs.
+saved[namedKey]='not json either';
+click('archiveDamagedNamed');
+assert.equal(saved[namedKey],'not json either');
+assert.equal(saved[damagedNamedKey],'{"truncated":','prior archived damage must survive');
+assert.match(ui.namedStatus.textContent,/already archived/);
+// A structurally invalid index is unsafe to edit even when JSON parses.
+saved[namedKey]='{"bad board":4}';
+prompts.push('Cannot save over invalid entry');
+click('saveNamed');
+assert.equal(saved[namedKey],'{"bad board":4}');
+assert.match(ui.namedStatus.textContent,/invalid entries/);
+// A corrupt individual board must not damage the current one or the index.
+saved[namedKey]=JSON.stringify({'Damaged snapshot':'{"shapes":['});
+prompts.push('Damaged snapshot');
+click('loadNamed');
+assert.equal(JSON.stringify(board()),namedBaseline);
+assert.match(ui.namedStatus.textContent,/Could not open/);
+saved[namedKey]=validNamedDirectory;
 // A modern Lighthouse document must preserve the wedge, face and underlay.
 const source=exported();
 source.underlay='martianChessHalf';
