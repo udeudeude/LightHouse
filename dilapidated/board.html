@@ -248,11 +248,11 @@ function structureMembers(piece){
  for(i=0;i<s.length;i++)if(s[i]===piece||(piece.group&&s[i].group===piece.group))members.push(i);
  return members;
 }
-function validNestMembers(indices){
+function validNestMembers(indices,allowStack){
  var used={},i,p;
  for(i=0;i<indices.length;i++){
   p=s[indices[i]];
-  if(p.kind!=='pyramid'||p.flat||!p.outline||(p.group&&p.groupKind==='stack')||used[p.size])return false;
+  if(p.kind!=='pyramid'||p.flat||!p.outline||(p.group&&p.groupKind==='stack'&&!allowStack)||used[p.size])return false;
   used[p.size]=true;
  }
  return true;
@@ -298,7 +298,7 @@ bind('stackSolid',function(){manualGroup('stack');});
 bind('structureKind',function(){
  if(sel<0||!s[sel].group)return;
  var id=s[sel].group,next=s[sel].groupKind==='stack'?'nest':'stack',members=structureMembers(s[sel]);
- if(next==='nest'&&!validNestMembers(members)){
+ if(next==='nest'&&!validNestMembers(members,true)){
   E('structureStatus').textContent='Cannot convert this stack into a nest: only distinct-size upright, hollow pyramids can nest.';
   return;
  }
