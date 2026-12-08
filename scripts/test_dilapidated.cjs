@@ -43,6 +43,8 @@ const canvas = {
   addEventListener(name, callback){events[name] = callback;}
 };
 const document = {
+  hidden:false,
+  addEventListener(name, callback){events['document:'+name]=callback;},
   body: {appendChild(){},removeChild(){}},
   createElement(){return {style:{},click(){}};},
   getElementById(id) {
@@ -982,4 +984,135 @@ assert.equal(board().shapes[0].group,null,'deleting a member clears orphan group
 click('undo');
 assert.equal(board().shapes.length,2);
 assert.equal(board().shapes[0].group,'nested-pair');
-console.log('Dilapidated Lighthouse: keyboard help, grouped shortcuts, and structure cleanup passed.');
+// Entropy Delete must not leave a singleton nest or stack after removing one
+// member. The entire operation, including structure cleanup, is undoable.
+const entropyGroup=JSON.stringify({shapes:[
+ {id:'entropy-small',x:0,y:0,size:0,angle:0,outline:true,flat:false,
+  kind:'pyramid',group:'entropy-nest',groupKind:'nest'},
+ {id:'entropy-large',x:0,y:0,size:2,angle:0,outline:true,flat:false,
+  kind:'pyramid',group:'entropy-nest',groupKind:'nest'}
+],grid:'none',snap:false,ox:0,oy:0});
+ui.importFile.files=[{name:'entropy-group.json',size:entropyGroup.length,contents:entropyGroup}];
+ui.importFile.onchange();
+click('entropy');
+advanceToys(30001);advanceToys(1100);
+assert.equal(board().shapes.length,1,'Entropy Delete removes one of two grouped pieces');
+assert.equal(board().shapes[0].group,null,
+ 'Entropy Delete must not preserve orphan structure identifiers');
+click('undo');
+assert.equal(board().shapes.length,2);
+assert.ok(board().shapes.every(p=>p.group==='entropy-nest'),
+ 'one Undo restores both grouped pieces and their membership');
+click('entropy');
+
+// Diagnostics retain a bounded window of paint durations and recent failures.
+// Simulate slow paint clocks and unhandled exceptions without relying on sleep.
+let diagnosticNow=0;
+window.performance={now(){diagnosticNow+=44;return diagnosticNow;},
+ memory:{usedJSHeapSize:10*1048576}};
+for(let j=0;j<130;j++)events['window:resize']();
+assert.equal(typeof window.onerror,'function');
+for(let j=0;j<12;j++)window.onerror('test failure '+j,'board.html',j+1);
+events['window:unhandledrejection']({reason:{message:'promise test failure'}});
+click('diagnostics');
+const diagnosticText=ui.diagnosticOutput.textContent;
+assert.match(diagnosticText,/Recent paints sampled: 120 \/ 120/);
+assert.match(diagnosticText,/Recent paint p95: 44\.0 ms/);
+assert.match(diagnosticText,/Slow paints \(>33 ms\): [1-9][0-9]+/);
+assert.match(diagnosticText,/JavaScript heap \(if available\): 10 MiB/);
+assert.match(diagnosticText,/Runtime errors this session: 13/);
+assert.match(diagnosticText,/promise test failure/);
+assert.match(diagnosticText,/test failure 11/);
+assert.doesNotMatch(diagnosticText,/test failure 0/,
+ 'only the eight latest errors are retained');
+
+console.log('Dilapidated Lighthouse: diagnostics, toy integrity, and existing interaction regressions passed.');
+
+// Older Safari may freeze background pages or restore them from its back-forward
+// cache. Timed toys must preserve their deadlines and stop drawing in background.
+assert.equal(typeof events['document:visibilitychange'],'function');
+assert.equal(typeof events['window:pagehide'],'function');
+assert.equal(typeof events['window:pageshow'],'function');
+const backgroundFixture=JSON.stringify({shapes:[{
+  id:'background-toy',x:0,y:0,size:0,angle:0,outline:false,
+  flat:false,group:null,kind:'pyramid'
+}],grid:'none',ox:0,oy:0});
+ui.importFile.files=[{name:'background.json',size:backgroundFixture.length,
+  contents:backgroundFixture}];
+ui.importFile.onchange();
+ui.timerSeconds.value='30';ui.timerSeconds.onchange();
+click('turnTimer');
+click('entropy');
+assert.ok(toyIntervals.size>0,'live toys should have an active ticker');
+document.hidden=true;
+events['document:visibilitychange']();
+events['window:pagehide'](); // duplicate suspension must be idempotent
+assert.equal(toyIntervals.size,0,
+  'no interval may repaint when the page becomes hidden');
+advanceToys(65000);
+assert.equal(board().shapes.length,1,
+  'Entropy Delete must not remove pieces while Safari is in the background');
+document.hidden=false;
+events['window:pageshow']();
+events['document:visibilitychange'](); // duplicate resume must be idempotent
+assert.equal(toyIntervals.size,1,
+  'resume should restore exactly one ticker');
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 30s/,
+  'time elapsed in the background must not consume the turn timer');
+advanceToys(1000);
+assert.equal(board().shapes.length,1,
+  'a resumed entropy timer must not immediately delete a piece');
+advanceToys(29001);
+assert.equal(board().shapes.length,1,
+  'Entropy Delete must still animate before removal');
+advanceToys(1100);
+assert.equal(board().shapes.length,0,
+  'Entropy Delete resumes from its prior deadline after the tab returns');
+click('entropy');
+assert.equal(toyIntervals.size,0,
+  'turn timer and entropy ticker should clean up when toys finish');
+click('turnTimer');
+events['window:pagehide'](); // Safari back-forward cache, even without hidden flag
+assert.equal(toyIntervals.size,0);
+advanceToys(120000);
+events['window:pageshow']();
+assert.equal(toyIntervals.size,1);
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 30s/,
+  'pagehide/pageshow should preserve the timer through back-forward cache');
+click('stopTurnTimer');
+assert.equal(toyIntervals.size,0);
+// A removal animation already underway must be paused too, not completed
+// immediately when Safari foregrounds the board.
+ui.importFile.files=[{name:'fade.json',size:backgroundFixture.length,
+  contents:backgroundFixture}];
+ui.importFile.onchange();
+click('entropy');
+advanceToys(30001); // fade has begun; piece has not been deleted
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(60000);
+document.hidden=false;
+events['document:visibilitychange']();
+advanceToys(1000);
+assert.equal(board().shapes.length,1,
+  'a partially completed deletion fade must survive a minute hidden');
+advanceToys(81);
+assert.equal(board().shapes.length,0,
+  'the deletion fade should finish only after its remaining visible time');
+click('entropy');
+// Lottery should also retain its selection phase while tab visibility changes.
+click('add');
+click('lightLottery');
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/);
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(60000);
+document.hidden=false;
+events['document:visibilitychange']();
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/,
+  'backgrounding must not silently select a winner');
+advanceToys(10001);
+assert.match(ui.toyStatus.innerHTML,/Lottery: winner selected/);
+click('stopLottery');
+assert.equal(toyIntervals.size,0);
+console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
