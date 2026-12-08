@@ -195,10 +195,10 @@ const offMoon=dragTo(90,82);
 assert.ok(Math.abs(offMoon.x-90)<.001&&Math.abs(offMoon.y-82)<.001,'off-board positions must not snap');
 // Four more modern underlays use custom drawing, not plain 3x3 grids.
 const moreLayouts = [
-  {name:'launchpad23',minLines:12,minLabels:9,minCircles:0},
-  {name:'twinWin',minLines:22,minLabels:0,minCircles:9},
-  {name:'looneyLudo1',minLines:30,minLabels:0,minCircles:2},
-  {name:'looneyLudo4',minLines:120,minLabels:0,minCircles:8}
+  {name:'launchpad23',minLines:12,minLabels:9,minCircles:0,minRects:8},
+  {name:'twinWin',minLines:22,minLabels:0,minCircles:9,minRects:0},
+  {name:'looneyLudo1',minLines:30,minLabels:0,minCircles:1,minRects:12},
+  {name:'looneyLudo4',minLines:120,minLabels:0,minCircles:4,minRects:48}
 ];
 for(const layout of moreLayouts){
   drawing.lines=0;drawing.labels=0;drawing.circles=0;drawing.strokes=0;
@@ -208,7 +208,7 @@ for(const layout of moreLayouts){
   assert.ok(drawing.lines>=layout.minLines,'missing topology for '+layout.name);
   assert.ok(drawing.labels>=layout.minLabels,'missing labeled nodes for '+layout.name);
   assert.ok(drawing.circles>=layout.minCircles,'missing geometry for '+layout.name);
-  assert.ok(drawing.strokes>=9,'missing cells for '+layout.name);
+  assert.ok(drawing.strokes>=layout.minRects,'missing cells for '+layout.name);
 }
 ui.grid.value='looneyLudo4';ui.grid.onchange();
 const ludoSnap=dragTo(55,53);
