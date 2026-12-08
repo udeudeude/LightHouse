@@ -14,6 +14,72 @@
   roleInput=document.getElementById('remoteRole');
  if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
  var active=null,role='display',seeded=false,scheduled=null,lastSent=null;
+ var commandBox=document.getElementById('remoteControllerControls');
+ var allowInput=document.getElementById('remoteAllowInput');
+ var showShapes=document.getElementById('remoteShowShapes');
+ var rippleNormal=document.getElementById('remoteRippleSelected');
+ var rippleDim=document.getElementById('remoteRippleDimSelected');
+ var clearRipples=document.getElementById('remoteClearRipples');
+ var commandStatus=document.getElementById('remoteControlStatus');
+ var viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
+ function resetViewControl(){
+  viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
+ }
+ function syncViewControl(value){
+  if(!value||typeof value!=='object'||
+     typeof value.displayInteractionsEnabled!=='boolean'||
+     typeof value.displayShapesVisible!=='boolean')return;
+  viewControl={
+   displayInteractionsEnabled:value.displayInteractionsEnabled,
+   displayShapesVisible:value.displayShapesVisible,
+   rippleLevels:value.rippleLevels&&typeof value.rippleLevels==='object'?
+    value.rippleLevels:{}
+  };
+  showCommandControls();
+ }
+ function showCommandControls(){
+  if(!commandBox)return;
+  var visible=role==='controller'&&!!active;
+  commandBox.style.display=visible?'block':'none';
+  var ready=visible&&seeded&&active.connected();
+  var buttons=[allowInput,showShapes,rippleNormal,rippleDim,clearRipples];
+  for(var i=0;i<buttons.length;i++)if(buttons[i])buttons[i].disabled=!ready;
+  if(allowInput)allowInput.textContent='Table input: '+
+   (viewControl.displayInteractionsEnabled?'enabled':'locked');
+  if(showShapes)showShapes.textContent='Table pyramids: '+
+   (viewControl.displayShapesVisible?'visible':'hidden');
+  if(commandStatus)commandStatus.textContent=ready?
+   'Select a pyramid on this Controller to target a ripple.':
+   'Display controls unlock after an authoritative board seed.';
+ }
+ function sendControlCommand(command){
+  if(role!=='controller'||!active||!active.connected()||!seeded){
+   notice('Connect as Controller and receive the Display board first.');return;
+  }
+  var session=active;
+  session.sendApp('controlCommand',command).then(function(sent){
+   if(active===session&&!sent)notice('Remote display command was not delivered.');
+  },function(){if(active===session)notice('Remote display command failed.');});
+ }
+ if(allowInput)allowInput.onclick=function(){
+  sendControlCommand({command:'setDisplayInteractions',
+   enabled:!viewControl.displayInteractionsEnabled});
+ };
+ if(showShapes)showShapes.onclick=function(){
+  sendControlCommand({command:'setDisplayShapesVisible',
+   visible:!viewControl.displayShapesVisible});
+ };
+ function selectedRipple(level){
+  var id=board.selectedId();
+  if(typeof id!=='string'||!id){
+   if(commandStatus)commandStatus.textContent='Select a pyramid on the Controller board first.';
+   return;
+  }
+  sendControlCommand({command:'setRipple',elementId:id,level:level});
+ }
+ if(rippleNormal)rippleNormal.onclick=function(){selectedRipple(1);};
+ if(rippleDim)rippleDim.onclick=function(){selectedRipple(2);};
+ if(clearRipples)clearRipples.onclick=function(){sendControlCommand({command:'clearRipples'});};
  function notice(message){status.textContent=message;}
  function cancelPublish(){
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
@@ -48,9 +114,9 @@
   },80);
  }
  function clearSession(){
-  cancelPublish();lastSent=null;seeded=false;
+  cancelPublish();lastSent=null;seeded=false;resetViewControl();
   board.setRemotePaired(false);
-  var old=active;active=null;
+  var old=active;active=null;showCommandControls();
   if(old){
    // Publish authenticated bye before closing the socket, if possible.
    try{
@@ -80,7 +146,7 @@
     onStatus:function(value){
      if(active!==session)return;
      if(value!=='paired'){
-      seeded=false;cancelPublish();lastSent=null;
+      seeded=false;cancelPublish();lastSent=null;resetViewControl();
       board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
@@ -100,6 +166,7 @@
       notice('Connecting to encrypted relay...');
      else if(value==='closed')notice('Remote disconnected.');
      else notice('Remote: '+value+'. Retry or disconnect if needed.');
+     showCommandControls();
     },
     onError:function(error){
      if(active===session)notice('Encrypted Remote unavailable: '+String(error.message||error)+
@@ -125,19 +192,24 @@
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
        seeded=true;
+       syncViewControl(payload.control);
        board.setRemotePaired(true,'controller',true);
+       showCommandControls();
        lastSent=JSON.stringify(board.exportState());
        notice('Controller connected. Changes are sent to the Table Display.');
+      }else if(kind==='controlState'&&payload.role==='display'){
+       syncViewControl(payload.control);
       }else if(kind==='hello'&&payload.role==='display'&&!seeded){
        session.sendApp('hello',{role:'controller',creator:false});
       }
      }
      if(kind==='disconnect'){
-      seeded=false;cancelPublish();lastSent=null;
+      seeded=false;cancelPublish();lastSent=null;resetViewControl();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'
        ?'Display disconnected. Controller editing paused until a new seed. Disconnect Remote to edit locally.'
        :'Peer disconnected. Waiting for a new peer...');
+      showCommandControls();
      }
     }
    });
@@ -145,7 +217,7 @@
    board.setRemotePaired(false);
    notice('Could not start Remote: '+String(e.message||e));return;
   }
-  active=session;
+  active=session;showCommandControls();
  }
  button.onclick=connect;
  stop.onclick=function(){clearSession();notice('Remote disconnected.');};
