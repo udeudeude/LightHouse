@@ -359,4 +359,32 @@ ui.importFile.onchange();
 assert.equal(JSON.stringify(board()),beforeBadFile,
   'oversized file must not alter the board');
 assert.match(ui.importStatus.textContent,/exceeds 1 MiB/);
-console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys and file imports passed.');
+// Rotation snapping is persistent and only applied after a rotation gesture.
+ui.rotationSnap.value='30';
+ui.rotationSnap.onchange();
+assert.equal(saved['dilapidated-rotation-snap-v1'],'30');
+const snapState=board(), snapPiece=snapState.shapes[0];
+const px=canvas.width/2+snapState.ox+snapPiece.x*snapState.ppm;
+const py=canvas.height/2+snapState.oy+snapPiece.y*snapState.ppm;
+canvas.onmousedown({clientX:px+10,clientY:py,shiftKey:true});
+window.onmousemove({clientX:px+7,clientY:py+7});
+window.onmouseup({clientX:px+7,clientY:py+7});
+let snapped=exported().elements[0].headingDegrees;
+assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
+  'desktop shift-drag must end at 30 degree increment');
+click('undo');
+assert.ok(Math.abs(exported().elements[0].headingDegrees-snapPiece.angle)<1e-8,
+  'rotation snap must be undoable');
+canvas.onmousedown({clientX:px,clientY:py,shiftKey:false});
+window.onmouseup({clientX:px,clientY:py});
+click('rotateMode');
+events.touchstart({preventDefault(){},touches:[
+  {clientX:px,clientY:py},{clientX:px+30,clientY:py}],changedTouches:[]});
+events.touchmove({preventDefault(){},touches:[
+  {clientX:px,clientY:py},{clientX:px+25,clientY:py+17}],changedTouches:[]});
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:px,clientY:py}]});
+snapped=exported().elements[0].headingDegrees;
+assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
+  'two-finger rotation must snap at gesture completion');
+console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, imports and rotation snapping passed.');
