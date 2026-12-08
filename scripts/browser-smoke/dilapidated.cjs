@@ -85,6 +85,8 @@ async function run(name,engine,origin){
       throw Error('Dice Bubble did not close');
     const afterDice=await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'));
     if(afterDice!==beforeDice)throw Error('Dice changed the underlying piece board');
+    await page.reload({waitUntil:'load'});
+    await page.locator('#menu').click();
     await page.locator('#diceToggle').click();
     if(await page.locator('#diceFaces .dice-face').count()!==3)
       throw Error('Dice Bubble lost selected dice after reopening');
