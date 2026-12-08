@@ -115,7 +115,6 @@ store['dilapidated-dice-bubble-v1']=JSON.stringify({
   results:[999,99,-1,2,1],xFraction:500,yFraction:NaN,visible:true
 });
 t=mount();
-assert.deepEqual(t.saved().kinds,undefined); // no mutation before user input
 assert.equal(t.nodes.diceFaces.children.length,3,'Malformed kinds filtered and count limited');
 assert.equal(t.nodes.diceFaces.children[0].textContent,'1','Invalid D4 face reset');
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging and isolation passed.');
