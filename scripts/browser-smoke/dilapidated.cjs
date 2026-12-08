@@ -480,6 +480,23 @@ async function run(name,engine,origin){
       board.setRemotePaired(true);
       const defaultLock=board.controlState().displayInteractionsEnabled===false;
       drag();
+      // A second finger must not create a pan after the first touch was
+      // ignored, even if two-finger rotation mode is selected.
+      const rotate=document.getElementById('rotateMode');
+      if(rotate.textContent.indexOf('pan')>=0)rotate.click();
+      function touch(kind,dx){
+        const event=document.createEvent('Event');event.initEvent(kind,true,true);
+        const points=kind==='touchend'?[]:[
+          {clientX:c.width/2+dx,clientY:c.height/2},
+          {clientX:c.width/2+30+dx,clientY:c.height/2}
+        ];
+        Object.defineProperty(event,'touches',{value:points});
+        Object.defineProperty(event,'changedTouches',{value:points.length?points:[
+          {clientX:c.width/2+dx,clientY:c.height/2}
+        ]});
+        c.dispatchEvent(event);
+      }
+      touch('touchstart',0);touch('touchmove',70);touch('touchend',70);
       const locked=JSON.stringify(board.exportState().elements)===before;
       const id=board.exportState().elements[0].id;
       const ripple=board.applyControlCommand({command:'setRipple',elementId:id,level:2})&&
