@@ -544,6 +544,55 @@ async function run(name,engine,origin){
     });
     if(Object.values(controllerGate).some(value=>!value))
       throw Error('Real-board Controller seed gate failed: '+JSON.stringify(controllerGate));
+    // Verify that the actual browser UI exposes Controller-only commands,
+    // gating them on a valid Display seed. No real broker is used here.
+    const controllerCommands=await page.evaluate(async()=>{
+      const session=window.DilapidatedRemoteSession,wire=window.DilapidatedRemoteWire;
+      const originalCreate=session.create,originalSupported=wire.supported;
+      const get=id=>document.getElementById(id);
+      let callbacks=null,connected=false;
+      const sent=[];
+      try{
+        wire.supported=()=>true;
+        session.create=(code,role,handlers)=>{
+          callbacks=handlers;
+          return {clientId:'browser-controller',role,
+            connected:()=>connected,sendApp:(kind,payload)=>{
+              sent.push({kind,payload});return Promise.resolve(true);
+            },disconnect:()=>{connected=false;return Promise.resolve();},
+            close:()=>{connected=false;}};
+        };
+        get('remoteRole').value='controller';
+        get('remoteCode').value='ABC234';
+        get('remoteConnect').click();
+        const beforePair=get('remoteAllowInput').disabled;
+        connected=true;callbacks.onStatus('paired');
+        const beforeSeed=get('remoteAllowInput').disabled;
+        callbacks.onApp('seed',{role:'display',state:window.DilapidatedRemoteBoard.exportState(),
+          control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}});
+        const afterSeed=!get('remoteAllowInput').disabled&&
+          get('remoteControllerControls').style.display==='block';
+        get('remoteAllowInput').click();
+        await Promise.resolve();
+        const sentLock=sent.some(x=>x.kind==='controlCommand'&&
+          x.payload.command==='setDisplayInteractions'&&x.payload.enabled===true);
+        callbacks.onApp('controlState',{role:'display',control:{
+          displayInteractionsEnabled:true,displayShapesVisible:false,rippleLevels:{}}});
+        const acknowledgment=get('remoteAllowInput').textContent.includes('enabled')&&
+          get('remoteShowShapes').textContent.includes('hidden');
+        callbacks.onApp('disconnect',{});
+        const lostPeer=get('remoteAllowInput').disabled;
+        get('remoteDisconnect').click();
+        const hidden=get('remoteControllerControls').style.display==='none';
+        return {beforePair,beforeSeed,afterSeed,sentLock,acknowledgment,lostPeer,hidden};
+      }finally{
+        get('remoteDisconnect').click();
+        session.create=originalCreate;wire.supported=originalSupported;
+      }
+    });
+    if(Object.values(controllerCommands).some(value=>!value))
+      throw Error('Browser Controller controls failed seed or acknowledgment gating: '+
+        JSON.stringify(controllerCommands));
     const authoritativeUndo=await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const seed=board.exportState();
