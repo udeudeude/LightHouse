@@ -87,3 +87,8 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 
 - [ ] A branch adds conservative bounding-radius culling for shapes outside the playable canvas, without deleting or changing their saved data. Flat rotated wedges use the full diagonal, not only the base width; Node regression tests check an offscreen wedge is skipped while a partly visible one is drawn. CI and live deployment remain to be verified.
 - [ ] A user-triggered, on-board diagnostics report shows browser version, screen size, device ratio, calibration, counts of visible and skipped pieces and per-paint timings. It is not uploaded and uses bounded counters rather than retaining frame histories. Actual old-iPad paint timings and ten-minute stability are unmeasured.
+
+## Gesture boundaries and memory cap, December 8
+
+- [ ] New branch prevents the second finger from losing the original snapshot of an ongoing one-finger drag, including combined translation and rotation. Gesture cancellation and browser focus loss restore the pre-gesture board, preventing phantom commits. A deterministic test exercises one-to-two-finger Undo and cancellation.
+- [ ] All drag, pan and rotation histories now pass through one bounded 50-step Undo recorder; the previous touch/mouse paths could append indefinitely during prolonged play. A 60-drag regression asserts the 51st Undo cannot reach evicted history. CI, staged browser tests and actual target-iPad acceptance remain pending.
