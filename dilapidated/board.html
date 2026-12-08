@@ -302,9 +302,20 @@ bind('structureKind',function(){
   E('structureStatus').textContent='Cannot convert this stack into a nest: only distinct-size upright, hollow pyramids can nest.';
   return;
  }
+ // A valid nest must occupy one physical footprint. Imported stacks may
+ // preserve individual positions and headings, so conversion has to align
+ // the entire structure on the largest pyramid rather than merely relabel it.
+ var anchor=s[members[0]],q,member;
+ if(next==='nest')for(q=1;q<members.length;q++)
+  if(s[members[q]].size>anchor.size)anchor=s[members[q]];
+ var x=anchor.x,y=anchor.y,angle=anchor.angle;
  checkpoint();
- for(var q=0;q<s.length;q++)if(s[q].group===id)s[q].groupKind=next;
- E('structureStatus').textContent='Converted structure to '+next+'; Undo restores its previous type.';
+ for(q=0;q<members.length;q++){
+  member=s[members[q]];
+  member.groupKind=next;
+  if(next==='nest'){member.x=x;member.y=y;member.angle=angle;}
+ }
+ E('structureStatus').textContent='Converted structure to '+next+'; Undo restores its previous type and positions.';
 });bind('detach',function(){if(sel>=0&&s[sel].group){checkpoint();detachPoseMember(s[sel]);}});bind('del',function(){if(sel>=0){checkpoint();detachPoseMember(s[sel]);s.splice(sel,1);sel=-1;}});bind('undo',function(){if(h.length){redo.push(snapshot());load(h.pop());}});bind('redo',function(){if(redo.length){h.push(snapshot());load(redo.pop());}});
 var namedBoardsKey='dilapidated-named-boards-v1',namedDamagedKey='dilapidated-named-boards-damaged-v1';
 function namedNotice(message){E('namedStatus').textContent=message;}
