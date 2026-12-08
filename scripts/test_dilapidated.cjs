@@ -1127,6 +1127,21 @@ assert.ok(board().shapes.every(p=>p.groupKind==='nest'),
 click('undo');
 assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
  'structure-kind conversion remains Undoable');
+// An imported stack can have an old non-colocated group; converting it to
+// a hollow nest must snap every member onto the Large's exact footprint.
+manualFixture([
+ Object.assign(manualPiece('imported-small',0,true,'offset-stack','pyramid','stack'),{x:-17,y:9,angle:30}),
+ Object.assign(manualPiece('imported-large',2,true,'offset-stack','pyramid','stack'),{x:5,y:7,angle:90})
+]);
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'&&p.x===5&&p.y===7&&p.angle===90),
+ 'conversion to a nest must align positions and headings with the largest pyramid');
+click('undo');
+assert.equal(board().shapes[0].x,-17);
+assert.equal(board().shapes[0].y,9);
+assert.equal(board().shapes[0].angle,30);
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'conversion Undo must restore both the old footprint positions and structure type');
 console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
 
 // Diagnostics retain a bounded window of paint durations and recent failures.
