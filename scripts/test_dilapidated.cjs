@@ -163,7 +163,11 @@ assert.equal(exported().elements[0].pose,'flat');
 click('redo');
 assert.equal(exported().elements[0].pose,'upright');
 // Wedge tipping selects its resting face from the quarter-turn direction.
+advanceToys(500);
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmouseup({clientX:160,clientY:240}); // Undo/Redo resets the selection.
 click('kind'); // pyramid -> wedge
+assert.equal(exported().elements[0].kind,'wedge');
 canvas.onmousedown({clientX:160,clientY:240});
 window.onmousemove({clientX:245,clientY:240});
 window.onmouseup({clientX:245,clientY:240});
@@ -171,7 +175,10 @@ assert.equal(exported().elements[0].pose,'flat');
 assert.equal(exported().elements[0].wedgeFlatFace,'rectangle');
 assert.ok(board().shapes[0].x>(14.2875+25.4)/2);
 click('undo');
-assert.equal(exported().elements[0].wedgeFlatFace,'triangle');
+assert.equal(exported().elements[0].wedgeFlatFace,'rectangle');
+advanceToys(500);
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmouseup({clientX:160,clientY:240});
 click('kind'); // wedge -> block
 click('kind'); // block -> pyramid
 // The same directional gesture works through the older Safari touch-event path.
