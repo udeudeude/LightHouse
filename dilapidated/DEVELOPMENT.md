@@ -45,3 +45,8 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 - [x] Merge #94 precise piece-selection geometry into main after all browser checks passed.
 - [ ] Integrate Zendo Stones and 122 Zendo rule cards together with modern #94 footprint selection. Previous branches #93 and #95 required integration because they diverged from main. Fix the confirmed browser failure: the Zendo palette sat underneath the toolbar. The integrated branch places the palette at the bottom-right, with an unobstructed-controls browser assertion. Await fresh checks and live publishing before marking these complete.
 - [ ] Physical acceptance on genuine older iPads remains outstanding; modern WebKit and Chromium are not substitutes.
+
+## Physical calibration workstream, December 8
+
+- [ ] Introduce a 50 mm ruler and 25.4 mm Large pyramid square alongside a fine 2–8 logical-pixel/mm slider and numeric entry. Store manual calibration in its own per-device key so imported or reopened legacy board settings cannot overwrite the measured physical scale. Test persistence, reference width, and reload on both browser engines. Implemented in the calibration branch; mark merged only once integration and publish checks pass.
+- [ ] Measure against a real ruler and actual Icehouse pyramids on target iPads in portrait and landscape. Code-level 50 mm equality alone does not establish actual display calibration.
