@@ -498,4 +498,27 @@ assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
 click('auto');
 assert.ok(Math.abs(Number(saved['dilapidated-display-ppm-v1'])-132/25.4)<1e-10,
   'explicit iPad 2 calibration must persist');
+// Draw a conservative, closed one-finger loop around an upright piece.
+click('clear');click('add');
+const fullBefore=exported().elements[0].illumination;
+const physicalRadius=22,screenRadius=physicalRadius*Number(ui.ppm.value);
+const loopBoard=board(),loopX=canvas.width/2+loopBoard.ox,
+  loopY=canvas.height/2+loopBoard.oy;
+canvas.onmousedown({clientX:loopX+screenRadius,clientY:loopY});
+for(let k=1;k<=20;k++){
+  const angle=2*Math.PI*k/20;
+  window.onmousemove({clientX:loopX+screenRadius*Math.cos(angle),
+    clientY:loopY+screenRadius*Math.sin(angle)});
+}
+window.onmouseup({clientX:loopX+screenRadius,clientY:loopY});
+assert.notEqual(exported().elements[0].illumination,fullBefore,
+  'encirclement must toggle illumination instead of silently doing nothing');
+click('undo');
+assert.equal(exported().elements[0].illumination,fullBefore,
+  'encirclement must be undoable in one step');
+canvas.onmousedown({clientX:20,clientY:70});
+for(let k=1;k<=8;k++)window.onmousemove({clientX:20,clientY:70+k*12});
+window.onmouseup({clientX:20,clientY:166});
+assert.equal(exported().elements[0].illumination,fullBefore,
+  'a nonclosed line must never count as encirclement');
 console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo document compatibility and combined transforms passed.');
