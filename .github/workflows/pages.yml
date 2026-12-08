@@ -85,6 +85,8 @@ jobs:
       # First collect actual renderer results without gating deployment.
       # Once the cross-engine baseline is stable, failures can become blocking.
       - name: Smoke-test full Lighthouse in Chromium and Safari WebKit
+        # Non-gating diagnostics must not stall every new board deployment.
+        timeout-minutes: 18
         continue-on-error: true
         run: |
           npm install --no-save --no-package-lock --prefix scripts/browser-smoke playwright@1.58.2

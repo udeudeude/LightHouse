@@ -356,6 +356,67 @@ async function run(name,engine,origin){
       Math.abs(contactUndo.shapes[1].x-23)>.001||
       Math.abs(contactUndo.shapes[2].x-23)>.001)
       throw Error('Rigid group collision Undo failed to restore all original footprints');
+    // Physical structure creation must reject invalid nests and keep explicit
+    // stacks undoable in real Chromium and WebKit, not just in a mock canvas.
+    const solid=(id)=>({id,x:0,y:0,size:1,angle:0,outline:false,
+      flat:false,group:null,kind:'block',face:'triangle',groupKind:'nest'});
+    await page.locator('#menu').click();
+    const sameSize={shapes:[solid('block-1'),solid('block-2')],
+      grid:'none',snap:false,ox:0,oy:0,title:'Manual stack browser test'};
+    await page.locator('#importFile').setInputFiles({
+      name:'manual-stacks.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(sameSize))
+    });
+    await page.locator('#close').click();
+    await page.waitForTimeout(500);
+    await page.mouse.click(contactScreen.x,contactScreen.y);
+    await page.locator('#menu').click();
+    await page.locator('#stack').click();
+    let manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(manualState.shapes.some(p=>p.group))
+      throw Error('Two solid blocks must not create an impossible hollow nest');
+    // A selected solid block is itself ineligible, so the board reports
+    // "Cannot nest" before looking for compatible overlapping neighbors.
+    // "No compatible" is reserved for a valid hollow source with no match.
+    if(!(await page.locator('#structureStatus').textContent()).includes('Cannot nest: selected structure'))
+      throw Error('Invalid solid-block nest did not provide its specific reason');
+    await page.locator('#stackSolid').click();
+    manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!manualState.shapes[0].group||
+      manualState.shapes[0].group!==manualState.shapes[1].group||
+      manualState.shapes.some(p=>p.groupKind!=='stack'))
+      throw Error('Explicit stack did not group same-size solid blocks');
+    await page.locator('#undo').click();
+    manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(manualState.shapes.some(p=>p.group))
+      throw Error('Explicit stack did not Undo atomically');
+    await page.locator('#redo').click();
+    manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!manualState.shapes[0].group)
+      throw Error('Explicit stack did not Redo');
+    const mixed={
+      shapes:[member('nest-small',0,0,'existing-nest'),
+        member('nest-medium',0,1,'existing-nest'),
+        member('nest-large',0,2,null)],
+      grid:'none',snap:false,ox:0,oy:0,title:'Manual nest browser test'
+    };
+    await page.locator('#importFile').setInputFiles({
+      name:'manual-nest.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(mixed))
+    });
+    await page.locator('#close').click();
+    await page.waitForTimeout(500);
+    await page.mouse.click(contactScreen.x,contactScreen.y);
+    await page.locator('#menu').click();
+    await page.locator('#stack').click();
+    manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!manualState.shapes[0].group||manualState.shapes.some(p=>p.group!==manualState.shapes[0].group))
+      throw Error('A manual three-size nest failed to merge the complete existing group');
+    await page.locator('#undo').click();
+    manualState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(manualState.shapes[0].group!=='existing-nest'||
+      manualState.shapes[1].group!=='existing-nest'||manualState.shapes[2].group!==null)
+      throw Error('Manual nest Undo did not restore previous structure membership');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
