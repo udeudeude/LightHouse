@@ -22,7 +22,6 @@
   if(!session||!session.connected())return;
   var state=board.exportState(),snapshot=JSON.stringify(state);
   if(kind==='state'&&snapshot===lastSent)return;
-  lastSent=snapshot;
   var metrics=board.dimensions();
   var payload={
    role:'display',origin:session.clientId,state:state,
@@ -32,7 +31,9 @@
    control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}
   };
   session.sendApp(kind,payload).then(function(sent){
-   if(!sent&&active===session)notice('Remote could not send board state. Check connection.');
+   if(active!==session)return;
+   if(sent)lastSent=snapshot;
+   else notice('Remote could not send board state. Check connection.');
   },function(){if(active===session)notice('Remote board delivery failed.');});
  }
  function changed(){
@@ -45,7 +46,15 @@
  function clearSession(){
   cancelPublish();lastSent=null;
   var old=active;active=null;
-  if(old)old.close();
+  if(old){
+   // Relay the modern protocol's authenticated bye before closing the socket.
+   // Close still happens if the notification cannot be delivered.
+   try{
+    var pending=old.disconnect();
+    if(pending&&typeof pending.then==='function')
+     pending.then(null,function(){old.close();});
+   }catch(e){old.close();}
+  }
  }
  function connect(){
   clearSession();

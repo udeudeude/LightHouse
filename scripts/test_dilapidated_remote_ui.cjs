@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,boardChanged=null,documentState={format:'lighthouse-board',version:4,
+let next=0,boardChanged=null,nextSendFails=false,documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode']){
  controls[id]={id,textContent:'',value:'',onclick:null};
@@ -30,8 +30,13 @@ const root={window:null,document:{getElementById:id=>controls[id]},
    assert.equal(code,'ABC234');assert.equal(role,'display');
    const session={callbacks,closed:false,paired:false,clientId:'display-client',
     close(){this.closed=true;this.paired=false;},
+    disconnect(){this.disconnected=true;this.close();return Promise.resolve();},
     connected(){return this.paired;},
-    sendApp(kind,payload){messages.push({kind,payload});return Promise.resolve(true);}
+    sendApp(kind,payload){
+     messages.push({kind,payload});
+     const succeeded=!nextSendFails;nextSendFails=false;
+     return Promise.resolve(succeeded);
+    }
    };
    sessions.push(session);
    return session;
@@ -68,6 +73,13 @@ async function main(){
  await fireTimers();
  assert.equal(messages.at(-1).kind,'state');
  assert.equal(messages.at(-1).payload.state.title,'Changed locally');
+ // A failed relay publish cannot advance the state deduplication watermark.
+ documentState.title='Needs retry';nextSendFails=true;boardChanged();await fireTimers();
+ assert.match(controls.remoteStatus.textContent,/could not send board state/i);
+ const failedCount=messages.length;
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,failedCount+1,'unchanged state must retry after failed send');
+ assert.equal(messages.at(-1).payload.state.title,'Needs retry');
  const unchanged=messages.length;boardChanged();await fireTimers();
  assert.equal(messages.length,unchanged,'unchanged board is not rebroadcast');
  const proposal={format:'lighthouse-board',version:4,title:'Changed by Controller',
@@ -89,6 +101,7 @@ async function main(){
   'new controller receives authoritative seed');
  controls.remoteDisconnect.onclick();
  assert.equal(session.closed,true);
+ assert.equal(session.disconnected,true,'disconnect must send authenticated bye');
  assert.equal(root.DilapidatedRemoteUI.active(),false);
  assert.equal(timers.size,0);
  assert.equal(controls.remoteStatus.textContent,'Remote disconnected.');
