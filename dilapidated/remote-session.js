@@ -146,7 +146,7 @@
   },function(error){if(!closed){emit('unavailable');if(callbacks.onError)callbacks.onError(error);}});
   return {ready:started,sendApp:sendApp,disconnect:disconnect,close:close,
    connected:function(){return ready&&peer&&!closed;},
-   status:function(){return phase;},role:role};
+   status:function(){return phase;},role:role,clientId:clientId};
  }
  root.DilapidatedRemoteSession={create:create};
 })(typeof window!=='undefined'?window:this);
