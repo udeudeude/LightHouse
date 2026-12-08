@@ -83,7 +83,7 @@ function separation(a,b){var p=polygon(a),q=polygon(b),min=Infinity,axis=null;fo
  }
  return true;
 }
-function snapWallOverlaps(idx){if(idx<0||!s[idx])return;for(var pass=0;pass<8;pass++){var movingGroup=s[idx].group,moving=[],i,j,k,joined=false;for(i=0;i<s.length;i++)if(i===idx||(movingGroup&&s[i].group===movingGroup))moving.push(i);for(i=0;i<moving.length&&!joined;i++){var a=s[moving[i]];for(j=0;j<s.length;j++){if(moving.indexOf(j)>=0)continue;var b=s[j];if(!automaticNestPair(a,b)||!separation(a,b))continue;var targetGroup=b.group,combined=moving.slice();for(k=0;k<s.length;k++)if((k===j||(targetGroup&&s[k].group===targetGroup))&&combined.indexOf(k)<0)combined.push(k);var used={},valid=true,anchor=null;for(k=0;k<combined.length;k++){var piece=s[combined[k]];if(piece.kind!=='pyramid'||piece.flat||!piece.outline||used[piece.size]){valid=false;break;}used[piece.size]=true;if(!anchor||piece.size>anchor.size)anchor=piece;}if(!valid)continue;var x=anchor.x,y=anchor.y,angle=anchor.angle,group=targetGroup||movingGroup||'nest-'+(new Date()).getTime()+'-'+(nextPieceId++);for(k=0;k<combined.length;k++){var member=s[combined[k]];member.x=x;member.y=y;member.angle=angle;member.group=group;member.groupKind='nest';}joined=true;break;}}if(!joined)break;}}
+function snapWallOverlaps(idx){if(idx<0||!s[idx])return;for(var pass=0;pass<8;pass++){var movingGroup=s[idx].group,moving=[],i,j,k,joined=false;for(i=0;i<s.length;i++)if(i===idx||(movingGroup&&s[i].group===movingGroup))moving.push(i);for(i=0;i<moving.length&&!joined;i++){var a=s[moving[i]];for(j=0;j<s.length;j++){if(moving.indexOf(j)>=0)continue;var b=s[j];if(!separation(a,b)||!automaticNestPair(a,b))continue;var targetGroup=b.group,combined=moving.slice();for(k=0;k<s.length;k++)if((k===j||(targetGroup&&s[k].group===targetGroup))&&combined.indexOf(k)<0)combined.push(k);var used={},valid=true,anchor=null;for(k=0;k<combined.length;k++){var piece=s[combined[k]];if(piece.kind!=='pyramid'||piece.flat||!piece.outline||used[piece.size]){valid=false;break;}used[piece.size]=true;if(!anchor||piece.size>anchor.size)anchor=piece;}if(!valid)continue;var x=anchor.x,y=anchor.y,angle=anchor.angle,group=targetGroup||movingGroup||'nest-'+(new Date()).getTime()+'-'+(nextPieceId++);for(k=0;k<combined.length;k++){var member=s[combined[k]];member.x=x;member.y=y;member.angle=angle;member.group=group;member.groupKind='nest';}joined=true;break;}}if(!joined)break;}}
 function pushNeighbors(idx){
  if(!collision||idx<0||!s[idx])return;
  var queue=[idx],seen={},steps=0;
@@ -97,8 +97,8 @@ function pushNeighbors(idx){
    // scanning its structure; otherwise dragging on crowded boards costs O(n^2).
    var contact=false;
    for(m=0;m<sources.length;m++){
-    if(automaticNestPair(s[sources[m]],s[j]))continue;
-    if(separation(s[sources[m]],s[j])){contact=true;break;}
+    if(!separation(s[sources[m]],s[j]))continue;
+    if(!automaticNestPair(s[sources[m]],s[j])){contact=true;break;}
    }
    if(!contact)continue;
    var targetGroup=s[j].group,targets=[],alreadyPushed=false,movedAny=false;
@@ -112,9 +112,8 @@ function pushNeighbors(idx){
    for(pass=0;pass<Math.min(10,2+sources.length*targets.length);pass++){
     var moved=false;
     for(m=0;m<sources.length;m++)for(n=0;n<targets.length;n++){
-     if(automaticNestPair(s[sources[m]],s[targets[n]]))continue;
      d=separation(s[sources[m]],s[targets[n]]);
-     if(!d)continue;
+     if(!d||automaticNestPair(s[sources[m]],s[targets[n]]))continue;
      for(k=0;k<targets.length;k++){s[targets[k]].x+=d[0];s[targets[k]].y+=d[1];}
      moved=true;movedAny=true;
     }
