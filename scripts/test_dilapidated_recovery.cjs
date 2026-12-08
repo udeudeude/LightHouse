@@ -33,7 +33,7 @@ function launch(initial, failKey, failReads) {
     getElementById(id) {
       if(id==='c')return canvas;
       assert.ok(html.includes('id="'+id+'"'),'missing control '+id);
-      if(!ui[id])ui[id]={style:{},value:'',innerHTML:'',textContent:'',
+      if(!ui[id])ui[id]={style:{display:(id==='recoveryPanel'||id==='saveWarning')?'none':''},value:'',innerHTML:'',textContent:'',
         onclick:null,onchange:null};
       return ui[id];
     }
@@ -50,6 +50,7 @@ function launch(initial, failKey, failReads) {
     setInterval(){return 1;},clearInterval(){},
     prompt(message,value){prompts.push({message,value});return null;},
     confirm(){return true;},alert(message){alerts.push(message);}};
+  document.getElementById('recoveryPanel');document.getElementById('saveWarning');
   vm.runInNewContext(script,context,{filename:'dilapidated/board.html'});
   return {saved,ui,prompts,alerts,context,click(id){
     assert.equal(typeof ui[id].onclick,'function',id+' must be clickable');
