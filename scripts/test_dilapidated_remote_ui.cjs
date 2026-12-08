@@ -3,15 +3,17 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,boardChanged=null,nextSendFails=false,remotePaired=false,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
+let next=0,selected=null,boardChanged=null,nextSendFails=false,remotePaired=false,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
-for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole']){
- controls[id]={id,textContent:'',value:'',onclick:null};
+for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
+ 'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
+ 'remoteRippleDimSelected','remoteClearRipples','remoteControlStatus']){
+ controls[id]={id,textContent:'',value:'',onclick:null,style:{display:'none'},disabled:false};
 }
 const board={
  exportState:()=>JSON.parse(JSON.stringify(documentState)),
  dimensions:()=>({widthMm:88,heightMm:142,pixelsPerMm:4}),
- selectedId:()=>null,
+ selectedId:()=>selected,
  onChange:callback=>{boardChanged=callback;},
  setRemotePaired:(value,role,interactive)=>{
   remotePaired=value;
@@ -150,6 +152,7 @@ async function main(){
  controls.remoteConnect.onclick();
  assert.equal(remotePaired,true,'waiting Controller locks local editing before pairing');
  assert.equal(remoteControls.displayInteractionsEnabled,false);
+ assert.equal(controls.remoteAllowInput.disabled,true,'no table commands before Controller seed');
  assert.equal(sessions.length,2);
  const controller=sessions[1];
  assert.equal(controller.role,'controller');
@@ -173,6 +176,36 @@ async function main(){
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
  assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
+ assert.equal(controls.remoteControllerControls.style.display,'block');
+ assert.equal(controls.remoteAllowInput.disabled,false,'Controller commands unlock after seed');
+ controls.remoteAllowInput.onclick();
+ await tick();
+ assert.equal(messages.at(-1).kind,'controlCommand');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
+  {command:'setDisplayInteractions',enabled:true});
+ controller.callbacks.onApp('controlState',{role:'controller',control:{
+  displayInteractionsEnabled:true,displayShapesVisible:false}});
+ assert.match(controls.remoteAllowInput.textContent,/locked/,'ignore wrong-role acknowledgments');
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:true,displayShapesVisible:false,rippleLevels:{}}});
+ assert.match(controls.remoteAllowInput.textContent,/enabled/);
+ assert.match(controls.remoteShowShapes.textContent,/hidden/);
+ controls.remoteShowShapes.onclick();await tick();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
+  {command:'setDisplayShapesVisible',visible:true});
+ const beforeRipple=messages.length;
+ controls.remoteRippleSelected.onclick();
+ assert.equal(messages.length,beforeRipple,'no ripple command without a selected pyramid');
+ assert.match(controls.remoteControlStatus.textContent,/Select a pyramid/);
+ selected='pyramid-1';
+ controls.remoteRippleSelected.onclick();await tick();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
+  {command:'setRipple',elementId:'pyramid-1',level:1});
+ controls.remoteRippleDimSelected.onclick();await tick();
+ assert.equal(messages.at(-1).payload.level,2);
+ controls.remoteClearRipples.onclick();await tick();
+ assert.equal(messages.at(-1).payload.command,'clearRipples');
+ selected=null;
  documentState.title='Edited by Controller';boardChanged();await fireTimers();
  assert.equal(messages.at(-1).kind,'proposal');
  assert.equal(messages.at(-1).payload.role,'controller');
@@ -193,6 +226,7 @@ async function main(){
  controller.callbacks.onApp('proposal',{role:'controller',state:seed});
  assert.equal(messages.length,beforeWrongProposal,'Controllers ignore peer proposals');
  controller.callbacks.onApp('disconnect',{});
+ assert.equal(controls.remoteAllowInput.disabled,true,'peer loss locks table commands');
  assert.equal(remotePaired,true,'Controller remains safely locked after peer loss');
  assert.equal(remoteControls.displayInteractionsEnabled,false);
  const afterDrop=messages.length;
@@ -207,6 +241,7 @@ async function main(){
  controls.remoteDisconnect.onclick();
  assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
  assert.equal(controller.disconnected,true);
+ assert.equal(controls.remoteControllerControls.style.display,'none');
  console.log('Dilapidated Remote roles: Table Display and seed-gated Controller state synchronization passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
