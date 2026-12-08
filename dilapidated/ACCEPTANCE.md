@@ -1,0 +1,27 @@
+# Dilapidated Lighthouse: physical older-device acceptance
+
+**Status: NOT TESTED on target older iPads.** Browser automation in current Chromium and WebKit does not establish compatibility with Safari 9, 12 or 15. Record the actual device model, iOS version, Safari version, orientation and date for each run; do not interpret missing evidence as a pass.
+
+## Smoke tests
+
+1. Open `https://udeudeude.github.io/LightHouse/dilapidated/` and note Canvas, Web Storage and JavaScript support. Then open `https://udeudeude.github.io/LightHouse/dilapidated/board.html`. Ensure each loads, remains responsive, and produces no blank screen or abrupt reload.
+2. Run the 25.4 mm calibration square against a physical ruler, then place a real Large upright pyramid on its 25.4 mm white footprint. Check all three sizes in portrait and landscape; write down manually chosen pixels per millimeter.
+3. Add three pyramids and one each of Wedge and Block. Drag, tap, double-tap, rotate, tip, change light, overlap to nest, detach, turn on snapping and pushing. Verify movement feels predictable and no gestures are lost to browser scrolling.
+4. Change underlays, especially Infinite Hex, Martian Chess, The Wheel, Sandships, Martian Backgammon, and World War 5. Confirm legible drawings and piece snapping. Compare the same board in modern Lighthouse, without assuming the old version is visually identical.
+5. Name and save a board; refresh; open it; Undo/Redo; create a new board and restore previous autosave. Export JSON, reopen it with the file picker if available, or use the paste-JSON fallback. Confirm the original board stays intact after intentionally importing malformed JSON.
+6. Run Light Lottery on several pieces; check that the winner highlights and nothing is deleted. Run the adjustable Turn Timer, Red Sweep, and Entropy Delete; wait at least 35 seconds and confirm exactly one piece is removed with an undoable action. Stop each toy and confirm the device is no longer animating.
+7. Keep a populated board open for ten minutes in each orientation. Watch for stalls, overheating, unexpected reloads or data loss. Repeat with 50 footprints if ordinary play succeeds.
+8. Open the existing modern and Abandoned Lighthouse URLs after using Dilapidated. Confirm separate board saves and no change in behavior.
+
+## Per-device record
+
+- Device model / iOS / Safari: **not measured**
+- Date, screen orientation and pixels per millimeter: **not measured**
+- Diagnostics and startup: **not tested**
+- Physical dimensions and gestures: **not tested**
+- Underlays and toys: **not tested**
+- Save, recovery, export and import: **not tested**
+- Ten-minute stability: **not tested**
+- Failures, screen recordings, screenshots: **none yet collected**
+
+Do not mark List 1's physical compatibility complete until this test matrix is run on genuine target hardware.
