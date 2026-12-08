@@ -128,6 +128,35 @@ async function run(name,engine,origin){
     keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(Math.abs(keyBoard.shapes[0].x)>.001)
       throw Error('Keyboard Undo did not restore the original pyramid location');
+    // Exercise the actual playable-board Remote adapter, not a stub:
+    // valid Controller proposals must move a physical piece in one Undo step,
+    // while malformed proposals must leave local data untouched.
+    const proposalProof=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const original=adapter.exportState();
+      if(original.elements.length!==1)return {error:'expected one piece'};
+      const changed=JSON.parse(JSON.stringify(original));
+      changed.elements[0].position.xMm+=12;
+      const accepted=adapter.applyProposal(changed);
+      const moved=adapter.exportState();
+      document.getElementById('undo').click();
+      const undone=adapter.exportState();
+      const malformed=JSON.parse(JSON.stringify(original));
+      malformed.elements[0].position.xMm='not-a-coordinate';
+      const rejected=adapter.applyProposal(malformed);
+      const afterRejected=adapter.exportState();
+      return {
+        accepted, rejected,
+        movedBy:moved.elements[0].position.xMm-original.elements[0].position.xMm,
+        undoneBy:undone.elements[0].position.xMm-original.elements[0].position.xMm,
+        unchanged:JSON.stringify(undone)===JSON.stringify(afterRejected)
+      };
+    });
+    if(!proposalProof.accepted||proposalProof.rejected||
+       Math.abs(proposalProof.movedBy-12)>.001||
+       Math.abs(proposalProof.undoneBy)>.001||!proposalProof.unchanged)
+      throw Error('Remote board proposal/Undo/invalid-payload rollback failed: '+
+        JSON.stringify(proposalProof));
     await page.locator('#diagnostics').click();
     const paintReport=await page.locator('#diagnosticOutput').textContent();
     if(!paintReport.includes('Visible pieces: 1')||
