@@ -168,6 +168,8 @@ canvas.onmousedown({clientX:160,clientY:240});
 window.onmouseup({clientX:160,clientY:240}); // Undo/Redo resets the selection.
 click('kind'); // pyramid -> wedge
 assert.equal(exported().elements[0].kind,'wedge');
+if(exported().elements[0].wedgeFlatFace==='rectangle')click('face');
+assert.equal(exported().elements[0].wedgeFlatFace,'triangle');
 canvas.onmousedown({clientX:160,clientY:240});
 window.onmousemove({clientX:245,clientY:240});
 window.onmouseup({clientX:245,clientY:240});
@@ -175,7 +177,7 @@ assert.equal(exported().elements[0].pose,'flat');
 assert.equal(exported().elements[0].wedgeFlatFace,'rectangle');
 assert.ok(board().shapes[0].x>(14.2875+25.4)/2);
 click('undo');
-assert.equal(exported().elements[0].wedgeFlatFace,'rectangle');
+assert.equal(exported().elements[0].wedgeFlatFace,'triangle');
 advanceToys(500);
 canvas.onmousedown({clientX:160,clientY:240});
 window.onmouseup({clientX:160,clientY:240});
