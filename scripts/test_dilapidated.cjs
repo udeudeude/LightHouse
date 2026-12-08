@@ -109,6 +109,7 @@ click('size');
 assert.equal(exported().elements[0].size,'medium',
   'tapping the real footprint should select it');
 click('size');click('size'); // restore small for remaining compatibility checks
+advanceToys(500); // end the double-tap window before later independent taps
 
 click('face'); // triangular -> rectangular face
 let out=exported();
