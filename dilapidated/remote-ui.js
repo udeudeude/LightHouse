@@ -28,7 +28,7 @@
    selectedId:board.selectedId(),
    widthMm:metrics.widthMm,heightMm:metrics.heightMm,
    pixelsPerMm:metrics.pixelsPerMm,
-   control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}
+   control:board.controlState()
   };
   session.sendApp(kind,payload).then(function(sent){
    if(active!==session)return;
@@ -45,6 +45,7 @@
  }
  function clearSession(){
   cancelPublish();lastSent=null;
+  board.setRemotePaired(false);
   var old=active;active=null;
   if(old){
    // Relay the modern protocol's authenticated bye before closing the socket.
@@ -70,7 +71,9 @@
    session=remote.create(code,'display',{
     onStatus:function(value){
      if(active!==session)return;
+     if(value!=='paired')board.setRemotePaired(false);
      if(value==='paired'){
+      board.setRemotePaired(true);
       notice('Remote paired. This tablet is the Table Display.');
       lastSent=null;outbound('seed');
      }else if(value==='waiting')notice('Connected to encrypted relay. Waiting for Controller...');
@@ -91,7 +94,11 @@
        notice('Remote proposal rejected (unsupported or invalid board).');return;
       }
       lastSent=null;outbound('state');
+     }else if(kind==='controlCommand'){
+      if(board.applyControlCommand(payload))
+       session.sendApp('controlState',{control:board.controlState()});
      }else if(kind==='disconnect'){
+      board.setRemotePaired(false);
       notice('Controller disconnected. Waiting for another Controller...');
      }
     }
