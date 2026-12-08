@@ -11,6 +11,8 @@ const html=fs.readFileSync(file,'utf8');
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
+const remoteAssets=Object.fromEntries(['remote-wire.js','remote-relay.js','remote-session.js','remote-ui.js'].map(name=>[
+  '/'+name,fs.readFileSync(path.join(path.dirname(file),name),'utf8')]));
 const server=http.createServer((req,res)=>{
   if(req.url==='/dice-bubble.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
@@ -23,6 +25,10 @@ const server=http.createServer((req,res)=>{
   if(req.url==='/zendo-rules.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(zendoRuleAsset);return;
+  }
+  if(Object.prototype.hasOwnProperty.call(remoteAssets,req.url)){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(remoteAssets[req.url]);return;
   }
   if(req.url!=='/board.html'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -58,6 +64,19 @@ async function run(name,engine,origin){
     if(narrow[0].right>narrow[1].left+1||narrow[1].right>narrow[2].left+1)
       throw Error('Responsive toolbar controls overlap');
     await page.locator('#menu').click();
+    // Remote assets load on the real board, but this invalid-code smoke
+    // check never reaches the external broker.
+    const remoteSmoke=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const ui=window.DilapidatedRemoteUI;
+      document.getElementById('remoteConnect').click();
+      return {adapter:!!adapter,ui:!!ui,
+        title:adapter&&adapter.exportState().title,
+        status:document.getElementById('remoteStatus').textContent};
+    });
+    if(!remoteSmoke.adapter||!remoteSmoke.ui||!remoteSmoke.title||
+      !/six-character pairing code|needs Web Crypto/i.test(remoteSmoke.status))
+      throw Error('Encrypted Remote Table Display modules or pairing feedback did not initialize');
     const panelBounds=await page.locator('#panel').boundingBox();
     if(!panelBounds||panelBounds.x<0||panelBounds.x+panelBounds.width>320||
         panelBounds.y+panelBounds.height>568||panelBounds.y<narrow[0].bottom)
