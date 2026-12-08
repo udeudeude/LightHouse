@@ -18,7 +18,7 @@
   var wire=root.DilapidatedRemoteWire,relayModule=root.DilapidatedRemoteRelay;
   if(!wire||!relayModule)throw Error('Encrypted Remote modules unavailable.');
   if(!wire.supported())throw Error('This browser lacks Web Crypto for encrypted Remote.');
-  var closed=false,peer=false,ready=false,transport=null,secret=null,retry=null,announcer=null,
+  var closed=false,peer=false,peerId=null,ready=false,transport=null,secret=null,retry=null,announcer=null,
    clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
    highestBySender=Object.create(null),retryCount=0,phase='deriving';
   function emit(status){
@@ -67,15 +67,28 @@
    if(typeof sender!=='string'||sender.length<3||sender.length>128||sender===clientId||
      typeof n!=='number'||n<1||n!==Math.floor(n)||
      typeof kind!=='string'||!payload||typeof payload!=='object'||Array.isArray(payload))return;
+   // Pin application traffic and departure messages to the opposite-role
+   // peer that actually paired. Another participant with the same room code
+   // must not silently take over, unlock the UI or overwrite its board.
+   // Reject unpaired application messages before recording replay counters.
+   if(kind==='presence'||kind==='join'){
+    if(payload.role===role){
+     if(!peer)emit('opposite roles required');
+     return;
+    }
+    if(payload.role!=='display'&&payload.role!=='controller')return;
+    if(peer&&sender!==peerId){
+     if(callbacks.onMulti)callbacks.onMulti();
+     return;
+    }
+   }else if(!peer||sender!==peerId)return;
    var previous=highestBySender[sender]||0;
    if(n<=previous)return;
    highestBySender[sender]=n;
    if(kind==='presence'||kind==='join'){
-    if(payload.role===role){emit('opposite roles required');return;}
-    if(payload.role!=='display'&&payload.role!=='controller')return;
     var newlyPaired=!peer;
     if(newlyPaired){
-     peer=true;
+     peer=true;peerId=sender;
      if(announcer!==null){root.clearInterval(announcer);announcer=null;}
      emit('paired');
      sendApp('hello',{role:role});
@@ -88,10 +101,9 @@
     var app=payload;
     if(typeof app.kind!=='string'||!app.payload||
        typeof app.payload!=='object'||Array.isArray(app.payload))return;
-    if(!peer){peer=true;emit('paired');}
     if(callbacks.onApp)callbacks.onApp(app.kind,app.payload,sender);
    }else if(kind==='bye'){
-    if(peer){peer=false;emit('waiting');startAnnouncer();}
+    if(peer){peer=false;peerId=null;emit('waiting');startAnnouncer();}
    }else if(kind==='multi'){
     // Current lightweight transport is relay-only, even with one controller.
     if(callbacks.onMulti)callbacks.onMulti();
@@ -105,7 +117,7 @@
   }
   function connect(){
    if(closed||!secret||transport)return;
-   ready=false;peer=false;emit('connecting');
+   ready=false;peer=false;peerId=null;emit('connecting');
    try{
     transport=relayModule.connect(secret.topic,{
      onStatus:function(status){
@@ -114,7 +126,7 @@
        retryCount=0;ready=true;emit('waiting');startAnnouncer();
       }else if(status==='disconnected'||status==='network error'||
        status==='broker rejected connection'||status==='subscription rejected'){
-       ready=false;peer=false;
+       ready=false;peer=false;peerId=null;
        clearTimer();emit(status);
        if(transport){var old=transport;transport=null;old.close();}
        scheduleRetry();
@@ -136,7 +148,7 @@
   }
   function close(){
    if(closed)return;
-   closed=true;ready=false;peer=false;clearTimer();
+   closed=true;ready=false;peer=false;peerId=null;clearTimer();
    if(transport){var last=transport;transport=null;last.close();}
    emit('closed');
   }

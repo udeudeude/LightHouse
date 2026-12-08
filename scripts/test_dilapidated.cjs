@@ -1254,4 +1254,38 @@ advanceToys(10001);
 assert.match(ui.toyStatus.innerHTML,/Lottery: winner selected/);
 click('stopLottery');
 assert.equal(toyIntervals.size,0);
+// Remote pairing must lock every local board mutation, not only canvas and
+// keyboard gestures. This includes menu actions, underlays and file imports
+// that finish after the lock has been enabled.
+const remoteBoard=window.DilapidatedRemoteBoard;
+assert.ok(remoteBoard&&remoteBoard.setRemotePaired);
+const lockedBoard=exported();
+const lockedDocument=JSON.stringify(lockedBoard);
+remoteBoard.setRemotePaired(true,'controller',false);
+click('add');click('clear');click('undo');click('zendoToggle');
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'Controller pre-seed menu actions cannot modify the local or remote board');
+ui.grid.value='chess8x8';ui.grid.onchange();
+assert.equal(ui.grid.value,board().grid,'locked underlay selector restores its value');
+const unsafeImport=JSON.stringify({...lockedBoard,elements:[]});
+ui.importFile.files=[{name:'unsafe.json',size:unsafeImport.length,contents:unsafeImport}];
+ui.importFile.onchange();
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'a file picker must not replace the board while waiting for a Remote seed');
+assert.match(ui.importStatus.textContent,/Remote board editing is locked/);
+remoteBoard.setRemotePaired(true,'controller',true);
+click('add');
+assert.equal(exported().elements.length,lockedBoard.elements.length+1,
+  'authorized Controller edit is available after an authoritative seed');
+remoteBoard.setRemotePaired(false); // switching roles requires explicit disconnect
+remoteBoard.setRemotePaired(true,'display',false);
+click('clear');
+assert.equal(exported().elements.length,lockedBoard.elements.length+1,
+  'locked Table Display cannot clear the authoritative board via the menu');
+remoteBoard.setRemotePaired(false);
+click('undo');
+assert.equal(exported().elements.length,lockedBoard.elements.length,
+  'explicit Remote disconnect restores local board actions');
+console.log('Dilapidated Remote: menu, underlay, file import and Undo authority guards passed.');
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
