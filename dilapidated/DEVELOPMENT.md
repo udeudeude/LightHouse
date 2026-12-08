@@ -11,17 +11,17 @@
 - [ ] **3. Exact physical model.** Source baseline: `lib/domain/pyramid_geometry.dart`, with widths 14.2875/19.84375/25.4 millimeters, flat lengths 25.4/34.925/44.45, wall bands 3.175. Base dimensions exist in Dilapidated. This milestone adds wedge and block footprints, but further geometry, illumination and automatic/manual screen calibration comparisons are needed.
 - [ ] **4. Interaction parity.** Basic add/select/drag, tap/double-tap, tip toggle, rotations, snap and collision pushing, group nesting and undo exist. This milestone adds Shift-drag rotation, cancellation rollback, corrected undo for two-finger pan, wedge/block editing, and modern structure-kind preservation. Still need real gesture parity, stack creation flow, other input methods, reliability/performance tests.
 - [ ] **5. Board management and compatibility.** Basic autosave, Undo/Redo, New, named saves (#81), export and import exist. This milestone preserves more board metadata, grouping, shapes, and layout data. Still need backup recovery, reliable importing of malformed files, multi-board safeguards and matching modern workflows.
-- [ ] **6. Underlays and interface.** Existing grids plus half Martian Chess and infinite hex, and checker overlays in milestone. Source defines **23** BoardUnderlay values, including `none` (22 visible underlays) in `lib/domain/board_underlay.dart`; many distinct illustrated game boards remain unimplemented. Improve layout and interaction ergonomics.
+- [ ] **6. Underlays and interface.** Existing grids, half Martian Chess, infinite hex and checker overlays in milestone. Subsequent underlay work ports four distinct designs from Flutter's `board_painter.dart`: **Volcano 5x5, Lunar Invaders one moon, Lunar Invaders two moons, and Petal Battle**, including physical snap points, redraw and import/export tests. Source defines **23** BoardUnderlay values including `none` (22 visible); further game boards and interface refinement are still outstanding.
 - [ ] **7. Toys and Zendo.** Light Lottery, Dice Bubble, Turn Timer, Red Sweep, Zendo Stones and remaining toys not yet ported.
 - [ ] **8. Remaining modern features.** Instructions, settings, Remote sessions, special effects and other full-app behavior not yet fully ported.
 - [ ] **9. Older-device performance.** Viewport-bounded grid drawing included in milestone; memory and rendering measurements on older Safari and real device still pending.
-- [ ] **10. Verification and documentation.** Automated JavaScript simulation added to milestone, but must pass CI, deployment checks and hardware tests. Existing Flutter tests do not exercise the Dilapidated board.
+- [ ] **10. Verification and documentation.** Automated JavaScript simulation added to milestone. Follow-up adds **real Chromium and WebKit browser tests** for adding a piece, switching to a new game board, dragging, undoing, and saving across reloads. Browser tests will gate the GitHub Pages build, and deployment checks will separately probe the live pages. Older Safari on physical iPads still requires hardware validation.
 
 ## Immediate work sequence
 
 1. Validate and merge the parity milestone, and retire superseded #82 after verifying its behavior.
 2. Enforce site publication tests for `dilapidated/index.html` and `board.html`.
-3. Systematically reproduce the 22 modern underlays; avoid placeholder boards that misleadingly appear to work.
+3. Continue systematically reproducing the 22 modern underlays. Four specialized game designs have faithful structural geometry and snap points; preserve unsupported choices with conspicuous warnings instead of placeholders. No game underlay is considered hardware-verified.
 4. Port the remaining controls, saved-state handling, toys and Zendo from the modern Flutter source.
 5. Profile browser behavior, then prepare an older-iPad test matrix and next-phase backlog.
 

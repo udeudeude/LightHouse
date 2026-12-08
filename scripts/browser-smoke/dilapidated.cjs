@@ -1,0 +1,73 @@
+// Real browser interactions for the standalone Dilapidated board.
+// Runs in Chromium and Safari WebKit, complementing the Node simulation.
+// This is NOT a substitute for testing the actual older iPads.
+'use strict';
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const {chromium,webkit}=require('playwright');
+const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
+const html=fs.readFileSync(file,'utf8');
+const server=http.createServer((req,res)=>{
+  if(req.url!=='/board.html'){res.writeHead(404).end();return;}
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+  res.end(html);
+});
+async function run(name,engine,origin){
+  const result={browser:name,status:'failed',errors:[]};
+  let browser,context;
+  try{
+    browser=await engine.launch({headless:true,timeout:60000});
+    context=await browser.newContext({viewport:{width:414,height:896},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    const page=await context.newPage();
+    page.on('pageerror',error=>result.errors.push(String(error.message)));
+    const response=await page.goto(origin+'/board.html',{waitUntil:'load',timeout:30000});
+    if(!response||response.status()!==200)throw Error('Board did not load (HTTP '+(response&&response.status())+')');
+    await page.waitForFunction(()=>{
+      const c=document.getElementById('c');
+      return c&&c.width===window.innerWidth&&c.height===window.innerHeight;
+    });
+    await page.locator('#menu').click();
+    await page.locator('#add').click();
+    let data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!data||data.shapes.length!==1)throw Error('Adding a piece did not persist');
+    await page.locator('#grid').selectOption('lunarInvaders1');
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(data.grid!=='lunarInvaders1')throw Error('Special game board did not persist');
+    await page.locator('#close').click();
+    const centerX=207,centerY=448;
+    await page.mouse.move(centerX,centerY);
+    await page.mouse.down();
+    await page.mouse.move(centerX+68,centerY+30,{steps:4});
+    await page.mouse.up();
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!(data.shapes[0].x>8&&data.shapes[0].y>3))throw Error('Dragging a piece did not move it');
+    await page.locator('#undo').click();
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(Math.abs(data.shapes[0].x)>.01||Math.abs(data.shapes[0].y)>.01)throw Error('Undo did not restore piece position');
+    await page.reload({waitUntil:'load'});
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(data.shapes.length!==1||data.grid!=='lunarInvaders1')throw Error('Board did not survive reload');
+    if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
+    result.status='interactive';
+  }catch(error){result.error=String(error.message).slice(0,1500);}
+  finally{if(context)await context.close();if(browser)await browser.close();}
+  return result;
+}
+async function main(){
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const results=[];
+  try{for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
+    const result=await run(name,engine,origin);
+    results.push(result);
+    console.log(name+': '+result.status+(result.error?' ('+result.error+')':''));
+  }}finally{await new Promise(resolve=>server.close(resolve));}
+  fs.writeFileSync('dilapidated-browser-results.json',JSON.stringify(results,null,2)+'\n');
+  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+    '\n### Dilapidated Lighthouse real-browser interactions\n\n'+
+    results.map(r=>'- '+r.browser+': '+r.status+(r.error?' ('+r.error+')':'')).join('\n')+'\n');
+  if(results.some(r=>r.status!=='interactive'))process.exitCode=1;
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
