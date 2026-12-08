@@ -93,6 +93,14 @@ function pushNeighbors(idx){
   for(k=0;k<s.length;k++)if(k===i||(sourceGroup&&s[k].group===sourceGroup))sources.push(k);
   for(j=0;j<s.length;j++){
    if(sources.indexOf(j)>=0||seen[j])continue;
+   // Almost every piece is distant during normal play. Check contact before
+   // scanning its structure; otherwise dragging on crowded boards costs O(n^2).
+   var contact=false;
+   for(m=0;m<sources.length;m++){
+    if(automaticNestPair(s[sources[m]],s[j]))continue;
+    if(separation(s[sources[m]],s[j])){contact=true;break;}
+   }
+   if(!contact)continue;
    var targetGroup=s[j].group,targets=[],alreadyPushed=false,movedAny=false;
    for(k=0;k<s.length;k++)if(k===j||(targetGroup&&s[k].group===targetGroup)){
     targets.push(k);if(seen[k])alreadyPushed=true;
