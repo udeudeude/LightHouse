@@ -5,7 +5,7 @@
 ## Smoke tests
 
 1. Open `https://udeudeude.github.io/LightHouse/dilapidated/` and note Canvas, Web Storage and JavaScript support. Then open `https://udeudeude.github.io/LightHouse/dilapidated/board.html`. Ensure each loads, remains responsive, and produces no blank screen or abrupt reload.
-2. Run the 25.4 mm calibration square against a physical ruler, then place a real Large upright pyramid on its 25.4 mm white footprint. Check all three sizes in portrait and landscape; write down manually chosen pixels per millimeter.
+2. Adjust the 50 mm white ruler line against a physical ruler using the fine calibration slider, then place a real Large upright pyramid on its 25.4 mm white footprint. Reload and reopen a different saved board to confirm the measured calibration persists. Check all three sizes in portrait and landscape; write down manually chosen pixels per millimeter.
 3. Add three pyramids and one each of Wedge and Block. Drag, tap, double-tap, rotate, tip, change light, overlap to nest, detach, turn on snapping and pushing. Verify movement feels predictable and no gestures are lost to browser scrolling.
 4. Change underlays, especially Infinite Hex, Martian Chess, The Wheel, Sandships, Martian Backgammon, and World War 5. Confirm legible drawings and piece snapping. Compare the same board in modern Lighthouse, without assuming the old version is visually identical.
 5. Name and save a board; refresh; open it; Undo/Redo; create a new board and restore previous autosave. Export JSON, reopen it with the file picker if available, or use the paste-JSON fallback. Confirm the original board stays intact after intentionally importing malformed JSON.

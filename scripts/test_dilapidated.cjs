@@ -480,4 +480,22 @@ click('undo');
 assert.equal(exported().title,preZendo.title,
   'Undo should restore the board before importing Zendo stones');
 assert.ok(html.includes('src="zendo-stones.js"'));
+// Calibration is device-scoped rather than overwritten by legacy board backups.
+ui.ppmSlider.value='6.5';
+ui.ppmSlider.oninput();
+assert.equal(saved['dilapidated-display-ppm-v1'],'6.5',
+  'manual physical calibration must persist separately from a board');
+assert.equal(ui.rulerReference.style.width,'325px',
+  'ruler must accurately represent 50 millimeters at 6.5 logical pixels/mm');
+assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
+  'numeric and fine calibration controls must stay synchronized');
+const otherCalibration=JSON.parse(saved['dilapidated-lighthouse-v1']);
+otherCalibration.ppm=3.1;
+saved['dilapidated-lighthouse-v1']=JSON.stringify(otherCalibration);
+click('load');
+assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
+  'loading a board must not overwrite device physical calibration');
+click('auto');
+assert.ok(Math.abs(Number(saved['dilapidated-display-ppm-v1'])-132/25.4)<1e-10,
+  'explicit iPad 2 calibration must persist');
 console.log('Dilapidated Lighthouse: interactions, saves, layouts, toys, Zendo document compatibility and combined transforms passed.');

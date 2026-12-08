@@ -187,6 +187,21 @@ async function run(name,engine,origin){
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(JSON.stringify(data)!==beforeBadImport)
       throw Error('Invalid JSON file damaged the existing board');
+    // Physical calibration persists per device and draws a correctly scaled 50 mm ruler.
+    await page.locator('#ppmSlider').evaluate(el=>{
+      el.value='6.5';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    const calibration=await page.evaluate(()=>({
+      saved:localStorage.getItem('dilapidated-display-ppm-v1'),
+      ruler:document.getElementById('rulerReference').style.width,
+      input:document.getElementById('ppm').value
+    }));
+    if(calibration.saved!=='6.5'||calibration.ruler!=='325px'||Number(calibration.input)!==6.5)
+      throw Error('Physical calibration was not persisted or scaled correctly');
+    await page.reload({waitUntil:'load'});
+    if(Number(await page.locator('#ppm').inputValue())!==6.5)
+      throw Error('Physical calibration did not survive a full reload');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
