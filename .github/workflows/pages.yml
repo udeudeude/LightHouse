@@ -10,6 +10,7 @@ on:
       - 'scripts/verify_web_publishing.py'
       - 'scripts/browser-smoke/**'
       - 'scripts/test_dilapidated.cjs'
+      - 'scripts/test_dilapidated_recovery.cjs'
       - 'scripts/test_zendo_stones.cjs'
       - 'scripts/test_zendo_rules.cjs'
       - 'dilapidated/**'
