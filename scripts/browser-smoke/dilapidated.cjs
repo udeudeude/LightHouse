@@ -10,6 +10,7 @@ const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
 const html=fs.readFileSync(file,'utf8');
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
+const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
 const server=http.createServer((req,res)=>{
   if(req.url==='/dice-bubble.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
@@ -18,6 +19,10 @@ const server=http.createServer((req,res)=>{
   if(req.url==='/zendo-stones.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(zendoAsset);return;
+  }
+  if(req.url==='/zendo-rules.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(zendoRuleAsset);return;
   }
   if(req.url!=='/board.html'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -103,6 +108,14 @@ async function run(name,engine,origin){
     await page.locator('#zendoWhite').click();
     await page.locator('#zendoBlack').click();
     await page.locator('#zendoGreen').click();
+    await page.locator('#zendoRulesToggle').click();
+    await page.locator('#zendoRuleMode').selectOption('zendo20');
+    await page.locator('#zendoRuleNext').click();
+    const ruleBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(ruleBefore.zendoRuleIndex<0||ruleBefore.zendoPieceMode!=='zendo20')
+      throw Error('Zendo rule selection was not saved with the board');
+    await page.locator('#zendoRuleReveal').click();
+    await page.locator('#zendoRulesClose').click();
     let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
       throw Error('Three Zendo stone colors were not saved in board snapshot');

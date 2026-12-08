@@ -32,4 +32,4 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 ## Zendo Stones workstream, December 7
 
 - [ ] Integration branch introduces a standalone old-Safari-compatible Zendo overlay with three colored marking stones, pointer and touch movement with cancellation rollback, normalized coordinates, stable IDs and modern `tableData.zendo` snapshots. It ties changes to the board's autosave and Undo history, and preserves visibility in `activeToys`. JavaScript event tests and dual-browser smoke tests are wired into the CI and publishing workflows. Merge only after checks pass and public deployment is verified.
-- [ ] Remaining Zendo features: select/rate random rule cards and difficulty filters (modern library), actual iPad touch acceptance, and any unexpected modern snapshot migration behaviors.
+- [ ] The follow-up rule-picker branch ports all 122 source rule cards with original ordering and source difficulty metadata; classic/Zendo 2.0 eligibility, difficulty filters, random selection, reveal/hide, and modern `tableData` fields. Pending checks and merge. Actual iPad touch acceptance and snapshot migration edge cases still require testing.
