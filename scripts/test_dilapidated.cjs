@@ -821,6 +821,7 @@ selectGroupedPiece();
 assert.equal(pressKey('ArrowDown',{shiftKey:true}),true);
 assert.equal(board().shapes[0].y,5,'Shift arrows move five physical millimeters');
 pressKey('z',{ctrlKey:true});
+ui.rotationSnap.value='0';ui.rotationSnap.onchange();
 selectGroupedPiece();
 assert.equal(pressKey(']'),true);
 assert.equal(board().shapes[0].angle,15,'rotation shortcut turns a nested structure');
