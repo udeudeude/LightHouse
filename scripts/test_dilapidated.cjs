@@ -982,4 +982,46 @@ assert.equal(board().shapes[0].group,null,'deleting a member clears orphan group
 click('undo');
 assert.equal(board().shapes.length,2);
 assert.equal(board().shapes[0].group,'nested-pair');
-console.log('Dilapidated Lighthouse: keyboard help, grouped shortcuts, and structure cleanup passed.');
+// Entropy Delete must not leave a singleton nest or stack after removing one
+// member. The entire operation, including structure cleanup, is undoable.
+const entropyGroup=JSON.stringify({shapes:[
+ {id:'entropy-small',x:0,y:0,size:0,angle:0,outline:true,flat:false,
+  kind:'pyramid',group:'entropy-nest',groupKind:'nest'},
+ {id:'entropy-large',x:0,y:0,size:2,angle:0,outline:true,flat:false,
+  kind:'pyramid',group:'entropy-nest',groupKind:'nest'}
+],grid:'none',snap:false,ox:0,oy:0});
+ui.importFile.files=[{name:'entropy-group.json',size:entropyGroup.length,contents:entropyGroup}];
+ui.importFile.onchange();
+click('entropy');
+advanceToys(30001);advanceToys(1100);
+assert.equal(board().shapes.length,1,'Entropy Delete removes one of two grouped pieces');
+assert.equal(board().shapes[0].group,null,
+ 'Entropy Delete must not preserve orphan structure identifiers');
+click('undo');
+assert.equal(board().shapes.length,2);
+assert.ok(board().shapes.every(p=>p.group==='entropy-nest'),
+ 'one Undo restores both grouped pieces and their membership');
+click('entropy');
+
+// Diagnostics retain a bounded window of paint durations and recent failures.
+// Simulate slow paint clocks and unhandled exceptions without relying on sleep.
+let diagnosticNow=0;
+window.performance={now(){diagnosticNow+=44;return diagnosticNow;},
+ memory:{usedJSHeapSize:10*1048576}};
+for(let j=0;j<130;j++)events['window:resize']();
+assert.equal(typeof window.onerror,'function');
+for(let j=0;j<12;j++)window.onerror('test failure '+j,'board.html',j+1);
+events['window:unhandledrejection']({reason:{message:'promise test failure'}});
+click('diagnostics');
+const diagnosticText=ui.diagnosticOutput.textContent;
+assert.match(diagnosticText,/Recent paints sampled: 120 \\/ 120/);
+assert.match(diagnosticText,/Recent paint p95: 44\\.0 ms/);
+assert.match(diagnosticText,/Slow paints \\(>33 ms\\): [1-9][0-9]+/);
+assert.match(diagnosticText,/JavaScript heap \\(if available\\): 10 MiB/);
+assert.match(diagnosticText,/Runtime errors this session: 13/);
+assert.match(diagnosticText,/promise test failure/);
+assert.match(diagnosticText,/test failure 11/);
+assert.doesNotMatch(diagnosticText,/test failure 0/,
+ 'only the eight latest errors are retained');
+
+console.log('Dilapidated Lighthouse: diagnostics, toy integrity, and existing interaction regressions passed.');
