@@ -55,3 +55,9 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 ## Encirclement gesture, December 8
 
 - [ ] Add empty-surface one-finger closed-loop recognition with the same minimum winding, path length, closure and radius criteria used by modern Lighthouse. On a completed loop, toggle the encircled upright shape between full and outline, with a single-step Undo. Reject open swipes, cap stroke samples to 128 for older Safari, and do not interfere with dragging pieces. Code and deterministic regression checks are on the gesture branch; actual physical touch acceptance and publishing remain pending.
+
+## Directional tipping workstream, December 8
+
+- [x] Merge [#98](https://github.com/udeudeude/LightHouse/pull/98), the encirclement illumination gesture, after all checks passed. Live deployment still follows the main-branch publication workflow.
+- [ ] Implement and integrate directional tip/stand swipes in a deliberate one-finger gesture mode so existing drag-to-move is preserved. Match the modern board controller's hinge translation, direction quantization, wedge face selection, cross-base-edge standing check, and group detachment. Require a stroke that begins inside the exact footprint and crosses outside, not the touch hit halo. A successful transformation is one undoable operation; an invalid stroke leaves the board intact. Initial implementation and deterministic/browser tests are in the directional-tip pull request, pending CI and deployment checks.
+- [ ] Evaluate whether the explicit mode should give way to modern single-finger line gestures while preserving intuitive one-finger piece movement on older touchscreens. Do not claim native gesture parity yet.

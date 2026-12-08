@@ -61,6 +61,23 @@ async function run(name,engine,origin){
     await page.locator('#undo').click();
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(Math.abs(data.shapes[0].x)>.01||Math.abs(data.shapes[0].y)>.01)throw Error('Undo did not restore piece position');
+    // Directional tip requires crossing the footprint in explicit gesture mode.
+    await page.locator('#menu').click();
+    await page.locator('#gestureMode').click();
+    await page.locator('#close').click();
+    await page.mouse.move(centerX,centerY);
+    await page.mouse.down();
+    await page.mouse.move(centerX+110,centerY,{steps:6});
+    await page.mouse.up();
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(!data.shapes[0].flat)throw Error('Cross-edge swipe did not tip upright pyramid');
+    await page.locator('#undo').click();
+    data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(data.shapes[0].flat||Math.abs(data.shapes[0].x)>.01)
+      throw Error('Undo did not restore upright pyramid after tip');
+    await page.locator('#menu').click();
+    await page.locator('#gestureMode').click();
+    await page.locator('#close').click();
     await page.reload({waitUntil:'load'});
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(data.shapes.length!==1||data.grid!=='lunarInvaders1')throw Error('Board did not survive reload');
