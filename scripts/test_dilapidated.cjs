@@ -272,7 +272,7 @@ assert.match(ui.namedStatus.textContent,/already archived/);
 saved[namedKey]='{"bad board":4}';
 prompts.push('Cannot save over invalid entry');
 click('saveNamed');
-assert.equal(saved[namedKey],'{"bad board":4');
+assert.equal(saved[namedKey],'{"bad board":4}');
 assert.match(ui.namedStatus.textContent,/invalid entries/);
 // A corrupt individual board must not damage the current one or the index.
 saved[namedKey]=JSON.stringify({'Damaged snapshot':'{"shapes":['});
