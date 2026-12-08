@@ -73,14 +73,17 @@
    if(kind==='presence'||kind==='join'){
     if(payload.role===role){emit('opposite roles required');return;}
     if(payload.role!=='display'&&payload.role!=='controller')return;
-    if(!peer){
+    var newlyPaired=!peer;
+    if(newlyPaired){
      peer=true;
      if(announcer!==null){root.clearInterval(announcer);announcer=null;}
      emit('paired');
      sendApp('hello',{role:role});
     }
-    // A new peer may have missed our original advertisement.
-    if(kind==='join'&&role==='display')sendSignal('presence',{role:role});
+    // Reply to the first join only; otherwise two peers could endlessly
+    // exchange presence/join announcements after pairing.
+    if(kind==='join'&&role==='display'&&newlyPaired)
+     sendSignal('presence',{role:role});
    }else if(kind==='app'){
     var app=payload;
     if(typeof app.kind!=='string'||!app.payload||
