@@ -13,6 +13,7 @@ jobs:
         run: |
           node scripts/test_dilapidated.cjs
           node scripts/test_dilapidated_recovery.cjs
+          node scripts/test_dilapidated_remote_wire.cjs
           node scripts/test_dice_bubble.cjs
           node scripts/test_zendo_stones.cjs
           node scripts/test_zendo_rules.cjs
