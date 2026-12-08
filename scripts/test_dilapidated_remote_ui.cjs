@@ -148,6 +148,8 @@ async function main(){
  allowCrypto=true;
  controls.remoteRole.value='controller';
  controls.remoteConnect.onclick();
+ assert.equal(remotePaired,true,'waiting Controller locks local editing before pairing');
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
  assert.equal(sessions.length,2);
  const controller=sessions[1];
  assert.equal(controller.role,'controller');
@@ -191,8 +193,19 @@ async function main(){
  controller.callbacks.onApp('proposal',{role:'controller',state:seed});
  assert.equal(messages.length,beforeWrongProposal,'Controllers ignore peer proposals');
  controller.callbacks.onApp('disconnect',{});
- assert.equal(remotePaired,false,'peer disconnect releases local input');
+ assert.equal(remotePaired,true,'Controller remains safely locked after peer loss');
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
+ const afterDrop=messages.length;
+ documentState.title='Unsafe offline edit';
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,afterDrop,'Controller cannot publish without reseeding');
+ controller.callbacks.onStatus('paired');
+ assert.equal(remoteControls.displayInteractionsEnabled,false);
+ controller.callbacks.onApp('seed',{role:'display',state:seed});
+ assert.equal(documentState.title,'Authoritative Display');
+ assert.equal(remoteControls.displayInteractionsEnabled,true,'reconnection reseed unlocks editing');
  controls.remoteDisconnect.onclick();
+ assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
  assert.equal(controller.disconnected,true);
  console.log('Dilapidated Remote roles: Table Display and seed-gated Controller state synchronization passed.');
 }
