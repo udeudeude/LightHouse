@@ -518,6 +518,32 @@ async function run(name,engine,origin){
     if(Object.values(realRemoteControls).some(value=>!value))
       throw Error('Real-board Remote commands or paired gesture lock failed: '+
         JSON.stringify(realRemoteControls));
+    // On a real canvas, a Controller is locked until it receives the
+    // authoritative Display seed, then can propose local gestures.
+    const controllerGate=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c');
+      const metrics=board.dimensions(),element=board.exportState().elements[0];
+      const x=element.position.xMm*metrics.pixelsPerMm;
+      const y=element.position.yMm*metrics.pixelsPerMm;
+      function drag(){
+        c.dispatchEvent(new MouseEvent('mousedown',{clientX:x,clientY:y,bubbles:true}));
+        window.dispatchEvent(new MouseEvent('mousemove',{clientX:x+21,clientY:y,bubbles:true}));
+        window.dispatchEvent(new MouseEvent('mouseup',{clientX:x+21,clientY:y,bubbles:true}));
+      }
+      const before=JSON.stringify(board.exportState().elements);
+      board.setRemotePaired(true,'controller',false);
+      drag();
+      const locked=board.controlState().displayInteractionsEnabled===false&&
+        JSON.stringify(board.exportState().elements)===before;
+      board.setRemotePaired(true,'controller',true);
+      drag();
+      const unlocked=board.controlState().displayInteractionsEnabled===true&&
+        JSON.stringify(board.exportState().elements)!==before;
+      board.setRemotePaired(false);
+      return {locked,unlocked,localAgain:board.controlState().displayInteractionsEnabled};
+    });
+    if(Object.values(controllerGate).some(value=>!value))
+      throw Error('Real-board Controller seed gate failed: '+JSON.stringify(controllerGate));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
