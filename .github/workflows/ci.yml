@@ -13,6 +13,7 @@ jobs:
         run: |
           node scripts/test_dilapidated.cjs
           node scripts/test_dice_bubble.cjs
+          node scripts/test_zendo_stones.cjs
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:
