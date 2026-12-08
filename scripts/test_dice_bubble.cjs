@@ -11,7 +11,7 @@ new vm.Script(js,{filename:'dilapidated/dice-bubble.js'});
 assert.equal(/\b(?:let|const|class)\s+|=>|\?\.|\?\?/.test(js),false,
   'Dice Bubble must preserve ES5-compatible syntax');
 const store={};
-function mount(){
+function mount(storageFails){
   const nodes={},listeners={},intervals=new Map();
   let nextInterval=0;
   function element(id){
@@ -39,8 +39,8 @@ function mount(){
     addEventListener(type,cb){listeners['window:'+type]=cb;}};
   const sandbox={
     document,window,Math,JSON,isFinite,localStorage:{
-      getItem(k){return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null;},
-      setItem(k,v){store[k]=String(v);}
+      getItem(k){if(storageFails)throw Error('Storage unavailable');return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null;},
+      setItem(k,v){if(storageFails)throw Error('Storage unavailable');store[k]=String(v);}
     },
     setInterval(cb){const i=++nextInterval;intervals.set(i,cb);return i;},
     clearInterval(i){intervals.delete(i);}
@@ -126,4 +126,11 @@ for(let i=0;i<6;i++){
   assert.equal(t.nodes.diceFaces.children[0].textContent,['♠','♥','♦','♣','★','⚛'][i],
     'Modern Color die face '+i+' must carry its actual game symbol');
 }
-console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging and isolation passed.');
+// Safari private-browsing/storage failures must not crash the dice controls.
+t=mount(true);
+t.click('diceToggle');
+t.click('diceRoll');
+t.ticks(8);
+assert.equal(t.intervals.size,0);
+assert.equal(t.nodes.diceFaces.children.length,1);
+console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging, storage failure and isolation passed.');
