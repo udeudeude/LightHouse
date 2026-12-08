@@ -16,6 +16,18 @@ const events = Object.create(null);
 const saved = Object.create(null);
 const prompts = [];
 const copies = [];
+let fakeNow = Date.now();
+const toyIntervals = new Map();
+let toyIntervalId = 0;
+class FakeDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [fakeNow])); }
+  static now() { return fakeNow; }
+}
+function advanceToys(milliseconds) {
+  fakeNow += milliseconds;
+  for(const callback of [...toyIntervals.values()]) callback();
+}
+
 const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0};
 const canvasContext = {
   fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
@@ -47,7 +59,10 @@ const window = {
   addEventListener(name,fn){events['window:'+name]=fn;}
 };
 const context = {
-  window, document, navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
+  window, document, Date:FakeDate,
+  setInterval(callback) { const id=++toyIntervalId;toyIntervals.set(id,callback);return id; },
+  clearInterval(id) { toyIntervals.delete(id); },
+  navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
   localStorage:{
     setItem(key,value){saved[key]=String(value);},
     getItem(key){return Object.prototype.hasOwnProperty.call(saved,key)?saved[key]:null;}
@@ -272,4 +287,46 @@ assert.equal(board().shapes.length,beforeRecovery.shapes.length);
 click('restorePrevious');
 assert.equal(board().shapes.length,beforeRecovery.shapes.length+1,
   'Restoring the backup must itself preserve the replaced current board');
-console.log('Dilapidated Lighthouse: interactions, data fidelity, saves and grids passed.');
+// Four modern-inspired toys render on the playable Canvas without altering the
+// exported board document. Use a controlled clock, not real 30-second sleeps.
+const toyBoardBefore = exported();
+assert.ok(toyBoardBefore.elements.length>0,'toy test needs an existing piece');
+click('lightLottery');
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/);
+assert.ok(toyIntervals.size>0,'Light Lottery must start a bounded animation ticker');
+advanceToys(11000);
+assert.match(ui.toyStatus.innerHTML,/winner selected/);
+advanceToys(2600);
+assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+assert.deepEqual(Array.from(exported().elements, e=>e.id),
+  Array.from(toyBoardBefore.elements, e=>e.id),'lottery must not change board data');
+ui.timerSeconds.value='10';
+ui.timerSeconds.onchange();
+click('turnTimer');
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 10s/);
+advanceToys(5000);
+assert.match(ui.toyStatus.innerHTML,/Turn Timer: 5s/);
+advanceToys(6000);
+assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+assert.equal(JSON.parse(saved['dilapidated-toy-settings-v1']).timerSeconds,10);
+ui.sweepSeconds.value='2';
+ui.sweepSeconds.onchange();
+click('redSweep');
+assert.match(ui.toyStatus.innerHTML,/Red Sweep active/);
+advanceToys(1200);
+click('redSweep');
+assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+click('entropy');
+assert.match(ui.toyStatus.innerHTML,/Entropy Delete: every 30s/);
+const countBeforeEntropy=exported().elements.length;
+advanceToys(30001);
+advanceToys(1100);
+assert.equal(exported().elements.length,countBeforeEntropy-1,
+  'entropy should delete one piece only after its fade ends');
+click('undo');
+assert.equal(exported().elements.length,countBeforeEntropy,
+  'entropy removal must be undoable');
+click('entropy');
+assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+assert.equal(toyIntervals.size,0,'stopping toys must release the animation timer');
+console.log('Dilapidated Lighthouse: interactions, saves, layouts and timed toys passed.');
