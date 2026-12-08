@@ -104,7 +104,7 @@ jobs:
       - name: Publish and validate Dilapidated Lighthouse playable board
         run: |
           mkdir -p build/web/dilapidated
-          cp dilapidated/index.html dilapidated/board.html dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js build/web/dilapidated/
+          cp dilapidated/index.html dilapidated/board.html dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js dilapidated/remote-ui.js build/web/dilapidated/
           test -s build/web/dilapidated/index.html
           test -s build/web/dilapidated/board.html
           test -s build/web/dilapidated/dice-bubble.js
@@ -113,6 +113,8 @@ jobs:
           test -s build/web/dilapidated/remote-wire.js
           test -s build/web/dilapidated/remote-relay.js
           test -s build/web/dilapidated/remote-session.js
+          test -s build/web/dilapidated/remote-ui.js
+          grep -Fq 'src="remote-ui.js"' build/web/dilapidated/board.html
           grep -Fq 'href="board.html"' build/web/dilapidated/index.html
           grep -Fq 'id="c"' build/web/dilapidated/board.html
           grep -Fq 'src="dice-bubble.js"' build/web/dilapidated/board.html
@@ -154,3 +156,4 @@ jobs:
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-wire.js" | grep -Fq "Remote wire compatibility"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-relay.js" | grep -Fq "MQTT 3.1.1/WebSocket transport"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-session.js" | grep -Fq "Encrypted Remote pairing"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-ui.js" | grep -Fq "Experimental encrypted Remote Table Display"
