@@ -26,6 +26,8 @@ to inspect graphics and storage capabilities and optionally copy a report.
 It never examines board contents or Remote pairing codes. Browser versions
 older than Flutter's supported range may still need a different renderer.
 
+**Dilapidated Lighthouse (lightweight older-browser edition):** [open the playable board](https://udeudeude.github.io/LightHouse/dilapidated/board.html) or [run its browser diagnostics](https://udeudeude.github.io/LightHouse/dilapidated/). This independent Canvas edition includes the physical footprints, 22 board layouts, saved boards, and several toys, but **does not yet include all full-LightHouse features**. Actual iPad 2 and older-Safari behavior remains unverified. It saves in separate browser storage from the modern and legacy editions. Export valuable boards before experimenting.
+
 **Experimental full-LightHouse older-browser build:** [try the HTML renderer](https://udeudeude.github.io/LightHouse/html-experiment/).
 This build uses the existing LightHouse board, interaction, toys, Zendo,
 serialization and encrypted Remote relay, compiled using Flutter 3.27.4's
