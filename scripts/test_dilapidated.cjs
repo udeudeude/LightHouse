@@ -94,6 +94,23 @@ click('add');
 click('kind'); // pyramid -> wedge
 click('flat');
 assert.ok(drawing.roundedTips>0, 'flat triangles need the rounded apex used by modern Lighthouse');
+// The triangular footprint must not be selectable in empty corners of
+// its axis-aligned bounding rectangle. Hit testing uses screen-pixel
+// tolerance, not the old six-millimeter-wide selection halo.
+const originalSize=exported().elements[0].size;
+const farCorner={clientX:160+6.4*(132/25.4),clientY:240-11.2*(132/25.4)};
+canvas.onmousedown(farCorner);window.onmouseup(farCorner);
+click('size');
+assert.equal(exported().elements[0].size,originalSize,
+  'tapping outside an actual flat triangle must not select it');
+const center={clientX:160,clientY:240};
+canvas.onmousedown(center);window.onmouseup(center);
+click('size');
+assert.equal(exported().elements[0].size,'medium',
+  'tapping the real footprint should select it');
+click('size');click('size'); // restore small for remaining compatibility checks
+advanceToys(500); // end the double-tap window before later independent taps
+
 click('face'); // triangular -> rectangular face
 let out=exported();
 assert.equal(out.elements[0].kind,'wedge');
