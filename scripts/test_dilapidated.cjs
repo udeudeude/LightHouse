@@ -260,4 +260,16 @@ assert.equal(ui.grid.value,'petalBattle');
 assert.equal(ui.unrendered.style.display,'none');
 assert.equal(exported().underlay,'petalBattle');
 assert.ok(!('abandoned-lighthouse-v1' in saved));
+// Undo history is not a durable backup: previous autosave survives reloads
+// and can be restored without overwriting the board being replaced.
+const beforeRecovery=board();
+click('add');
+assert.equal(board().shapes.length,beforeRecovery.shapes.length+1);
+const archived=JSON.parse(saved['dilapidated-lighthouse-previous-v1']);
+assert.equal(archived.shapes.length,beforeRecovery.shapes.length);
+click('restorePrevious');
+assert.equal(board().shapes.length,beforeRecovery.shapes.length);
+click('restorePrevious');
+assert.equal(board().shapes.length,beforeRecovery.shapes.length+1,
+  'Restoring the backup must itself preserve the replaced current board');
 console.log('Dilapidated Lighthouse: interactions, data fidelity, saves and grids passed.');
