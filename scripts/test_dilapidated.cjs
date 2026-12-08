@@ -1084,6 +1084,49 @@ click('stack');
 assert.equal(board().shapes[2].group,null,
  'a deliberate stack cannot be silently converted into a natural nest');
 assert.equal(board().shapes[0].group,'old-stack');
+// A group remains physically valid after ordinary board editing and rotation.
+manualFixture([manualPiece('edit-large',2),manualPiece('edit-small',0)]);
+click('stack');
+click('right');
+assert.ok(board().shapes.every(p=>p.angle===45),
+ 'rotation buttons must turn a complete nest, not just the selected member');
+click('undo');
+assert.ok(board().shapes.every(p=>p.angle===0),
+ 'rotation Undo restores every member of a rigid nest');
+selectGroupedPiece();
+click('light');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'turning a nested member solid must detach it and clean orphan membership');
+assert.equal(board().shapes[1].outline,false);
+click('undo');
+assert.ok(board().shapes.every(p=>p.group),
+ 'Undo restores wall-only member and original group after invalidating edit');
+selectGroupedPiece();
+click('size');
+assert.equal(board().shapes[1].size,1);
+assert.ok(board().shapes.every(p=>p.group),'different sizes remain safely nested');
+click('size');
+assert.equal(board().shapes[1].size,2);
+assert.ok(board().shapes.every(p=>!p.group),
+ 'cycling a member into the same size as its neighbor detaches before corruption');
+click('undo');
+assert.equal(board().shapes[1].size,1);
+assert.ok(board().shapes.every(p=>p.group),
+ 'invalid-size edit has atomic Undo');
+manualFixture([manualPiece('toggle-solid-a',1,false),manualPiece('toggle-solid-b',1,false)]);
+click('stackSolid');
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'same-size solid stack cannot be converted into a physically impossible nest');
+assert.match(ui.structureStatus.textContent,/Cannot convert/);
+manualFixture([manualPiece('toggle-hollow-a',1),manualPiece('toggle-hollow-b',2)]);
+click('stackSolid');
+click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'),
+ 'a stack of unique-size hollow pyramids can intentionally become a nest');
+click('undo');
+assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
+ 'structure-kind conversion remains Undoable');
 console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
 
 // Diagnostics retain a bounded window of paint durations and recent failures.
