@@ -12,6 +12,7 @@ jobs:
       - name: Test Dilapidated board interactions and data fidelity
         run: |
           node scripts/test_dilapidated.cjs
+          node scripts/test_dilapidated_recovery.cjs
           node scripts/test_dice_bubble.cjs
           node scripts/test_zendo_stones.cjs
           node scripts/test_zendo_rules.cjs
