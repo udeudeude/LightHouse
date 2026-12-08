@@ -110,3 +110,9 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 
 - [x] **Public publication after #106.** The main-branch GitHub Pages job deployed commit `a1c54fe` successfully and its HTTP probes passed for the Dilapidated entry page, playable board, Dice Bubble and Zendo assets. Modern/legacy packaging also passed.
 - [ ] **Public publication after #108.** Inspect the main-branch deployment at merge commit `f87bd05` and confirm site probes, including named-board controls, after the release completes.
+
+## Complex contact and nesting workstream, December 8
+
+- [ ] **Pending integration and deployment:** Correct false-positive natural nesting: a differently sized outline-only pair must not pass through one another when either existing group contains a duplicate pyramid size, a solid element, a flat element or a non-pyramid. Nest eligibility now examines the full candidate structures.
+- [ ] **Pending CI and physical acceptance:** Push already-grouped pyramids as rigid units, resolving overlaps against every member of the source and target structure rather than just the first encountered member. Bound iterative collision relaxation to protect older browsers from unbounded work. Deterministic regression tests cover duplicate-size incompatibility, invalid mixed-solid structures, valid three-size natural nests, chain propagation, and one-step Undo. Tests have been committed on a branch; they are not yet evidence of pass.
+- [ ] On a genuine older iPad, first export the board, then create a Medium + Large wall-only nest and drag another Medium against it with pushing on. Both members of the old nest should move together, not merge with the new Medium or overlap it. Repeat with a Small to form a valid three-size nest, with one solid member to force pushing, and with a row of three solid pieces for chain propagation. Check Undo and Redo and compare visible contact against modern Lighthouse.
