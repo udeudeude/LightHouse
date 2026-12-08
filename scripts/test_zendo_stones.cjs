@@ -92,4 +92,32 @@ element('zendoWhite').onclick();
 element('zendoRemove').onclick();
 assert.equal(api.snapshot().stones.length,1,'remove selected removes only one stone');
 assert.equal(current.stones[0].id,3);
+// Remote permission changes must block marker creation, deletion and dragging.
+// Revoking permission halfway through a drag must restore its original pose.
+const beforeRemoteLock=JSON.stringify(api.snapshot()),publishedBeforeLock=changes.length;
+const movingBeforeLock=element('zendoSurface').children[0];
+movingBeforeLock.onmousedown(makeEvent(180,220));
+events.mousemove(makeEvent(280,260));
+assert.notEqual(JSON.stringify(api.snapshot()),beforeRemoteLock);
+api.setInteractive(false);
+assert.equal(JSON.stringify(api.snapshot()),beforeRemoteLock,
+ 'remote lock cancels and rolls back an in-flight marking-stone drag');
+assert.equal(changes.length,publishedBeforeLock,'lock rollback must not publish');
+assert.equal(element('zendoWhite').disabled,true);
+assert.equal(element('zendoRemove').disabled,true);
+element('zendoWhite').onclick();
+element('zendoRemove').onclick();
+element('zendoSurface').children[0].onmousedown(makeEvent(200,200));
+events.mousemove(makeEvent(300,300));
+events.mouseup(makeEvent(300,300));
+assert.equal(JSON.stringify(api.snapshot()),beforeRemoteLock,
+ 'remote-locked Zendo overlay remains completely read-only');
+api.setInteractive(true);
+assert.equal(element('zendoWhite').disabled,false);
+element('zendoWhite').onclick();
+assert.equal(api.snapshot().stones.length,2,'unlock enables Zendo controls again');
+element('zendoRemove').onclick();
+assert.equal(api.snapshot().stones.length,1);
+console.log('Zendo Remote lock: read-only controls and interrupted drags passed.');
+
 console.log('Zendo stones: ES5, colors, movement, cancellation, persistence and import passed.');
