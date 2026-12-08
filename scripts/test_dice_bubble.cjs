@@ -117,4 +117,13 @@ store['dilapidated-dice-bubble-v1']=JSON.stringify({
 t=mount();
 assert.equal(t.nodes.diceFaces.children.length,3,'Malformed kinds filtered and count limited');
 assert.equal(t.nodes.diceFaces.children[0].textContent,'1','Invalid D4 face reset');
+// The modern Color die is Pyramid Love's six marks, not six plain colors.
+for(let i=0;i<6;i++){
+  store['dilapidated-dice-bubble-v1']=JSON.stringify({
+    version:1,kinds:['color'],results:[i],xFraction:.2,yFraction:.2,visible:true
+  });
+  t=mount();
+  assert.equal(t.nodes.diceFaces.children[0].textContent,['♠','♥','♦','♣','★','⚛'][i],
+    'Modern Color die face '+i+' must carry its actual game symbol');
+}
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging and isolation passed.');
