@@ -73,6 +73,33 @@ async function run(name,engine,origin){
     await page.locator('#close').click();
     await page.setViewportSize({width:414,height:896});
     await page.locator('#menu').click();
+    // Exercise named-board corruption recovery in real Chromium and WebKit.
+    // A broken catalogue must not be replaced merely by opening it.
+    const damagedNamed='{"truncated":';
+    await page.evaluate(raw=>localStorage.setItem('dilapidated-named-boards-v1',raw),damagedNamed);
+    await page.locator('#loadNamed').click();
+    if(!(await page.locator('#namedStatus').innerText()).includes('damaged'))
+      throw Error('Broken named-board directory was not reported');
+    if(await page.evaluate(()=>localStorage.getItem('dilapidated-named-boards-v1'))!==damagedNamed)
+      throw Error('Opening named boards overwrote corrupted directory');
+    const copiedRaw=new Promise(resolve=>page.once('dialog',async dialog=>{
+      const value=dialog.defaultValue();await dialog.dismiss();resolve(value);
+    }));
+    await page.locator('#copyNamedData').click();
+    if(await copiedRaw!==damagedNamed)throw Error('Cannot copy intact damaged-directory bytes');
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#archiveDamagedNamed').click();
+    const archiveState=await page.evaluate(()=>({
+      live:localStorage.getItem('dilapidated-named-boards-v1'),
+      archived:localStorage.getItem('dilapidated-named-boards-damaged-v1')
+    }));
+    if(archiveState.live!=='{}'||archiveState.archived!==damagedNamed)
+      throw Error('Named-board reset did not preserve damaged raw archive');
+    page.once('dialog',dialog=>dialog.accept('Browser recovery board'));
+    await page.locator('#saveNamed').click();
+    const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));
+    if(!Object.prototype.hasOwnProperty.call(savedNames,'Browser recovery board'))
+      throw Error('Named boards cannot be saved after an archived reset');
     await page.locator('#add').click();
     await page.keyboard.press('ArrowRight');
     let keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
