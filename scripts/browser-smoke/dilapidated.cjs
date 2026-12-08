@@ -64,10 +64,24 @@ async function run(name,engine,origin){
       throw Error('Settings panel clips or overlaps toolbar at narrow width');
     if(await page.locator('#menu').getAttribute('aria-expanded')!=='true')
       throw Error('Menu accessibility state does not reflect opening');
+    await page.locator('#helpToggle').click();
+    if(!(await page.locator('#keyboardHelp').isVisible()))
+      throw Error('Help must open from the settings panel on narrow screens');
+    await page.keyboard.press('Escape');
+    if(await page.locator('#keyboardHelp').isVisible())
+      throw Error('Escape must dismiss keyboard help');
     await page.locator('#close').click();
     await page.setViewportSize({width:414,height:896});
     await page.locator('#menu').click();
     await page.locator('#add').click();
+    await page.keyboard.press('ArrowRight');
+    let keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(Math.abs(keyBoard.shapes[0].x-1)>.001)
+      throw Error('Keyboard nudge did not move a pyramid by one millimeter');
+    await page.keyboard.press('Control+z');
+    keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
+    if(Math.abs(keyBoard.shapes[0].x)>.001)
+      throw Error('Keyboard Undo did not restore the original pyramid location');
     await page.locator('#diagnostics').click();
     const paintReport=await page.locator('#diagnosticOutput').textContent();
     if(!paintReport.includes('Visible pieces: 1')||
