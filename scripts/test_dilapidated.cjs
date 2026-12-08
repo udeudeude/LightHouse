@@ -778,3 +778,77 @@ assert.equal(JSON.stringify(board()),capState,
   'a 51st Undo must not reach unbounded earlier drag history');
 
 console.log('Dilapidated Lighthouse: gesture transitions, cancellation and bounded Undo passed.');
+
+// Keyboard-assisted play and structure membership must preserve one-step Undo.
+const keyboard=events['window:keydown'];
+assert.equal(typeof keyboard,'function', 'keyboard shortcuts must be installed');
+function pressKey(key,modifiers={}) {
+  let prevented=false;
+  keyboard({key,...modifiers,preventDefault(){prevented=true;}});
+  return prevented;
+}
+function groupedFixture() {
+  const shapes=[
+    {id:'nested-small',x:0,y:0,size:0,angle:0,outline:true,flat:false,
+      group:'nested-pair',kind:'pyramid',face:'triangle',groupKind:'nest'},
+    {id:'nested-large',x:0,y:0,size:2,angle:0,outline:true,flat:false,
+      group:'nested-pair',kind:'pyramid',face:'triangle',groupKind:'nest'}
+  ];
+  const data=JSON.stringify({shapes,grid:'none',snap:false,ox:0,oy:0,title:'Grouped keyboard test'});
+  ui.importFile.files=[{name:'grouped.json',size:data.length,contents:data}];
+  ui.importFile.onchange();
+  advanceToys(500);
+  canvas.onmousedown({clientX:160,clientY:240});
+  window.onmouseup({clientX:160,clientY:240});
+  assert.equal(board().shapes.length,2);
+}
+groupedFixture();
+const beforeKeyboard=JSON.stringify(board());
+assert.equal(pressKey('ArrowRight'),true);
+assert.equal(board().shapes[0].x,1,'keyboard movement moves the entire nest');
+assert.equal(board().shapes[1].x,1,'keyboard movement maintains the nest geometry');
+assert.equal(pressKey('z',{ctrlKey:true}),true);
+assert.equal(JSON.stringify(board()),beforeKeyboard,'one keyboard Undo restores whole nest');
+assert.equal(pressKey('Z',{metaKey:true,shiftKey:true}),true);
+assert.equal(board().shapes[1].x,1,'Command-Shift-Z must redo keyboard movement');
+pressKey('z',{metaKey:true});
+assert.equal(pressKey('ArrowDown',{shiftKey:true}),true);
+assert.equal(board().shapes[0].y,5,'Shift arrows move five physical millimeters');
+pressKey('z',{ctrlKey:true});
+assert.equal(pressKey(']'),true);
+assert.equal(board().shapes[0].angle,15,'rotation shortcut turns a nested structure');
+assert.equal(board().shapes[1].angle,15);
+pressKey('z',{ctrlKey:true});
+assert.equal(JSON.stringify(board()),beforeKeyboard,'rotation Undo restores all members');
+document.activeElement={tagName:'INPUT'};
+assert.equal(pressKey('ArrowRight'),false, 'editing numeric controls must not move pieces');
+assert.equal(JSON.stringify(board()),beforeKeyboard);
+document.activeElement=null;
+click('helpToggle');
+assert.equal(ui.keyboardHelp.style.display,'block','help is accessible from the menu');
+assert.equal(pressKey('Escape'),true);
+assert.equal(ui.keyboardHelp.style.display,'none','Escape closes the help dialog');
+assert.equal(pressKey('?'),true,'? opens help without a pointer');
+assert.equal(ui.keyboardHelp.style.display,'block');
+pressKey('Escape');
+// Browser-focus interruption and Escape must both roll back gestures.
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:185,clientY:240});
+assert.equal(pressKey('Escape'),true);
+window.onmouseup({clientX:185,clientY:240});
+assert.equal(JSON.stringify(board()),beforeKeyboard,'Escape must cancel the entire drag');
+// Removing or detaching one of exactly two nested pieces must clear the
+// now-invalid singleton group, so no phantom structure survives in autosave.
+click('detach');
+assert.equal(board().shapes[0].group,null,'detaching a member clears orphan group');
+assert.equal(board().shapes[1].group,null);
+click('undo');
+assert.equal(board().shapes[0].group,'nested-pair');
+assert.equal(board().shapes[1].group,'nested-pair');
+assert.equal(pressKey('Delete'),true);
+assert.equal(board().shapes.length,1,'Delete removes the selected pyramid');
+assert.equal(board().shapes[0].group,null,'deleting a member clears orphan group');
+click('undo');
+assert.equal(board().shapes.length,2);
+assert.equal(board().shapes[0].group,'nested-pair');
+console.log('Dilapidated Lighthouse: keyboard help, grouped shortcuts, and structure cleanup passed.');
