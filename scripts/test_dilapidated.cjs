@@ -146,7 +146,7 @@ assert.equal(ui.unrendered.style.display,'block');
 // A rejected oversized import must leave the current board intact.
 const beforeInvalid=JSON.stringify(board());
 const oversized=JSON.parse(JSON.stringify(unknown));
-oversized.elements=Array(301).fill(wheel.elements[0]);
+oversized.elements=Array(301).fill(unknown.elements[0]);
 prompts.push(JSON.stringify(oversized));
 assert.throws(()=>click('import'),/Too many elements/);
 assert.equal(JSON.stringify(board()),beforeInvalid);
