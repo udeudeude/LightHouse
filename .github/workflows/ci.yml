@@ -10,7 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test Dilapidated board interactions and data fidelity
-        run: node scripts/test_dilapidated.cjs
+        run: |
+          node scripts/test_dilapidated.cjs
+          node scripts/test_dice_bubble.cjs
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:

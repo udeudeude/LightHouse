@@ -8,7 +8,12 @@ const path=require('node:path');
 const {chromium,webkit}=require('playwright');
 const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
 const html=fs.readFileSync(file,'utf8');
+const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const server=http.createServer((req,res)=>{
+  if(req.url==='/dice-bubble.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(diceAsset);return;
+  }
   if(req.url!=='/board.html'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
   res.end(html);
@@ -52,6 +57,40 @@ async function run(name,engine,origin){
     // Exercise newer controls in actual Chromium and Safari WebKit, not only
     // in the simulated Canvas test harness.
     await page.locator('#menu').click();
+    // Dice Bubble must load as a separate published asset and remain
+    // independent from the piece board. Exercise it in both browser engines.
+    const beforeDice=await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'));
+    await page.locator('#diceToggle').click();
+    if(!(await page.locator('#diceBubble').isVisible()))
+      throw Error('Dice Bubble failed to open');
+    await page.locator('#diceChoice').selectOption('d20');
+    await page.locator('#diceAdd').click();
+    await page.locator('#diceChoice').selectOption('fate');
+    await page.locator('#diceAdd').click();
+    if(await page.locator('#diceFaces .dice-face').count()!==3)
+      throw Error('Dice Bubble failed to add three dice');
+    if(await page.locator('#diceAdd').isEnabled())
+      throw Error('Dice Bubble exceeded its three-die limit');
+    await page.locator('#diceRoll').click();
+    await page.waitForFunction(()=>{
+      const state=JSON.parse(localStorage.getItem('dilapidated-dice-bubble-v1')||'{}');
+      return state.results && state.results.length===3;
+    });
+    await page.waitForTimeout(800);
+    const diceState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-dice-bubble-v1')));
+    if(diceState.results[1]<0||diceState.results[1]>19)
+      throw Error('The D20 rolled outside its 1 to 20 range');
+    await page.locator('#diceClose').click();
+    if(await page.locator('#diceBubble').isVisible())
+      throw Error('Dice Bubble did not close');
+    const afterDice=await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'));
+    if(afterDice!==beforeDice)throw Error('Dice changed the underlying piece board');
+    await page.reload({waitUntil:'load'});
+    await page.locator('#menu').click();
+    await page.locator('#diceToggle').click();
+    if(await page.locator('#diceFaces .dice-face').count()!==3)
+      throw Error('Dice Bubble lost selected dice after reopening');
+    await page.locator('#diceClose').click();
     await page.locator('#lightLottery').click();
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
