@@ -1040,6 +1040,7 @@ const backgroundFixture=JSON.stringify({shapes:[{
 ui.importFile.files=[{name:'background.json',size:backgroundFixture.length,
   contents:backgroundFixture}];
 ui.importFile.onchange();
+ui.timerSeconds.value='30';ui.timerSeconds.onchange();
 click('turnTimer');
 click('entropy');
 assert.ok(toyIntervals.size>0,'live toys should have an active ticker');
