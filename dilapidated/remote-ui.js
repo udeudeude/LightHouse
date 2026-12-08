@@ -1,4 +1,4 @@
-/* Experimental encrypted Remote for the lightweight board.
+/* Experimental encrypted Remote Table Display and Controller for the lightweight board.
  * The Table Display owns authoritative board data. A Controller must receive
  * a valid seed before it may edit and propose changes to that board.
  * Transport is encrypted and relay-only; toy runtime is not yet synchronized.
