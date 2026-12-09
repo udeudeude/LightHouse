@@ -1,3 +1,7 @@
+## Physical-origin stability during rotation, Safari toolbars and reload (not physically tested)
+
+On a real iPad, import or create a board containing at least one pyramid near each of four edges, including a measured wall-only small pyramid and a tipped piece. Export the portable board JSON and record each `position.xMm` and `position.yMm` and its heading before changing the screen. Rotate portrait to landscape and back, open/close Safari chrome (if supported), and resize any available split view. At each step, export again: every pyramid's physical millimeter coordinates and heading must remain constant within rounding tolerance (0.1 mm), without jumping relative to the ruler/underlay or changing its orientation. Drag one pyramid and verify only that piece or its intentional structure moves. Save an autosave in portrait; close the tab, reopen in landscape, and confirm the portable coordinates and board content stay unchanged. Repeat with Undo/Redo, and with a named board. A pre-fix legacy autosave without viewport metadata should still open, but cannot guarantee preservation of the previously unknown viewport origin. Record actual model, iOS version, Safari version, canvas dimensions, pixel ratio, measured ruler discrepancy and any unintentional shift. Automated modern WebKit does not constitute this physical acceptance.
+
 # Dilapidated Lighthouse: physical older-device acceptance
 
 ## Multiple Controller and third-participant safety (not physically tested)
