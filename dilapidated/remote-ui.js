@@ -18,7 +18,8 @@
   roleInput=document.getElementById('remoteRole');
  if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
  var active=null,role='display',seeded=false,scheduled=null,lastSent=null,
-  scheduledRuntime=null,lastRuntimeSent=null,
+  scheduledRuntime=null,lastRuntimeSent=null,lastRuntimeAttempted=null,
+  runtimeInFlight=false,runtimeFailures=0,
   runtimeGeneration=0,runtimePublishSerial=0,runtimeAttempt=0,
   lastPeerRuntimeSerial=null;
  var commandBox=document.getElementById('remoteControllerControls');
@@ -105,6 +106,7 @@
  function resetRuntimeOrder(){
   runtimeGeneration++;runtimePublishSerial=0;
   lastPeerRuntimeSerial=null;lastRuntimeSent=null;
+  lastRuntimeAttempted=null;runtimeInFlight=false;runtimeFailures=0;
  }
  // Frames sent by a lightweight peer carry a monotonically increasing serial.
  // Modern peers omit it: preserve their existing protocol behavior.
@@ -119,6 +121,15 @@
   if(!board.applyRuntime(payload))return false;
   if(serial!==undefined)lastPeerRuntimeSerial=serial;
   return true;
+ }
+ // A stopped toy needs a final clear even when the previously acknowledged
+ // empty frame matches: an intervening active frame may still be in flight.
+ function scheduleRuntimeRetry(){
+  if(!active||!active.connected()||(role==='controller'&&!seeded)||
+     scheduledRuntime!==null)return;
+  runtimeFailures=Math.min(runtimeFailures+1,5);
+  scheduledRuntime=setTimeout(function(){scheduledRuntime=null;outboundRuntime();},
+   Math.min(3000,180*Math.pow(2,runtimeFailures)));
  }
  function cancelPublish(){
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
@@ -157,8 +168,10 @@
   var frame=board.localRuntimeState();
   if(!frame||Object.prototype.toString.call(frame.activeToys)!=='[object Array]')return;
   var snapshot=JSON.stringify(frame),generation=runtimeGeneration;
-  if(snapshot===lastRuntimeSent)return;
+  if(snapshot===lastRuntimeAttempted&&
+     (runtimeInFlight||snapshot===lastRuntimeSent))return;
   var attempt=++runtimeAttempt;
+  lastRuntimeAttempted=snapshot;runtimeInFlight=true;
   var payload={role:role,origin:session.clientId,
    activeToys:frame.activeToys,runtimeSerial:++runtimePublishSerial};
   if(frame.turnTimerProgress!==undefined)payload.turnTimerProgress=frame.turnTimerProgress;
@@ -168,11 +181,13 @@
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
    if(active!==session||generation!==runtimeGeneration||attempt!==runtimeAttempt)return;
-   if(sent)lastRuntimeSent=snapshot;
-   else notice('Remote toy visual could not be delivered.');
+   runtimeInFlight=false;
+   if(sent){lastRuntimeSent=snapshot;runtimeFailures=0;}
+   else{notice('Remote toy visual could not be delivered.');scheduleRuntimeRetry();}
   },function(){
    if(active===session&&generation===runtimeGeneration&&attempt===runtimeAttempt)
-    notice('Remote toy visual delivery failed.');
+    {runtimeInFlight=false;
+     notice('Remote toy visual delivery failed.');scheduleRuntimeRetry();}
   });
  }
  function runtimeChanged(){
