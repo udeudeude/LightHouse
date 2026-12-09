@@ -520,6 +520,21 @@ const localRuntimeBoard=window.DilapidatedRemoteBoard;
 let localRuntimeUpdates=0;
 localRuntimeBoard.onRuntimeChange(()=>{localRuntimeUpdates++;});
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[]);
+click('lightLottery');
+const lotterySelecting=localRuntimeBoard.localRuntimeState();
+assert.deepEqual(Array.from(lotterySelecting.activeToys),['lightLottery']);
+assert.equal(typeof lotterySelecting.lotteryChoiceId,'string');
+assert.equal(lotterySelecting.lotteryWinnerAge,null);
+advanceToys(11000);
+advanceToys(700);
+const lotteryWinner=localRuntimeBoard.localRuntimeState();
+assert.ok(exported().elements.some(piece=>piece.id===lotteryWinner.lotteryChoiceId),
+ 'winner must be a current pyramid in the authoritative board');
+assert.ok(lotteryWinner.lotteryWinnerAge>.25&&lotteryWinner.lotteryWinnerAge<.3);
+assert.ok(localRuntimeUpdates>0,'lottery selection and result notify the Remote publisher');
+click('stopLottery');
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
+ 'stopping lottery publishes an empty visual frame');
 ui.timerSeconds.value='10';
 ui.timerSeconds.onchange();
 click('turnTimer');
@@ -1362,6 +1377,26 @@ assert.equal(remoteBoard.applyRuntime({
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.5);
 const updatesBeforeReceive=localRuntimeUpdates;
 assert.equal(remoteBoard.remoteRuntimeState().redSweepY,.3);
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
+ lotteryChoiceId:rippleId,lotteryWinnerAge:null}),true);
+assert.equal(remoteBoard.remoteRuntimeState().lotteryChoiceId,rippleId);
+assert.match(ui.toyStatus.innerHTML,/Remote Lottery: choosing/);
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
+ lotteryChoiceId:rippleId,lotteryWinnerAge:.4}),true);
+assert.match(ui.toyStatus.innerHTML,/Remote Lottery: winner selected/);
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
+ lotteryChoiceId:'not-a-real-piece',lotteryWinnerAge:.4}),false);
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
+ lotteryChoiceId:rippleId,lotteryWinnerAge:2}),false);
+assert.equal(remoteBoard.remoteRuntimeState().lotteryWinnerAge,.4,
+ 'invalid lottery frames cannot mutate the previous projection');
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery','turnTimer'],
+ turnTimerProgress:.6}),true,
+ 'modern Lottery without lightweight fields must not suppress supported timer visuals');
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.6);
+assert.equal(remoteBoard.remoteRuntimeState().lotteryActive,false);
+assert.equal(remoteBoard.applyRuntime({activeToys:['turnTimer','redSweep'],
+ turnTimerProgress:.5,redSweepY:.3}),true);
 assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
 assert.match(ui.toyStatus.innerHTML,/Remote Red Sweep/);
 assert.equal(JSON.stringify(exported()),beforeRemoteToy);

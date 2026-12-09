@@ -4,6 +4,12 @@
 
 **Completion rule.** A checkbox requires committed code, appropriate automated tests, deployment verification, and explicitly recorded limitations. Passing modern-browser automation **does not prove** iPad 2 or older Safari support. At the end of all feasible List 1 work, prepare List 2, report the completed work and the physical hardware tests, and turn off the hourly task pending review.
 
+## Current integration, December 8, 2026, 21:18 Eastern
+
+- [x] **[#123](https://github.com/udeudeude/LightHouse/pull/123) merged** at `3ffe7f21e9487c96a25e24eed02bc83236329c2b` after passing [JavaScript CI](https://github.com/udeudeude/LightHouse/actions/runs/48204934255), [staged Chromium/WebKit publishing](https://github.com/udeudeude/LightHouse/actions/runs/48204934160), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48204934287), and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48204934338). Two lightweight devices can broadcast timer/sweep projections in code. [Main-branch public deployment 48212016359](https://github.com/udeudeude/LightHouse/actions/runs/48212016359) passed site packaging, Chromium/WebKit playable-board smoke and public GitHub Pages probes for #123. Actual broker pairing and old-iPad hardware remain unverified.
+- [ ] **Light Lottery transient parity (this proposed commit):** expose bounded winner-selection identifier and normalized winner-ring age from the lightweight board clock, publish via existing encrypted runtime proposals, validate candidate IDs and ages on Table Display, render read-only choice and winner ring, and clear state when stopped or disconnected. Tests cover local lifetime, malformed frames and Controller/Display forwarding. Do not mistake modern-browser workflows for actual hardware acceptance. Other toys and advanced Remote remain outstanding; require all latest-head workflows and a subsequent public deploy before marking integrated.
+- [ ] Continue feasible List 1, including modern-to-lightweight toy parity, migration cases, responsive layout and real-device performance measurement. Do not begin List 2 or stop hourly work.
+
 ## Latest verified integration and active work (December 8, 2026, evening)
 
 This is the current status; earlier headings below preserve their original historical observations.

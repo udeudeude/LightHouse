@@ -1,8 +1,8 @@
 /* Experimental encrypted Remote Table Display and Controller for the lightweight board.
  * The Table Display owns authoritative board data. A Controller must receive
  * a valid seed before it may edit and propose changes to that board.
- * Transport is encrypted and relay-only; only Timer and Red Sweep visuals
- * from modern peers are mirrored. Full toy/runtime authority remains pending.
+ * Transport is encrypted and relay-only; Timer/Red Sweep and lightweight
+ * Light Lottery visuals can be mirrored. Full runtime authority remains pending.
  * Pairing codes are not stored in localStorage.
  */
 (function(root){
@@ -137,6 +137,8 @@
    activeToys:frame.activeToys};
   if(frame.turnTimerProgress!==undefined)payload.turnTimerProgress=frame.turnTimerProgress;
   if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
+  if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
+  if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
   session.sendApp('runtimeProposal',payload).then(function(sent){
    if(active!==session)return;
    if(sent)lastRuntimeSent=snapshot;
