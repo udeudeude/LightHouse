@@ -98,7 +98,7 @@ rejected.close();
 const hung=relay.connect(topic,{onStatus(s){states.push(s);}});
 const third=sentSockets[2];
 assert.equal(timeouts.size,1);
-for(const fn of Array.from(timeouts.values()))fn();
+for(const [id,fn] of Array.from(timeouts.entries())){timeouts.delete(id);fn();}
 assert.equal(hung.connected(),false);
 assert.equal(third.readyState,3,'silent handshake timeout closes the socket');
 assert.equal(states.at(-1),'network error');
@@ -116,7 +116,7 @@ const sentCount=fourth.sent.length;
 for(const fn of Array.from(timers.values()))fn();
 assert.equal(fourth.sent.length,sentCount,
  'a missing PINGRESP must not create a second outstanding ping');
-for(const fn of Array.from(timeouts.values()))fn();
+for(const [id,fn] of Array.from(timeouts.entries())){timeouts.delete(id);fn();}
 assert.equal(unresponsive.connected(),false);
 assert.equal(fourth.readyState,3,'missing PINGRESP forcibly retires stale socket');
 assert.equal(states.at(-1),'network error');
