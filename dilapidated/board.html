@@ -84,7 +84,7 @@ function applyRemoteControlCommand(payload){
 var calibrationKey='dilapidated-display-ppm-v1';function devicePpm(){try{var raw=localStorage.getItem('dilapidated-display-ppm-v1'),v=Number(raw);return raw!==null&&isFinite(v)&&v>=1&&v<=30?v:null;}catch(e){return null;}}function rememberPpm(v){try{localStorage.setItem(calibrationKey,String(v));}catch(e){}}
 var toyLottery=null,toyEntropy=false,toyFade=null,toyEntropyAt=0,toyTimer=null,toySweepAt=0,toyTicker=null,toyTimerSeconds=30,toySweepSeconds=13.33,toyHiddenAt=null;
 // Remote runtime is an ephemeral visual projection, never board-file data.
-// Only Turn Timer and Red Sweep are rendered; other modern toys remain unsupported.
+// Turn Timer, Red Sweep and lightweight Light Lottery are projected; other toys remain unsupported.
 var remoteRuntime=null,localToyRuntimeChanged=null;
 function localRuntimeState(){
  var now=toyNow(),toys=[],frame={activeToys:toys},duration,position;
@@ -99,6 +99,12 @@ function localRuntimeState(){
   toys.push('redSweep');
   frame.redSweepY=position;
  }
+ if(toyLottery){
+  toys.push('lightLottery');
+  frame.lotteryChoiceId=toyLottery.choice;
+  frame.lotteryWinnerAge=toyLottery.finished?
+   Math.max(0,Math.min(1,(now-toyLottery.finished)/2500)):null;
+ }
  return frame;
 }
 function notifyLocalToyRuntime(){
@@ -112,13 +118,14 @@ function applyRemoteRuntime(payload){
  if(!remotePaired||!payload||Object.prototype.toString.call(payload)!=='[object Object]'||
     Object.prototype.toString.call(payload.activeToys)!=='[object Array]'||
     payload.activeToys.length>50)return false;
- var timer=false,sweep=false;
+ var timer=false,sweep=false,lottery=false;
  for(var i=0;i<payload.activeToys.length;i++){
   if(typeof payload.activeToys[i]!=='string')return false;
   if(payload.activeToys[i]==='turnTimer')timer=true;
   if(payload.activeToys[i]==='redSweep')sweep=true;
+  if(payload.activeToys[i]==='lightLottery')lottery=true;
  }
- var progress=null,position=null;
+ var progress=null,position=null,choice=null,winnerAge=null;
  if(timer&&payload.turnTimerProgress!==null&&payload.turnTimerProgress!==undefined){
   progress=payload.turnTimerProgress;
   if(typeof progress!=='number'||!isFinite(progress)||progress<0||progress>1)return false;
@@ -127,17 +134,28 @@ function applyRemoteRuntime(payload){
   position=payload.redSweepY;
   if(typeof position!=='number'||!isFinite(position)||position<0||position>1)return false;
  }
+ if(lottery){
+  choice=payload.lotteryChoiceId;
+  winnerAge=payload.lotteryWinnerAge;
+  if(choice!==null&&(typeof choice!=='string'||!choice||choice.length>128||!toyPiece(choice)))return false;
+  if(winnerAge!==null&&(typeof winnerAge!=='number'||!isFinite(winnerAge)||winnerAge<0||winnerAge>1||choice===null))return false;
+ }
  var previous=remoteRuntime;
- if(previous&&previous.turnTimerProgress===progress&&previous.redSweepY===position)
-  return true; // Modern runtime may be published often even when visuals do not change.
- remoteRuntime={turnTimerProgress:progress,redSweepY:position};
+ if(previous&&previous.turnTimerProgress===progress&&previous.redSweepY===position&&
+    previous.lotteryChoiceId===choice&&previous.lotteryWinnerAge===winnerAge&&
+    previous.lotteryActive===lottery)return true; // Modern runtime may be published often even when visuals do not change.
+ remoteRuntime={turnTimerProgress:progress,redSweepY:position,
+  lotteryChoiceId:choice,lotteryWinnerAge:winnerAge,lotteryActive:lottery};
  if(!previous||(previous.turnTimerProgress===null)!==(progress===null)||
-    (previous.redSweepY===null)!==(position===null))refreshToys();
+    (previous.redSweepY===null)!==(position===null)||
+    previous.lotteryActive!==lottery||(previous.lotteryWinnerAge===null)!==(winnerAge===null))refreshToys();
  draw();return true;
 }
 function remoteRuntimeState(){
  return remoteRuntime?{turnTimerProgress:remoteRuntime.turnTimerProgress,
-  redSweepY:remoteRuntime.redSweepY}:null;
+  redSweepY:remoteRuntime.redSweepY,lotteryActive:remoteRuntime.lotteryActive,
+  lotteryChoiceId:remoteRuntime.lotteryChoiceId,
+  lotteryWinnerAge:remoteRuntime.lotteryWinnerAge}:null;
 }
 function toyNow(){return Date.now();}
 function toyPiece(id){for(var i=0;i<s.length;i++)if(s[i].id===id)return s[i];return null;}
@@ -145,7 +163,7 @@ function randomToyPiece(exclude){if(!s.length)return null;var list=[],i;for(i=0;
 function stopToyTicker(){if(toyTicker!==null){clearInterval(toyTicker);toyTicker=null;}}
 function startToyTicker(){if(document.hidden){suspendToyAnimation();return;}if(toyHiddenAt===null&&toyTicker===null)toyTicker=setInterval(tickToys,100);}
 function saveToySettings(){try{localStorage.setItem('dilapidated-toy-settings-v1',JSON.stringify({timerSeconds:toyTimerSeconds,sweepSeconds:toySweepSeconds}));}catch(e){}}
-function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
+function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
 function resetToys(){toyLottery=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;stopToyTicker();refreshToys();notifyLocalToyRuntime();}
 // Background tabs must not keep repainting, nor silently consume toy time.
 // Preserve relative deadlines across Safari page suspension and back-forward cache.
@@ -188,7 +206,10 @@ if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFad
 refreshToys();if(toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToyRuntime();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
 }
 function drawToyOverlay(){var now=toyNow(),inset=20,w=Math.max(1,c.width-2*inset),h=Math.max(1,c.height-2*inset),left,remaining,length,parts,j,progress,y;
-if(toyLottery&&toyLottery.finished&&toyPiece(toyLottery.choice)){var a=toyPiece(toyLottery.choice),age=(now-toyLottery.finished)/2500,rad=(sizes[a.size]*ppm/2)+12+age*45;g.beginPath();g.strokeStyle='rgba(255,255,255,'+(0.8-age*.6)+')';g.lineWidth=2;g.arc(c.width/2+ox+a.x*ppm,c.height/2+oy+a.y*ppm,rad,0,Math.PI*2);g.stroke();}
+var lotteryId=remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryChoiceId:(toyLottery?toyLottery.choice:null);
+var lotteryAge=remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryWinnerAge:
+ (toyLottery&&toyLottery.finished?(now-toyLottery.finished)/2500:null);
+if(lotteryId&&lotteryAge!==null&&toyPiece(lotteryId)){var a=toyPiece(lotteryId),age=Math.max(0,Math.min(1,lotteryAge)),rad=(sizes[a.size]*ppm/2)+12+age*45;g.beginPath();g.strokeStyle='rgba(255,255,255,'+(0.8-age*.6)+')';g.lineWidth=2;g.arc(c.width/2+ox+a.x*ppm,c.height/2+oy+a.y*ppm,rad,0,Math.PI*2);g.stroke();}
 if(toyTimer||remoteRuntime&&remoteRuntime.turnTimerProgress!==null){progress=remoteRuntime&&remoteRuntime.turnTimerProgress!==null?
  remoteRuntime.turnTimerProgress:Math.max(0,Math.min(1,(toyTimer.end-now)/(toyTimer.seconds*1000)));g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=2;g.strokeRect(inset,inset,w,h);length=2*(w+h)*progress;parts=[[w,1,0],[h,0,1],[w,-1,0],[h,0,-1]];left=inset;y=inset;g.beginPath();g.moveTo(left,y);for(j=0;j<parts.length&&length>0;j++){remaining=Math.min(length,parts[j][0]);left+=parts[j][1]*remaining;y+=parts[j][2]*remaining;g.lineTo(left,y);length-=remaining;}g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=3;g.stroke();}
 if(toySweepAt||remoteRuntime&&remoteRuntime.redSweepY!==null){progress=remoteRuntime&&remoteRuntime.redSweepY!==null?
@@ -255,7 +276,7 @@ function boardDiagnostics(){
 }
 function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;drawGrid(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
-visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle=toyLottery&&toyLottery.choice!==a.id?'#000':'white';if(toyFade&&toyFade.id===a.id)g.globalAlpha=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();g.fill();if(i===sel)g.stroke();}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel)g.strokeRect(-half,-length/2,half*2,length);}}else if(a.outline){var band=Math.min(half,wallBand*ppm);g.fillRect(-half,-half,half*2,half*2);g.fillStyle='#000';g.fillRect(-half+band,-half+band,Math.max(0,half*2-2*band),Math.max(0,half*2-2*band));}else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
+visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';var lotteryChoice=remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryChoiceId:(toyLottery?toyLottery.choice:null);g.fillStyle=lotteryChoice&&lotteryChoice!==a.id?'#000':'white';if(toyFade&&toyFade.id===a.id)g.globalAlpha=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();g.fill();if(i===sel)g.stroke();}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel)g.strokeRect(-half,-length/2,half*2,length);}}else if(a.outline){var band=Math.min(half,wallBand*ppm);g.fillRect(-half,-half,half*2,half*2);g.fillStyle='#000';g.fillRect(-half+band,-half+band,Math.max(0,half*2-2*band),Math.max(0,half*2-2*band));}else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
 for(var markerId in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,markerId)){
  var marker=toyPiece(markerId);if(!marker)continue;
  var rx=cx+marker.x*ppm,ry=cy+marker.y*ppm,rad=sizes[marker.size]*ppm/2+(remoteRipples[markerId]===2?13:7);
@@ -565,7 +586,7 @@ bind('import',function(){var t=prompt('Paste Lighthouse board JSON (or legacy ba
 E('importFile').onchange=function(){var input=this,file=input.files&&input.files[0];if(!file)return;input.value='';if(file.size>1048576){E('importStatus').textContent='File exceeds 1 MiB limit; board unchanged.';return;}if(typeof FileReader==='undefined'){E('importStatus').textContent='This browser cannot open local files. Use Paste Lighthouse board JSON instead.';return;}var reader=new FileReader();reader.onload=function(){try{importBoardText(reader.result);E('importStatus').textContent='Opened '+file.name+'.';}catch(e){E('importStatus').textContent='Could not open file: '+e.message;}};reader.onerror=function(){E('importStatus').textContent='File could not be read; board unchanged.';};try{reader.readAsText(file);}catch(e){E('importStatus').textContent='File read failed: '+e.message;}};
 bind('auto',function(){ppm=132/25.4;rememberPpm(ppm);});bind('resetView',function(){checkpoint();ox=0;oy=0;});
 bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible();var toys=tableData.activeToys&&Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?tableData.activeToys:[];var next=[];for(var z=0;z<toys.length;z++)if(toys[z]!=='zendoStones')next.push(toys[z]);if(tableData.zendoVisible)next.push('zendoStones');tableData.activeToys=next;});bind('lightLottery',function(){if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now-120,end:now+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
-bind('stopLottery',function(){toyLottery=null;if(!toyEntropy&&!toyTimer&&!toySweepAt)stopToyTicker();});
+bind('stopLottery',function(){toyLottery=null;if(!toyEntropy&&!toyTimer&&!toySweepAt)stopToyTicker();notifyLocalToyRuntime();});
 bind('entropy',function(){if(remotePaired){E('remoteStatus').textContent='Entropy Delete is disabled during Remote pairing.';return;}toyEntropy=!toyEntropy;toyEntropyAt=toyNow();toyFade=null;if(toyEntropy)startToyTicker();else if(!toyLottery&&!toyTimer&&!toySweepAt)stopToyTicker();});
 bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();notifyLocalToyRuntime();});
 bind('stopTurnTimer',function(){toyTimer=null;if(!toyLottery&&!toyEntropy&&!toySweepAt)stopToyTicker();notifyLocalToyRuntime();});

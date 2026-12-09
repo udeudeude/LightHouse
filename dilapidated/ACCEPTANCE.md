@@ -73,3 +73,11 @@ Pair **two devices running Dilapidated Lighthouse**, one Controller and one Tabl
 During an active timer, disconnect Remote on the Controller, then reconnect and receive a *fresh* seed before editing. Confirm that old runtime frames disappear from the Display after departure and that the Controller does not publish an unseeded timer/sweep frame. Repeat with a deliberate network interruption; observe whether the browser reconnects or reloads, and note any visibly stale projection or lost edits. A role switch is *not* negotiated automatically and must still disconnect safely. Compare exports before and after, excluding intentional edits. Repeat both orientations and a ten-minute run with diagnostics open.
 
 These steps are not proved by current Chromium/WebKit or simulated relay tests. This feature does **not** mirror local Dice Bubble physics, Light Lottery, Zendo state, Entropy Delete or complete modern Remote animation semantics. Do not claim older-iPad compatibility until these actual hardware tests are recorded.
+
+
+### Remote Light Lottery hardware check (pending)
+
+1. On two physical devices, pair a lightweight Controller with a lightweight Table Display, each containing the same authoritative three-pyramid board after seeding. Record both device models, browsers and operating system versions.
+2. Start Light Lottery on the Controller. Confirm both devices visibly dim all nonselected pyramids during the changing selection, and that the winner receives the expanding circle for approximately 2.5 seconds. Compare selection IDs and final winner.
+3. Stop Lottery midway, then repeat and let it finish. In both cases confirm the Display clears its effect without changing any saved board or Undo history; disconnect during selection and check the same.
+4. Repeat with modern Lighthouse as Controller. Any lack of modern-to-lightweight Lottery fields must be recorded as remaining incompatibility, not a passing test. Measure responsiveness and ten-minute stability on the oldest target Safari separately.

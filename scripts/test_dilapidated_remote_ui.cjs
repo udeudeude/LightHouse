@@ -123,6 +123,12 @@ async function main(){
  assert.equal(remoteRuntime.redSweepY,.37);
  assert.equal(JSON.stringify(documentState),originalDocument,
   'transient Remote toys must never change the board document');
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  activeToys:['lightLottery'],lotteryChoiceId:'pyramid-1',lotteryWinnerAge:.4});
+ await tick();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.equal(remoteRuntime.lotteryChoiceId,'pyramid-1');
+ assert.equal(remoteRuntime.lotteryWinnerAge,.4);
  const runtimeCount=messages.length;
  session.callbacks.onApp('runtimeProposal',{origin:'modern-controller',activeToys:['turnTimer'],
   turnTimerProgress:900});
@@ -243,6 +249,11 @@ async function main(){
  localToyChanged();await fireTimers();
  assert.equal(messages.length,afterToySendFailure+1,
   'failed ephemeral toy frames must be retryable');
+ localToyFrame={activeToys:['lightLottery'],lotteryChoiceId:'pyramid-1',lotteryWinnerAge:.3};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.equal(messages.at(-1).payload.lotteryChoiceId,'pyramid-1');
+ assert.equal(messages.at(-1).payload.lotteryWinnerAge,.3);
  localToyFrame={activeToys:[]};
  localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
