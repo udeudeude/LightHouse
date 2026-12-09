@@ -18,7 +18,10 @@
   roleInput=document.getElementById('remoteRole');
  if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
  var active=null,role='display',seeded=false,scheduled=null,lastSent=null,
-  scheduledRuntime=null,lastRuntimeSent=null;
+  scheduledRuntime=null,lastRuntimeSent=null,lastRuntimeAttempted=null,
+  runtimeInFlight=false,runtimeFailures=0,
+  runtimeGeneration=0,runtimePublishSerial=0,runtimeAttempt=0,
+  lastPeerRuntimeSerial=null;
  var commandBox=document.getElementById('remoteControllerControls');
  var allowInput=document.getElementById('remoteAllowInput');
  var showShapes=document.getElementById('remoteShowShapes');
@@ -99,6 +102,35 @@
  if(rippleDim)rippleDim.onclick=function(){selectedRipple(2);};
  if(clearRipples)clearRipples.onclick=function(){sendControlCommand({command:'clearRipples'});};
  function notice(message){status.textContent=message;}
+ // New peer or new pairing epoch: discard old receive and publish watermarks.
+ function resetRuntimeOrder(){
+  runtimeGeneration++;runtimePublishSerial=0;
+  lastPeerRuntimeSerial=null;lastRuntimeSent=null;
+  lastRuntimeAttempted=null;runtimeInFlight=false;runtimeFailures=0;
+ }
+ // Frames sent by a lightweight peer carry a monotonically increasing serial.
+ // Modern peers omit it: preserve their existing protocol behavior.
+ function applyOrderedRuntime(payload){
+  if(!payload||!board.applyRuntime)return false;
+  var serial=payload.runtimeSerial;
+  if(serial!==undefined){
+   if(typeof serial!=='number'||!isFinite(serial)||serial<1||
+      serial>2147483647||Math.floor(serial)!==serial||
+      lastPeerRuntimeSerial!==null&&serial<=lastPeerRuntimeSerial)return false;
+  }
+  if(!board.applyRuntime(payload))return false;
+  if(serial!==undefined)lastPeerRuntimeSerial=serial;
+  return true;
+ }
+ // A stopped toy needs a final clear even when the previously acknowledged
+ // empty frame matches: an intervening active frame may still be in flight.
+ function scheduleRuntimeRetry(){
+  if(!active||!active.connected()||(role==='controller'&&!seeded)||
+     scheduledRuntime!==null)return;
+  runtimeFailures=Math.min(runtimeFailures+1,5);
+  scheduledRuntime=setTimeout(function(){scheduledRuntime=null;outboundRuntime();},
+   Math.min(3000,180*Math.pow(2,runtimeFailures)));
+ }
  function cancelPublish(){
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
   if(scheduledRuntime!==null){clearTimeout(scheduledRuntime);scheduledRuntime=null;}
@@ -135,20 +167,28 @@
      !board.localRuntimeState)return;
   var frame=board.localRuntimeState();
   if(!frame||Object.prototype.toString.call(frame.activeToys)!=='[object Array]')return;
-  var snapshot=JSON.stringify(frame);
-  if(snapshot===lastRuntimeSent)return;
+  var snapshot=JSON.stringify(frame),generation=runtimeGeneration;
+  if(snapshot===lastRuntimeAttempted&&
+     (runtimeInFlight||snapshot===lastRuntimeSent))return;
+  var attempt=++runtimeAttempt;
+  lastRuntimeAttempted=snapshot;runtimeInFlight=true;
   var payload={role:role,origin:session.clientId,
-   activeToys:frame.activeToys};
+   activeToys:frame.activeToys,runtimeSerial:++runtimePublishSerial};
   if(frame.turnTimerProgress!==undefined)payload.turnTimerProgress=frame.turnTimerProgress;
   if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
   if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
   if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
-   if(active!==session)return;
-   if(sent)lastRuntimeSent=snapshot;
-   else notice('Remote toy visual could not be delivered.');
-  },function(){if(active===session)notice('Remote toy visual delivery failed.');});
+   if(active!==session||generation!==runtimeGeneration||attempt!==runtimeAttempt)return;
+   runtimeInFlight=false;
+   if(sent){lastRuntimeSent=snapshot;runtimeFailures=0;}
+   else{notice('Remote toy visual could not be delivered.');scheduleRuntimeRetry();}
+  },function(){
+   if(active===session&&generation===runtimeGeneration&&attempt===runtimeAttempt)
+    {runtimeInFlight=false;
+     notice('Remote toy visual delivery failed.');scheduleRuntimeRetry();}
+  });
  }
  function runtimeChanged(){
   if(!active||!active.connected()||(role==='controller'&&!seeded)||
@@ -165,7 +205,7 @@
   },80);
  }
  function clearSession(){
-  cancelPublish();lastSent=null;lastRuntimeSent=null;seeded=false;resetViewControl();
+  cancelPublish();lastSent=null;resetRuntimeOrder();seeded=false;resetViewControl();
   if(board.clearRemoteRuntime)board.clearRemoteRuntime();
   board.setRemotePaired(false);
   var old=active;active=null;showCommandControls();
@@ -198,11 +238,12 @@
     onStatus:function(value){
      if(active!==session)return;
      if(value!=='paired'){
-      seeded=false;cancelPublish();lastSent=null;lastRuntimeSent=null;resetViewControl();
+      seeded=false;cancelPublish();lastSent=null;resetRuntimeOrder();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
+      resetRuntimeOrder();
       seeded=role==='display';
       board.setRemotePaired(true,role,false);
       lastSent=null;
@@ -251,7 +292,7 @@
       }else if(kind==='runtimeProposal'&&board.applyRuntime){
        // Modern Controller publishes ephemeral toy frames separately from
        // board state. Mirror only supported visuals without modifying saves.
-       if(board.applyRuntime(payload))session.sendApp('runtime',payload);
+       if(applyOrderedRuntime(payload))session.sendApp('runtime',payload);
       }
      }else if(role==='controller'){
       if((kind==='seed'||kind==='state')&&payload.role==='display'){
@@ -269,13 +310,13 @@
        syncViewControl(payload.control);
       }else if(kind==='runtime'&&seeded&&board.applyRuntime){
        // An echoed frame originating here must not supersede the Display.
-       if(payload.origin!==session.clientId)board.applyRuntime(payload);
+       if(payload.origin!==session.clientId)applyOrderedRuntime(payload);
       }else if(kind==='hello'&&payload.role==='display'&&!seeded){
        session.sendApp('hello',{role:'controller',creator:false});
       }
      }
      if(kind==='disconnect'){
-      seeded=false;cancelPublish();lastSent=null;lastRuntimeSent=null;resetViewControl();
+      seeded=false;cancelPublish();lastSent=null;resetRuntimeOrder();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'

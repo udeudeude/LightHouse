@@ -708,8 +708,22 @@ async function run(name,engine,origin){
         await delay(240);
         const diceClear=sent.at(-1).kind==='runtime'&&
           sent.at(-1).payload.activeToys.length===0;
+        const serials=sent.filter(m=>m.kind==='runtime').map(m=>m.payload.runtimeSerial);
+        const ascending=serials.length>=4&&serials.every((serial,i)=>
+          Number.isInteger(serial)&&serial>=1&&(i===0||serial>serials[i-1]));
+        // Exercise the real board adapter through the Remote UI's validator.
+        callbacks.onApp('runtimeProposal',{role:'controller',origin:'other-tablet',
+          activeToys:['turnTimer'],turnTimerProgress:.42,runtimeSerial:14});
+        const accepted=board.remoteRuntimeState().turnTimerProgress===.42;
+        callbacks.onApp('runtimeProposal',{role:'controller',origin:'other-tablet',
+          activeToys:['turnTimer'],turnTimerProgress:.94,runtimeSerial:13});
+        const staleIgnored=board.remoteRuntimeState().turnTimerProgress===.42;
+        callbacks.onApp('runtimeProposal',{role:'controller',origin:'other-tablet',
+          activeToys:['turnTimer'],turnTimerProgress:.95,runtimeSerial:14});
+        const duplicateIgnored=board.remoteRuntimeState().turnTimerProgress===.42;
         get('remoteDisconnect').click();
         return {seeded,initial,timer,simultaneous,clear,dice,diceClear,
+          ascending,accepted,staleIgnored,duplicateIgnored,
           unchanged:before===JSON.stringify(board.exportState()),
           restored:board.controlState().displayInteractionsEnabled};
       }finally{
