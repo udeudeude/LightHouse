@@ -1180,7 +1180,19 @@ async function run(name,engine,origin){
         afterPan.shapes[1].angle===beforePan.shapes[1].angle;
       document.getElementById('undo').click();
       const panUndo=state().ox===beforePan.ox&&state().oy===beforePan.oy;
-      return {correctTarget,undo,redo,blankPan,panUndo};
+      const beforeHide=state();
+      const right=pos(1);
+      fire('touchstart',[[right[0],right[1]]]);
+      fire('touchmove',[[right[0]+27,right[1]+12]]);
+      const movedBeforeHide=Math.abs(window.s[1].x-beforeHide.shapes[1].x)>1;
+      window.dispatchEvent(new Event('pagehide'));
+      const pagehideRollsBack=movedBeforeHide&&
+        state().shapes[1].x===beforeHide.shapes[1].x&&
+        state().shapes[1].y===beforeHide.shapes[1].y;
+      fire('touchend',[]);
+      const lateEndIgnored=JSON.stringify(state())===JSON.stringify(beforeHide);
+      window.dispatchEvent(new Event('pageshow'));
+      return {correctTarget,undo,redo,blankPan,panUndo,pagehideRollsBack,lateEndIgnored};
     });
     if(Object.values(touchTarget).some(value=>!value))
       throw Error('Browser two-finger touch targeting/blank pan regression: '+
