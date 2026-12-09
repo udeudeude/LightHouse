@@ -177,4 +177,15 @@ assert.equal(fifth.readyState,3,'oversized inbound backlog closes the connection
 assert.equal(states.at(-1),'network overload');
 assert.equal(timers.size,0,'overload closes ping interval');
 assert.equal(timeouts.size,0,'overload clears handshake timeout');
+
+const tinyFlood=relay.connect(topic,{onStatus(value){states.push(value);}});
+const sixth=sentSockets.at(-1);
+sixth.open();
+sixth.receive([0x20,0x02,0,0]);
+sixth.receive([0x90,0x03,0,1,1]);
+sixth.onmessage({data:{size:1,bytes:[0]}}); // Keep one Blob read stalled.
+for(let i=0;i<129;i++)sixth.receive([0]); // Tiny packets also need a cap.
+assert.equal(tinyFlood.connected(),false,'queued frame count is bounded independently of bytes');
+assert.equal(sixth.readyState,3);
+assert.equal(states.at(-1),'network overload');
 console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
