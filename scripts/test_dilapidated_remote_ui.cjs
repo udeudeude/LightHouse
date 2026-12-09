@@ -162,6 +162,31 @@ async function main(){
   'late acknowledgment must not mark an old toy snapshot as latest');
  // Restore the local toy state for the Controller seed/reconnect tests.
  localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
+ // A previously acknowledged empty frame is not enough to suppress a
+ // terminal clear while an intervening active frame remains in flight.
+ delayedRuntimeFrames=1;
+ localToyFrame={activeToys:['turnTimer'],turnTimerProgress:.12};
+ localToyChanged();await fireTimers();
+ const pendingStartSerial=messages.at(-1).payload.runtimeSerial;
+ localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
+  'stop must send a clear even if the last acknowledged state was empty');
+ assert.equal(messages.at(-1).payload.runtimeSerial,pendingStartSerial+1);
+ deferredRuntimeResolutions[2](true);await tick();
+ const beforeTerminalDedup=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,beforeTerminalDedup,'old active acknowledgment must not resurrect a toy');
+ // A failed final clear has no running toy clock to trigger another tick;
+ // the publisher therefore retries on its own with bounded backoff.
+ nextSendFails=true;
+ localToyFrame={activeToys:['lightLottery'],lotteryChoiceId:'pyramid-1'};
+ localToyChanged();await fireTimers();
+ assert.ok(timers.size>0,'failed sends should schedule a retry');
+ const beforeAutomaticRetry=messages.length;
+ await fireTimers();
+ assert.equal(messages.length,beforeAutomaticRetry+1,
+  'retry proceeds without requiring another UI event');
+ localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  session.callbacks.onApp('controlCommand',{command:'setDisplayInteractions',enabled:true});
  await tick();
  assert.equal(remoteControls.displayInteractionsEnabled,true);
