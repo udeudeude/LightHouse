@@ -3,7 +3,9 @@
  * a valid seed before it may edit and propose changes to that board.
  * Transport is encrypted and relay-only; Timer/Red Sweep and lightweight
  * Light Lottery and read-only lightweight Dice Bubble visuals can be mirrored.
- * Full modern runtime authority remains pending.
+ * Both lightweight roles can project local toy visuals to the other role;
+ * board authority stays exclusively with the Table Display. Full modern
+ * runtime authority remains pending.
  * Pairing codes are not stored in localStorage.
  */
 (function(root){
@@ -123,32 +125,33 @@
    else notice('Remote could not send board state. Check connection.');
   },function(){if(active===session)notice('Remote board delivery failed.');});
  }
- // The lightweight Controller owns its local toy clock and dice. Publish
- // ephemeral, bounded visual fields, never saved board data. Coalesce ticks
- // to avoid flooding the encrypted relay and older Safari repaint pipeline.
+ // Both roles can publish their own local toy visuals. Only Controllers
+ // propose board changes; Display runtime updates are read-only messages,
+ // independent of the authoritative board. Coalesce ticks to avoid flooding
+ // the encrypted relay and older Safari repaint pipeline.
  function outboundRuntime(){
   var session=active;
-  if(role!=='controller'||!seeded||!session||!session.connected()||
+  if(!session||!session.connected()||(role==='controller'&&!seeded)||
      !board.localRuntimeState)return;
   var frame=board.localRuntimeState();
   if(!frame||Object.prototype.toString.call(frame.activeToys)!=='[object Array]')return;
   var snapshot=JSON.stringify(frame);
   if(snapshot===lastRuntimeSent)return;
-  var payload={role:'controller',origin:session.clientId,
+  var payload={role:role,origin:session.clientId,
    activeToys:frame.activeToys};
   if(frame.turnTimerProgress!==undefined)payload.turnTimerProgress=frame.turnTimerProgress;
   if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
   if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
   if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
-  session.sendApp('runtimeProposal',payload).then(function(sent){
+  session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
    if(active!==session)return;
    if(sent)lastRuntimeSent=snapshot;
    else notice('Remote toy visual could not be delivered.');
   },function(){if(active===session)notice('Remote toy visual delivery failed.');});
  }
  function runtimeChanged(){
-  if(role!=='controller'||!active||!active.connected()||!seeded||
+  if(!active||!active.connected()||(role==='controller'&&!seeded)||
      scheduledRuntime!==null)return;
   scheduledRuntime=setTimeout(function(){
    scheduledRuntime=null;outboundRuntime();
@@ -206,6 +209,7 @@
       if(role==='display'){
        notice('Remote paired. This tablet is the Table Display.');
        outbound('seed');
+       runtimeChanged();
       }else{
        notice('Remote paired. Waiting for the Table Display board...');
        // The modern Display responds to Controller hello with its seed.
