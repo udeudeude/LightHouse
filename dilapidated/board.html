@@ -146,7 +146,7 @@ function stopToyTicker(){if(toyTicker!==null){clearInterval(toyTicker);toyTicker
 function startToyTicker(){if(document.hidden){suspendToyAnimation();return;}if(toyHiddenAt===null&&toyTicker===null)toyTicker=setInterval(tickToys,100);}
 function saveToySettings(){try{localStorage.setItem('dilapidated-toy-settings-v1',JSON.stringify({timerSeconds:toyTimerSeconds,sweepSeconds:toySweepSeconds}));}catch(e){}}
 function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
-function resetToys(){toyLottery=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;stopToyTicker();refreshToys();}
+function resetToys(){toyLottery=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;stopToyTicker();refreshToys();notifyLocalToyRuntime();}
 // Background tabs must not keep repainting, nor silently consume toy time.
 // Preserve relative deadlines across Safari page suspension and back-forward cache.
 function suspendToyAnimation(){
@@ -335,7 +335,7 @@ function canUseRemoteButton(id){
 }
 function bind(id,fn){E(id).onclick=function(){
  if(!canUseRemoteButton(id))return;
- fn();update();notifyLocalToyRuntime();
+ fn();update();
 };}function edit(fn){
  if(sel<0)return;
  var piece=s[sel],group=piece.group,groupKind=piece.groupKind,oldAngle=piece.angle;
@@ -567,9 +567,9 @@ bind('auto',function(){ppm=132/25.4;rememberPpm(ppm);});bind('resetView',functio
 bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible();var toys=tableData.activeToys&&Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?tableData.activeToys:[];var next=[];for(var z=0;z<toys.length;z++)if(toys[z]!=='zendoStones')next.push(toys[z]);if(tableData.zendoVisible)next.push('zendoStones');tableData.activeToys=next;});bind('lightLottery',function(){if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now-120,end:now+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
 bind('stopLottery',function(){toyLottery=null;if(!toyEntropy&&!toyTimer&&!toySweepAt)stopToyTicker();});
 bind('entropy',function(){if(remotePaired){E('remoteStatus').textContent='Entropy Delete is disabled during Remote pairing.';return;}toyEntropy=!toyEntropy;toyEntropyAt=toyNow();toyFade=null;if(toyEntropy)startToyTicker();else if(!toyLottery&&!toyTimer&&!toySweepAt)stopToyTicker();});
-bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();});
-bind('stopTurnTimer',function(){toyTimer=null;if(!toyLottery&&!toyEntropy&&!toySweepAt)stopToyTicker();});
-bind('redSweep',function(){toySweepAt=toySweepAt?0:toyNow();if(toySweepAt)startToyTicker();else if(!toyLottery&&!toyTimer&&!toyEntropy)stopToyTicker();});
+bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();notifyLocalToyRuntime();});
+bind('stopTurnTimer',function(){toyTimer=null;if(!toyLottery&&!toyEntropy&&!toySweepAt)stopToyTicker();notifyLocalToyRuntime();});
+bind('redSweep',function(){toySweepAt=toySweepAt?0:toyNow();if(toySweepAt)startToyTicker();else if(!toyLottery&&!toyTimer&&!toyEntropy)stopToyTicker();notifyLocalToyRuntime();});
 E('timerSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=10&&n<=300){if(toyTimer){var fraction=Math.max(0,(toyTimer.end-toyNow())/(toyTimer.seconds*1000));toyTimer={seconds:n,end:toyNow()+fraction*n*1000};}toyTimerSeconds=n;saveToySettings();}this.value=toyTimerSeconds;refreshToys();draw();notifyLocalToyRuntime();};
 E('sweepSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=2&&n<=60){if(toySweepAt){var now=toyNow(),fraction=((now-toySweepAt)%(toySweepSeconds*1000))/(toySweepSeconds*1000);toySweepAt=now-fraction*n*1000;}toySweepSeconds=n;saveToySettings();}this.value=toySweepSeconds;refreshToys();draw();notifyLocalToyRuntime();};
 try{var toyPrefs=JSON.parse(localStorage.getItem('dilapidated-toy-settings-v1')||'{}');if(isFinite(toyPrefs.timerSeconds)&&toyPrefs.timerSeconds>=10&&toyPrefs.timerSeconds<=300)toyTimerSeconds=toyPrefs.timerSeconds;if(isFinite(toyPrefs.sweepSeconds)&&toyPrefs.sweepSeconds>=2&&toyPrefs.sweepSeconds<=60)toySweepSeconds=toyPrefs.sweepSeconds;}catch(e){}
