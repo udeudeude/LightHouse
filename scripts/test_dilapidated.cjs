@@ -1547,6 +1547,14 @@ click('load');
 assertPhysicalPositions('reload saved portrait board in landscape');
 assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportWidth,700);
 assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportHeight,320);
+// Combine cross-viewport recovery with a new device calibration. Both
+// transformations must preserve the same physical origin, irrespective
+// of the order in which they occur.
+ui.ppm.value='7.5';ui.ppm.onchange();
+assertPhysicalPositions('calibration after landscape restore');
+saved['dilapidated-lighthouse-v1']=originalAutosave;
+click('load');
+assertPhysicalPositions('portrait snapshot at new calibration in landscape');
 window.innerWidth=320;window.innerHeight=480;
 events['window:resize']();
 assertPhysicalPositions('return to portrait');
