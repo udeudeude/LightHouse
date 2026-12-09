@@ -516,22 +516,43 @@ advanceToys(2600);
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.deepEqual(Array.from(exported().elements, e=>e.id),
   Array.from(toyBoardBefore.elements, e=>e.id),'lottery must not change board data');
+const localRuntimeBoard=window.DilapidatedRemoteBoard;
+let localRuntimeUpdates=0;
+localRuntimeBoard.onRuntimeChange(()=>{localRuntimeUpdates++;});
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[]);
 ui.timerSeconds.value='10';
 ui.timerSeconds.onchange();
 click('turnTimer');
+const initialTimerFrame=localRuntimeBoard.localRuntimeState();
+assert.deepEqual(Array.from(initialTimerFrame.activeToys),['turnTimer']);
+assert.ok(initialTimerFrame.turnTimerProgress>.99&&initialTimerFrame.turnTimerProgress<=1);
+assert.ok(localRuntimeUpdates>0,'starting a timer notifies the Remote publisher');
 assert.match(ui.toyStatus.innerHTML,/Turn Timer: 10s/);
 advanceToys(5000);
 assert.match(ui.toyStatus.innerHTML,/Turn Timer: 5s/);
+const midTimerFrame=localRuntimeBoard.localRuntimeState();
+assert.ok(midTimerFrame.turnTimerProgress>.49&&midTimerFrame.turnTimerProgress<.51);
+const timerUpdates=localRuntimeUpdates;
 advanceToys(6000);
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
+ 'expired timer emits an empty frame');
+assert.ok(localRuntimeUpdates>timerUpdates,'expiry must notify the Remote peer');
 assert.equal(JSON.parse(saved['dilapidated-toy-settings-v1']).timerSeconds,10);
 ui.sweepSeconds.value='2';
 ui.sweepSeconds.onchange();
 click('redSweep');
 assert.match(ui.toyStatus.innerHTML,/Red Sweep active/);
+const sweepStart=localRuntimeBoard.localRuntimeState();
+assert.deepEqual(Array.from(sweepStart.activeToys),['redSweep']);
+assert.equal(sweepStart.redSweepY,0);
 advanceToys(1200);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.6)<.001,
+ 'Red Sweep uses the same normalized time as its on-screen line');
 click('redSweep');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
+ 'stopping the sweep emits a clear frame');
 click('entropy');
 assert.match(ui.toyStatus.innerHTML,/Entropy Delete: every 30s/);
 const countBeforeEntropy=exported().elements.length;
@@ -1339,6 +1360,7 @@ assert.equal(remoteBoard.applyRuntime({
  origin:'modern-controller',activeToys:['turnTimer','redSweep'],
  turnTimerProgress:.5,redSweepY:.3}),true);
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.5);
+const updatesBeforeReceive=localRuntimeUpdates;
 assert.equal(remoteBoard.remoteRuntimeState().redSweepY,.3);
 assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
 assert.match(ui.toyStatus.innerHTML,/Remote Red Sweep/);
@@ -1354,6 +1376,8 @@ assert.equal(remoteBoard.applyRuntime({activeToys:['redSweep'],redSweepY:.75}),t
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,null);
 remoteBoard.clearRemoteRuntime();
 assert.equal(remoteBoard.remoteRuntimeState(),null);
+assert.equal(localRuntimeUpdates,updatesBeforeReceive,
+ 'received toy visuals must never trigger a local runtime broadcast');
 assert.doesNotMatch(ui.toyStatus.innerHTML,/Remote Turn Timer/);
 assert.equal(JSON.stringify(exported()),beforeRemoteToy,
  'transient Remote runtime must not affect any saved board field');
