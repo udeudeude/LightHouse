@@ -52,17 +52,25 @@ function setRemotePaired(value,role,interactive){
  if(was!==remotePaired||wasInteractive!==remoteInteractionsEnabled)draw();
 }
 function applyRemoteControlCommand(payload){
- if(!remotePaired||!payload||typeof payload!=='object')return false;
+ if(!remotePaired||!payload||typeof payload!=='object'||
+    Object.prototype.toString.call(payload)!=='[object Object]')return false;
+ // Reject malformed commands without silently coercing values. Invalid
+ // packets must never unlock a tablet or alter its visible board.
  if(payload.command==='setDisplayInteractions'){
-  remoteInteractionsEnabled=payload.enabled===true;
+  if(typeof payload.enabled!=='boolean')return false;
+  remoteInteractionsEnabled=payload.enabled;
   if(!remoteInteractionsEnabled)cancelGesture();
  }else if(payload.command==='setDisplayShapesVisible'){
-  remoteShapesVisible=payload.visible!==false;
+  if(typeof payload.visible!=='boolean')return false;
+  remoteShapesVisible=payload.visible;
  }else if(payload.command==='clearRipples'){
   remoteRipples=Object.create(null);
  }else if(payload.command==='setRipple'){
-  if(typeof payload.elementId!=='string')return false;
-  var exists=false;for(var i=0;i<s.length;i++)if(s[i].id===payload.elementId){exists=true;break;}
+  if(typeof payload.elementId!=='string'||!payload.elementId||
+     payload.elementId.length>128||
+     payload.level!==0&&payload.level!==1&&payload.level!==2)return false;
+  var exists=false;
+  for(var i=0;i<s.length;i++)if(s[i].id===payload.elementId){exists=true;break;}
   if(!exists)return false;
   if(payload.level===1||payload.level===2)remoteRipples[payload.elementId]=payload.level;
   else delete remoteRipples[payload.elementId];
