@@ -95,6 +95,34 @@ assert.equal(JSON.parse(app.saved[primary]).title,'Previous playable board');
 assert.equal(app.saved[previous],backup,
   'recovering must preserve the valid previous backup');
 assert.equal(app.ui.saveWarning.style.display,'none');
+// Numeric nulls, blank strings and booleans are not legitimate saved
+// coordinates. Older JavaScript's isFinite(null) otherwise interpreted
+// these as zero and could silently relocate a physical pyramid.
+for(const [label,mutate] of [
+ ['null position',d=>{d.shapes[0].x=null;}],
+ ['blank position',d=>{d.shapes[0].y=' ';}],
+ ['boolean pyramid size',d=>{d.shapes[0].size=false;}],
+ ['null calibration',d=>{d.ppm=null;}],
+ ['blank horizontal pan',d=>{d.ox=' ';}]
+]){
+ const damagedCopy=JSON.parse(original);
+ mutate(damagedCopy);
+ const raw=JSON.stringify(damagedCopy);
+ app=launch({[primary]:raw,[previous]:backup});
+ assert.equal(app.ui.recoveryPanel.style.display,'block',label+' must trigger recovery');
+ assert.equal(app.saved[primary],raw,label+' must not rewrite damaged primary');
+ app.click('recoverPreviousStartup');
+ assert.equal(JSON.parse(app.saved[primary]).title,'Previous playable board');
+}
+// A corrupt on-disk current board, introduced while the app is open,
+// must never overwrite the known-good previous autosave on the next edit.
+app=launch({[primary]:original,[previous]:backup});
+const corruptBackupCandidate=JSON.parse(original);
+corruptBackupCandidate.shapes[0].id='';
+app.saved[primary]=JSON.stringify(corruptBackupCandidate);
+app.click('add');
+assert.equal(app.saved[previous],backup,'invalid previous board must not poison recovery');
+assert.equal(JSON.parse(app.saved[primary]).shapes.length,2);
 // A malformed prior backup cannot dismiss the recovery screen.
 app=launch({[primary]:bad,[previous]:'{broken'});
 app.click('recoverPreviousStartup');

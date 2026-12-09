@@ -330,6 +330,10 @@ for(const [label,mutate] of [
   ['future schema',d=>{d.version=999;}],
   ['extreme coordinate',d=>{d.elements[0].position.xMm=1e12;}],
   ['invalid heading',d=>{d.elements[0].headingDegrees='not-a-number';}],
+  ['null physical coordinate',d=>{d.elements[0].position.xMm=null;}],
+  ['blank physical coordinate',d=>{d.elements[0].position.yMm='  ';}],
+  ['boolean physical coordinate',d=>{d.elements[0].position.xMm=false;}],
+  ['null heading',d=>{d.elements[0].headingDegrees=null;}],
   ['unknown illumination',d=>{d.elements[0].illumination='future-glow';}]
 ]){
   const bad=JSON.parse(JSON.stringify(unknown));
@@ -350,6 +354,12 @@ for(const [label,mutate] of [
  ['oversized piece',d=>{d.shapes[0].size=3;}],
  ['negative piece size',d=>{d.shapes[0].size=-1;}],
  ['fractional piece size',d=>{d.shapes[0].size=1.5;}],
+ ['null x coordinate',d=>{d.shapes[0].x=null;}],
+ ['blank y coordinate',d=>{d.shapes[0].y='  ';}],
+ ['boolean x coordinate',d=>{d.shapes[0].x=false;}],
+ ['null pyramid size',d=>{d.shapes[0].size=null;}],
+ ['boolean pyramid size',d=>{d.shapes[0].size=true;}],
+ ['null piece heading',d=>{d.shapes[0].angle=null;}],
  ['empty piece id',d=>{d.shapes[0].id='';}],
  ['invalid group id',d=>{d.shapes[0].group=72;}],
  ['invalid group kind',d=>{d.shapes[0].groupKind='invalid';}],
@@ -366,6 +376,35 @@ for(const [label,mutate] of [
  assert.equal(JSON.stringify(board()),beforeInvalid,
    label+' must preserve original piece data and Undo history');
 }
+// Reject legacy origin and calibration metadata that would relocate every piece.
+for(const [label,mutate] of [
+ ['null calibration',d=>{d.ppm=null;}],
+ ['blank calibration',d=>{d.ppm='  ';}],
+ ['zero calibration',d=>{d.ppm=0;}],
+ ['invalid horizontal pan',d=>{d.ox='not-a-number';}],
+ ['blank vertical pan',d=>{d.oy=' ';}],
+ ['boolean vertical pan',d=>{d.oy=false;}]
+]){
+ const bad=JSON.parse(JSON.stringify(board()));
+ mutate(bad);prompts.push(JSON.stringify(bad));
+ assert.throws(()=>click('import'),/Invalid saved board calibration or pan/,
+   label+' must reject invalid physical-origin metadata');
+ assert.equal(JSON.stringify(board()),beforeInvalid,
+   label+' must preserve all coordinates and Undo history');
+}
+// Numeric strings from older third-party exporters remain importable,
+// but blank, boolean and null fields above must never become numeric zero.
+const numericText=JSON.parse(JSON.stringify(board()));
+numericText.shapes[0].x=String(numericText.shapes[0].x);
+numericText.shapes[0].y=String(numericText.shapes[0].y);
+numericText.shapes[0].size=String(numericText.shapes[0].size);
+numericText.shapes[0].angle=String(numericText.shapes[0].angle);
+numericText.ppm=String(numericText.ppm);
+numericText.ox=String(numericText.ox);
+numericText.oy=String(numericText.oy);
+prompts.push(JSON.stringify(numericText));click('import');
+assert.equal(JSON.stringify(board()),beforeInvalid,
+  'losslessly numeric legacy strings must normalize to identical board data');
 // Ambiguous structure identifiers must not silently change a modern board.
 // A valid pair of uniquely identified members must still round-trip and Undo.
 const structured=JSON.parse(JSON.stringify(unknown));
