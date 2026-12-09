@@ -41,12 +41,27 @@
    throw Error('Invalid Remote relay topic.');
   if(!root.WebSocket)throw Error('This browser does not support WebSocket.');
   callbacks=callbacks||{};
-  var socket=new root.WebSocket(broker,'mqtt'),connected=false,closed=false,ping=null,requestId=1;
+  var socket=new root.WebSocket(broker,'mqtt'),connected=false,closed=false,
+   ping=null,pongTimer=null,handshakeTimer=null,requestId=1;
   socket.binaryType='arraybuffer';
   function status(value){
    if(callbacks.onStatus)callbacks.onStatus(value);
   }
-  function send(buffer){socket.send(buffer);}
+  // Older mobile browsers may leave an apparently open WebSocket stranded
+ // after Wi-Fi disappears. Bound both the initial MQTT handshake and the
+ // response to each keepalive ping, rather than trusting socket.onclose.
+ function clearWatchdogs(){
+  if(ping!==null){root.clearInterval(ping);ping=null;}
+  if(pongTimer!==null){root.clearTimeout(pongTimer);pongTimer=null;}
+  if(handshakeTimer!==null){root.clearTimeout(handshakeTimer);handshakeTimer=null;}
+ }
+ function fail(reason){
+  if(closed)return;
+  connected=false;clearWatchdogs();status(reason);
+  // A subscriber can synchronously call close() from onStatus.
+  if(!closed){closed=true;try{socket.close();}catch(e){}}
+ }
+ function send(buffer){socket.send(buffer);}
   function subscribe(){
    send(packet(0x82,join([word(requestId),string(topic),new Uint8Array([1])])));
   }
@@ -61,12 +76,20 @@
     if(length>maximum||i+length>bytes.length){status('protocol error');return;}
     var start=i,end=i+length,type=header>>4;
     if(type===2){
-     if(length!==2||bytes[start+1]!==0){status('broker rejected connection');return;}
+     if(length!==2||bytes[start+1]!==0){fail('broker rejected connection');return;}
      subscribe();
     }else if(type===9){
      if(length>=3&&bytes[start]===0&&bytes[start+1]===requestId&&bytes[start+2]<128){
-      connected=true;status('connected');
-     }else status('subscription rejected');
+      connected=true;
+      if(handshakeTimer!==null){root.clearTimeout(handshakeTimer);handshakeTimer=null;}
+      status('connected');
+     }else fail('subscription rejected');
+    }else if(type===13){
+     // MQTT PINGRESP has a zero-length body. Do not allow malformed frames
+     // to reset a pending liveness deadline.
+     if(length===0&&pongTimer!==null){
+      root.clearTimeout(pongTimer);pongTimer=null;
+     }
     }else if(type===3){
      if(length>=2){
       var nameLength=bytes[start]*256+bytes[start+1],payloadStart=start+2+nameLength;
@@ -96,7 +119,14 @@
    if(closed)return;
    var protocol=new Uint8Array([0,4,77,81,84,84,4,2,0,20]);
    send(packet(0x10,join([protocol,string(clientId())])));
-   ping=root.setInterval(function(){if(connected&&!closed)send(new Uint8Array([0xC0,0]));},10000);
+   ping=root.setInterval(function(){
+    if(!connected||closed||pongTimer!==null)return;
+    try{send(new Uint8Array([0xC0,0]));}
+    catch(e){fail('network error');return;}
+    pongTimer=root.setTimeout(function(){
+     pongTimer=null;fail('network error');
+    },15000);
+   },10000);
    status('handshaking');
   };
   socket.onmessage=function(message){
@@ -113,13 +143,16 @@
     }
    }catch(e){status('invalid packet');}
   };
-  socket.onerror=function(){if(!closed)status('network error');};
+  socket.onerror=function(){fail('network error');};
   socket.onclose=function(){
-   connected=false;
-   if(ping!==null){root.clearInterval(ping);ping=null;}
-   if(!closed)status('disconnected');
+   connected=false;clearWatchdogs();
+   if(!closed){closed=true;status('disconnected');}
   };
   status('connecting');
+  handshakeTimer=root.setTimeout(function(){
+   handshakeTimer=null;
+   if(!connected)fail('network error');
+  },15000);
   return {
    publish:function(encrypted){
     if(!connected||closed||typeof encrypted!=='string'||encrypted.length>maximum||
@@ -130,7 +163,7 @@
    close:function(){
     if(closed)return;
     closed=true;connected=false;
-    if(ping!==null){root.clearInterval(ping);ping=null;}
+    clearWatchdogs();
     if(socket.readyState===1)send(new Uint8Array([0xE0,0]));
     socket.close();status('closed');
    }
