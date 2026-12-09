@@ -572,12 +572,20 @@ async function run(name,engine,origin){
         document.getElementById('toyStatus').textContent.includes('Remote Red Sweep');
       const rejected=!board.applyRuntime({activeToys:['redSweep'],redSweepY:10})&&
         board.remoteRuntimeState().redSweepY===.61;
+      const lottery=board.applyRuntime({activeToys:['lightLottery'],
+        lotteryChoiceId:id,lotteryWinnerAge:.4});
+      const lotteryVisible=board.remoteRuntimeState().lotteryChoiceId===id&&
+        board.remoteRuntimeState().lotteryWinnerAge===.4&&
+        document.getElementById('toyStatus').textContent.includes('Remote Lottery: winner selected');
+      const lotteryRejected=!board.applyRuntime({activeToys:['lightLottery'],
+        lotteryChoiceId:'unknown-piece',lotteryWinnerAge:.4})&&
+        board.remoteRuntimeState().lotteryChoiceId===id;
       const unchanged=JSON.stringify(board.exportState())===original;
       board.setRemotePaired(false);
       const cleared=board.remoteRuntimeState()===null&&
         !document.getElementById('toyStatus').textContent.includes('Remote Red Sweep');
       return {malformedLock,malformedRipple,accepted,rendering,rejected,
-        unchanged,cleared};
+        lottery,lotteryVisible,lotteryRejected,unchanged,cleared};
     });
     if(Object.values(remoteRuntime).some(value=>!value))
       throw Error('Real-board Remote runtime projection failed: '+
@@ -598,6 +606,10 @@ async function run(name,engine,origin){
       const sweep=board.localRuntimeState();
       button('redSweep').click();
       const end=board.localRuntimeState();
+      button('lightLottery').click();
+      const lottery=board.localRuntimeState();
+      button('stopLottery').click();
+      const lotteryEnd=board.localRuntimeState();
       return {
         timer:timer.activeToys.includes('turnTimer')&&
           timer.turnTimerProgress>=0&&timer.turnTimerProgress<=1,
@@ -605,6 +617,9 @@ async function run(name,engine,origin){
         sweep:sweep.activeToys.includes('redSweep')&&
           sweep.redSweepY>=0&&sweep.redSweepY<=1,
         sweepClear:end.activeToys.length===0,
+        lottery:lottery.activeToys.includes('lightLottery')&&
+          typeof lottery.lotteryChoiceId==='string'&&lottery.lotteryWinnerAge===null,
+        lotteryClear:lotteryEnd.activeToys.length===0,
         boardUntouched:before===JSON.stringify(board.exportState())
       };
     });
