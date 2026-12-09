@@ -552,6 +552,36 @@ async function run(name,engine,origin){
     if(Object.values(remoteAuthority).some(value=>!value))
       throw Error('Real-board Remote toy/storage authority failed: '+
         JSON.stringify(remoteAuthority));
+    // Exercise the runtime projections in actual Chromium and WebKit canvas
+    // contexts, not only the Node test double. Frames must remain transient.
+    const remoteRuntime=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const original=JSON.stringify(board.exportState());
+      board.setRemotePaired(true,'display',false);
+      const id=board.exportState().elements[0].id;
+      const malformedLock=!board.applyControlCommand({
+        command:'setDisplayInteractions',enabled:'yes'})&&
+        !board.controlState().displayInteractionsEnabled;
+      const malformedRipple=!board.applyControlCommand({
+        command:'setRipple',elementId:id,level:300})&&
+        Object.keys(board.controlState().rippleLevels).length===0;
+      const accepted=board.applyRuntime({activeToys:['turnTimer','redSweep'],
+        turnTimerProgress:.37,redSweepY:.61});
+      const rendering=board.remoteRuntimeState().turnTimerProgress===.37&&
+        board.remoteRuntimeState().redSweepY===.61&&
+        document.getElementById('toyStatus').textContent.includes('Remote Red Sweep');
+      const rejected=!board.applyRuntime({activeToys:['redSweep'],redSweepY:10})&&
+        board.remoteRuntimeState().redSweepY===.61;
+      const unchanged=JSON.stringify(board.exportState())===original;
+      board.setRemotePaired(false);
+      const cleared=board.remoteRuntimeState()===null&&
+        !document.getElementById('toyStatus').textContent.includes('Remote Red Sweep');
+      return {malformedLock,malformedRipple,accepted,rendering,rejected,
+        unchanged,cleared};
+    });
+    if(Object.values(remoteRuntime).some(value=>!value))
+      throw Error('Real-board Remote runtime projection failed: '+
+        JSON.stringify(remoteRuntime));
     // On a real canvas, a Controller is locked until it receives the
     // authoritative Display seed, then can propose local gestures.
     const controllerGate=await page.evaluate(()=>{
