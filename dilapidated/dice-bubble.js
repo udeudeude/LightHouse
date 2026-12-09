@@ -21,6 +21,11 @@
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
   var kinds=['standard'], results=[0], xFraction=.12, yFraction=.12, visible=false;
   var timer=null, drag=null;
+  var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
+  function notifyRuntime(){
+    var ui=window.DilapidatedRemoteUI;
+    if(ui&&typeof ui.notifyLocalRuntimeChanged==='function')ui.notifyLocalRuntimeChanged();
+  }
   function el(id){ return document.getElementById(id); }
   function finiteFraction(n){ return typeof n==='number' && isFinite(n) && n>=0 && n<=1; }
   function save(){
@@ -30,6 +35,7 @@
         yFraction:yFraction,visible:visible
       }));
     } catch(e) {} // Dice preferences must never break the board.
+    notifyRuntime();
   }
   function restore(){
     try {
@@ -60,6 +66,49 @@
     return String(face+1);
   }
   function faceClass(kind){return kind==='lightning'||kind==='treehouse'?'dice-face dice-dark':'dice-face';}
+  // The remote projection is read-only and never changes local dice, their
+  // saved preferences, their animation timer or the playable board.
+  function validateRemote(state){
+    if(!state||Object.prototype.toString.call(state)!=='[object Object]'||
+       Object.prototype.toString.call(state.kinds)!=='[object Array]'||
+       Object.prototype.toString.call(state.results)!=='[object Array]'||
+       state.kinds.length<1||state.kinds.length>3||
+       state.kinds.length!==state.results.length)return false;
+    var parsed={kinds:[],results:[]};
+    for(var i=0;i<state.kinds.length;i++){
+      var kind=state.kinds[i],face=state.results[i];
+      if(typeof kind!=='string'||!Object.prototype.hasOwnProperty.call(byKind,kind)||
+         typeof face!=='number'||!isFinite(face)||face%1!==0||
+         face<0||face>=byKind[kind][2])return false;
+      parsed.kinds.push(kind);parsed.results.push(face);
+    }
+    return parsed;
+  }
+  function clearRemote(){
+    if(remoteBox)remoteBox.style.display='none';
+    if(remoteFaces)while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
+  }
+  function applyRemote(state){
+    var parsed=validateRemote(state);
+    if(!parsed||!remoteBox||!remoteFaces)return false;
+    while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
+    for(var i=0;i<parsed.kinds.length;i++){
+      var kind=parsed.kinds[i],face=parsed.results[i],node=document.createElement('div');
+      node.className=faceClass(kind);
+      node.textContent=format(kind,face);
+      node.title=byKind[kind][1];
+      if(kind==='color'){
+        var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
+        node.style.backgroundColor='#f2f2f2';node.style.color=colors[face];
+      }
+      remoteFaces.appendChild(node);
+    }
+    remoteBox.style.display='block';
+    return true;
+  }
+  function localRuntimeState(){
+    return visible?{kinds:kinds.slice(),results:results.slice()}:null;
+  }
   function render(){
     while(facesNode.firstChild) facesNode.removeChild(facesNode.firstChild);
     for(var i=0;i<kinds.length;i++){
@@ -100,7 +149,7 @@
   }
   function toss(){
     for(var i=0;i<kinds.length;i++) results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
-    render();
+    render();notifyRuntime();
   }
   function roll(){
     stopRoll();
@@ -171,4 +220,6 @@
   toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
   render();if(visible)place();
   if(window.addEventListener)window.addEventListener('resize',function(){if(visible)place();},false);
+  window.DilapidatedDiceBubble={localRuntimeState:localRuntimeState,
+    validateRemote:validateRemote,applyRemote:applyRemote,clearRemote:clearRemote};
 })();
