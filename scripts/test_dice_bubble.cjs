@@ -13,7 +13,7 @@ assert.equal(/\b(?:let|const|class)\s+|=>|\?\.|\?\?/.test(js),false,
 const store={};
 function mount(storageFails){
   const nodes={},listeners={},intervals=new Map();
-  let nextInterval=0;
+  let nextInterval=0,notifications=0;
   function element(id){
     const node={id:id||'',style:{},children:[],disabled:false,value:'',
       textContent:'',title:'',className:'',offsetWidth:260,offsetHeight:210,
@@ -26,7 +26,8 @@ function mount(storageFails){
     return node;
   }
   for(const id of ['diceBubble','diceToggle','diceChoice','diceFaces','diceStatus',
-    'diceHeader','diceClose','diceAdd','diceRemove','diceRoll']){
+    'diceHeader','diceClose','diceAdd','diceRemove','diceRoll',
+    'remoteDiceBubble','remoteDiceFaces']){
     assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
     nodes[id]=element(id);
   }
@@ -36,6 +37,7 @@ function mount(storageFails){
     addEventListener(type,cb){listeners[type]=cb;}
   };
   const window={innerWidth:320,innerHeight:480,
+    DilapidatedRemoteUI:{notifyLocalRuntimeChanged(){notifications++;}},
     addEventListener(type,cb){listeners['window:'+type]=cb;}};
   const sandbox={
     document,window,Math,JSON,isFinite,localStorage:{
@@ -49,7 +51,8 @@ function mount(storageFails){
   function click(id){assert.equal(typeof nodes[id].onclick,'function',id);nodes[id].onclick();}
   function saved(){return JSON.parse(store['dilapidated-dice-bubble-v1']);}
   function ticks(n){for(let i=0;i<n;i++)for(const fn of Array.from(intervals.values()))fn();}
-  return {nodes,listeners,intervals,click,saved,ticks};
+  return {nodes,listeners,intervals,click,saved,ticks,
+    remote:window.DilapidatedDiceBubble,get notifications(){return notifications;}};
 }
 let t=mount();
 assert.equal(t.nodes.diceChoice.children.length,12,
@@ -80,6 +83,31 @@ assert.equal(data.results[1]>=0&&data.results[1]<20,true);
 assert.equal(data.results[2]>=0&&data.results[2]<6,true);
 assert.match(t.nodes.diceFaces.children[1].textContent,/^(?:[1-9]|1[0-9]|20)$/);
 assert.match(t.nodes.diceFaces.children[2].textContent,/^[+−·]$/);
+assert.ok(t.notifications>0,'local dice changes notify the Remote publisher');
+const beforeProjection=JSON.stringify(t.saved()),priorCount=t.notifications;
+assert.deepEqual(JSON.parse(JSON.stringify(t.remote.localRuntimeState())),
+ {kinds:['standard','d20','fate'],results:t.saved().results});
+assert.equal(t.remote.applyRemote({kinds:['color','d20'],results:[1,19]}),true);
+assert.equal(t.nodes.remoteDiceBubble.style.display,'block');
+assert.equal(t.nodes.remoteDiceFaces.children.length,2);
+assert.equal(t.nodes.remoteDiceFaces.children[0].textContent,'♥');
+assert.equal(t.nodes.remoteDiceFaces.children[1].textContent,'20');
+assert.equal(t.remote.applyRemote({kinds:['d4'],results:[9]}),false,
+ 'out of range faces cannot replace a valid remote roll');
+assert.equal(t.remote.applyRemote({kinds:['unknown'],results:[1]}),false);
+assert.equal(t.remote.applyRemote({kinds:['d6'],results:[1,2]}),false);
+assert.equal(t.remote.applyRemote({kinds:['d20','d4','d8','d10'],results:[0,0,0,0]}),false);
+assert.equal(t.remote.applyRemote({kinds:['d4'],results:[NaN]}),false);
+assert.equal(t.nodes.remoteDiceFaces.children[1].textContent,'20',
+ 'malformed frames preserve the previous read-only projection');
+assert.equal(JSON.stringify(t.saved()),beforeProjection,
+ 'remote dice cannot alter local saved dice');
+assert.equal(t.notifications,priorCount,'remote projection cannot echo as a local change');
+t.remote.clearRemote();
+assert.equal(t.nodes.remoteDiceBubble.style.display,'none');
+assert.equal(t.nodes.remoteDiceFaces.children.length,0);
+assert.equal(JSON.stringify(t.saved()),beforeProjection,
+ 'clearing a remote projection must not alter local dice');
 t.nodes.diceHeader.onmousedown({clientX:20,clientY:30,preventDefault(){}});
 t.listeners.mousemove({clientX:65,clientY:90});
 t.listeners.mouseup();
