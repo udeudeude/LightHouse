@@ -890,6 +890,40 @@ rigid=board().shapes;
 assert.ok(Math.abs(rigid[0].x)<1e-8&&Math.abs(rigid[1].x-23)<1e-8&&
   Math.abs(rigid[2].x-48)<1e-8,
   'chain pushing should be one atomic Undo action');
+// Collision broad phase must eliminate far-away polygon/SAT work without
+// suppressing contact, transitively pushed pieces, or the Undo transaction.
+const sparseShapes=[
+  {id:'broad-moving',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
+  {id:'broad-target',x:23,y:0,size:2,angle:37,outline:false,flat:false,kind:'pyramid'}
+];
+for(let k=0;k<260;k++)sparseShapes.push({
+  id:'broad-distant-'+k,x:1000+k*28,y:950,size:k%3,angle:k%2?45:0,
+  outline:false,flat:k%4===0,kind:k%5===0?'wedge':'pyramid',face:'triangle'
+});
+const broadText=JSON.stringify({shapes:sparseShapes,grid:'none',snap:false,ox:0,oy:0});
+ui.importFile.files=[{size:broadText.length,contents:broadText}];
+ui.importFile.onchange();
+click('diagnostics');
+const beforeBroad=Number(ui.diagnosticOutput.textContent.match(/Geometry broad-phase rejects: (\d+)/)[1]);
+const beforeNarrow=Number(ui.diagnosticOutput.textContent.match(/Geometry narrow-phase checks: (\d+)/)[1]);
+const beforeHit=Number(ui.diagnosticOutput.textContent.match(/Hit-test broad-phase rejects: (\d+)/)[1]);
+moveCollisionSmall(8);
+const sparseAfter=board().shapes;
+assert.ok(sparseAfter[1].x>23,'rotated near-contact footprint must still be pushed');
+assert.ok(sparseAfter.slice(2).every((p,k)=>p.x===1000+k*28&&p.y===950),
+  'distant pieces must not move during collision propagation');
+click('diagnostics');
+const broadLog=ui.diagnosticOutput.textContent;
+const broadRejects=Number(broadLog.match(/Geometry broad-phase rejects: (\d+)/)[1])-beforeBroad;
+const narrowChecks=Number(broadLog.match(/Geometry narrow-phase checks: (\d+)/)[1])-beforeNarrow;
+assert.ok(broadRejects>=260,'all distant shapes should bypass SAT');
+assert.ok(narrowChecks>=1&&narrowChecks<30,
+  'the actual contacting pair must use polygon SAT, without checking all distant pieces');
+assert.ok(Number(broadLog.match(/Hit-test broad-phase rejects: (\d+)/)[1])>beforeHit+250,
+  'hit testing must reject far pieces before constructing their polygons');
+click('undo');
+assert.ok(Math.abs(board().shapes[1].x-23)<1e-8,
+  'a broad-phase-optimized push remains one undoable action');
 click('collision');
 // Viewport culling must skip far-offscreen pieces without altering their saved data.
 const farFixture=JSON.stringify({shapes:[
