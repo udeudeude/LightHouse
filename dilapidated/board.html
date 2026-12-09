@@ -134,6 +134,10 @@ function applyRemoteRuntime(payload){
   position=payload.redSweepY;
   if(typeof position!=='number'||!isFinite(position)||position<0||position>1)return false;
  }
+ // Modern peers may advertise Light Lottery without lightweight piece IDs.
+ // Ignore that unsupported visual while preserving timer/sweep projections.
+ if(lottery&&payload.lotteryChoiceId===undefined&&
+    payload.lotteryWinnerAge===undefined)lottery=false;
  if(lottery){
   choice=payload.lotteryChoiceId;
   winnerAge=payload.lotteryWinnerAge;
