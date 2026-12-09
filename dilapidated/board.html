@@ -381,7 +381,11 @@ var remoteSafeButtons={
  diagnostics:1,copyDiagnostics:1,menu:1,close:1,
  copyNamedData:1,export:1,
  legacyExport:1,ref:1,gestureMode:1,
- rotateMode:1,collision:1,snap:1,stopLottery:1,stopTurnTimer:1
+ rotateMode:1,collision:1,snap:1,stopLottery:1,stopTurnTimer:1,
+ // Non-destructive local toy clocks are safe on a remotely locked table:
+ // they never edit the authoritative board or Undo history. Entropy Delete
+ // remains forbidden even if a Controller has permission to edit pyramids.
+ turnTimer:1,redSweep:1,lightLottery:1
 };
 function canUseRemoteButton(id){
  if(!remoteEditingLocked()||remoteSafeButtons[id])return true;
