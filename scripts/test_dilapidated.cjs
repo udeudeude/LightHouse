@@ -1884,4 +1884,95 @@ assert.equal(remotePublications[0],JSON.stringify(remoteBridge.exportState()),
 remoteBridge.onChange(null);
 console.log('Dilapidated Lighthouse: finished pointer gestures publish Remote state; canceled and stationary gestures do not.');
 
+// The first touch in a two-finger gesture determines its piece. Previously,
+ // the last tapped/selected pyramid rotated even when two fingers touched a
+ // different pyramid, and touching blank space still rotated that stale piece.
+const touchTargetFixture=JSON.stringify({shapes:[
+ {id:'touch-left',x:-20,y:0,size:0,angle:0,outline:false,flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'},
+ {id:'touch-right',x:20,y:0,size:0,angle:0,outline:false,flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'}
+],grid:'none',snap:false,ox:0,oy:0,title:'Two-finger gesture target'});
+ui.importFile.files=[{name:'touch-target.json',size:touchTargetFixture.length,contents:touchTargetFixture}];
+ui.importFile.onchange();
+if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';t++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: rotate');
+function targetScreen(id){
+ const b=board(),a=b.shapes.find(item=>item.id===id);
+ return {x:canvas.width/2+b.ox+a.x*b.ppm,y:canvas.height/2+b.oy+a.y*b.ppm};
+}
+function touchTargets(points){
+ return {preventDefault(){},touches:points.map(p=>({clientX:p[0],clientY:p[1]})),
+ changedTouches:points.map(p=>({clientX:p[0],clientY:p[1]}))};
+}
+function endTargetTouch(){
+ events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:0,clientY:0}]});
+}
+const leftTarget=targetScreen('touch-left');
+const rightTarget=targetScreen('touch-right');
+advanceToys(600);
+canvas.onmousedown({clientX:leftTarget.x,clientY:leftTarget.y});
+window.onmouseup({clientX:leftTarget.x,clientY:leftTarget.y}); // select left
+events.touchstart(touchTargets([[rightTarget.x-8,rightTarget.y]]));
+events.touchstart(touchTargets([[rightTarget.x-8,rightTarget.y],[rightTarget.x+8,rightTarget.y]]));
+events.touchmove(touchTargets([[rightTarget.x+8,rightTarget.y-8],[rightTarget.x+8,rightTarget.y+8]]));
+endTargetTouch();
+assert.ok(Math.abs(board().shapes[1].angle-90)<0.01,
+ 'two fingers on right must rotate right even if left was selected');
+assert.equal(board().shapes[0].angle,0,'previous selection must not rotate');
+const finishedRight=JSON.stringify(board());
+click('undo');
+assert.equal(board().shapes[1].angle,0,'gesture is a single Undo action');
+click('redo');
+assert.equal(JSON.stringify(board()),finishedRight,'Redo restores targeted rotation');
+
+// Some touchscreens deliver both fingers in one touchstart event.
+events.touchstart(touchTargets([[leftTarget.x-8,leftTarget.y],[leftTarget.x+8,leftTarget.y]]));
+events.touchmove(touchTargets([[leftTarget.x+8,leftTarget.y-8],[leftTarget.x+8,leftTarget.y+8]]));
+endTargetTouch();
+assert.ok(Math.abs(board().shapes[0].angle-90)<0.01,
+ 'simultaneous two-finger touchstart must identify the touched left piece');
+assert.ok(Math.abs(board().shapes[1].angle-90)<0.01,
+ 'simultaneous gesture must not rotate a previously selected right piece');
+
+// A blank-space two-finger gesture pans regardless of selected piece.
+const beforeBlankPan=board();
+events.touchstart(touchTargets([[12,90]]));
+events.touchstart(touchTargets([[12,90],[35,90]]));
+events.touchmove(touchTargets([[52,110],[75,110]]));
+endTargetTouch();
+assert.ok(Math.abs(board().ox-beforeBlankPan.ox-40)<0.01,'blank touch pans horizontally');
+assert.ok(Math.abs(board().oy-beforeBlankPan.oy-20)<0.01,'blank touch pans vertically');
+assert.equal(board().shapes[0].angle,beforeBlankPan.shapes[0].angle);
+assert.equal(board().shapes[1].angle,beforeBlankPan.shapes[1].angle);
+click('undo');
+assert.equal(board().ox,beforeBlankPan.ox,'Undo restores two-finger board pan');
+assert.equal(board().oy,beforeBlankPan.oy);
+
+// Default move-and-rotate mode must similarly target the touched piece.
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: move + rotate';t++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: move + rotate');
+const leftNow=targetScreen('touch-left');
+const beforeCombined=board();
+events.touchstart(touchTargets([[leftNow.x-8,leftNow.y]]));
+events.touchstart(touchTargets([[leftNow.x-8,leftNow.y],[leftNow.x+8,leftNow.y]]));
+events.touchmove(touchTargets([[leftNow.x+28,leftNow.y-8],[leftNow.x+28,leftNow.y+8]]));
+endTargetTouch();
+assert.ok(board().shapes[0].x>beforeCombined.shapes[0].x+3,
+ 'move-and-rotate translates the touched pyramid');
+assert.ok(Math.abs(board().shapes[0].angle-beforeCombined.shapes[0].angle-90)<0.01,
+ 'move-and-rotate rotates the touched pyramid');
+assert.equal(JSON.stringify(board().shapes[1]),JSON.stringify(beforeCombined.shapes[1]),
+ 'combined transform leaves the previously selected pyramid unchanged');
+
+// Canceling an in-flight transform restores the board exactly.
+const beforeCanceledTarget=JSON.stringify(board());
+const lastLeft=targetScreen('touch-left');
+events.touchstart(touchTargets([[lastLeft.x-8,lastLeft.y],[lastLeft.x+8,lastLeft.y]]));
+events.touchmove(touchTargets([[lastLeft.x+28,lastLeft.y-8],[lastLeft.x+28,lastLeft.y+8]]));
+events.touchcancel();
+assert.equal(JSON.stringify(board()),beforeCanceledTarget,
+ 'touchcancel must restore moved and rotated pyramid without an Undo entry');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
