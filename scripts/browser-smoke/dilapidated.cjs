@@ -682,6 +682,19 @@ async function run(name,engine,origin){
         const timer=sent.some(m=>m.kind==='runtime'&&
           m.payload.role==='display'&&m.payload.activeToys.includes('turnTimer')&&
           m.payload.turnTimerProgress>0&&m.payload.turnTimerProgress<=1);
+        // Both clocks may run simultaneously. Observe canvas draw calls
+        // for the local 20px and remote 28px timer borders in one repaint.
+        const ctx=get('c').getContext('2d');
+        const originalStrokeRect=ctx.strokeRect,perimeters=[];
+        ctx.strokeRect=function(x,y,w,h){
+          if(x===20||x===28)perimeters.push(x);
+          return originalStrokeRect.apply(this,arguments);
+        };
+        let simultaneous=false;
+        try{
+          board.applyRuntime({activeToys:['turnTimer'],turnTimerProgress:.4});
+          simultaneous=perimeters.includes(20)&&perimeters.includes(28);
+        }finally{ctx.strokeRect=originalStrokeRect;}
         get('stopTurnTimer').click();
         await delay(240);
         const clear=sent.at(-1).kind==='runtime'&&
@@ -696,7 +709,7 @@ async function run(name,engine,origin){
         const diceClear=sent.at(-1).kind==='runtime'&&
           sent.at(-1).payload.activeToys.length===0;
         get('remoteDisconnect').click();
-        return {seeded,initial,timer,clear,dice,diceClear,
+        return {seeded,initial,timer,simultaneous,clear,dice,diceClear,
           unchanged:before===JSON.stringify(board.exportState()),
           restored:board.controlState().displayInteractionsEnabled};
       }finally{
