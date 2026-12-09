@@ -344,6 +344,28 @@ badLegacy.shapes[0].angle='bad-angle';
 prompts.push(JSON.stringify(badLegacy));
 assert.throws(()=>click('import'),/Invalid saved piece/);
 assert.equal(JSON.stringify(board()),beforeInvalid);
+// A malformed legacy/local board must not silently clamp pyramid sizes,
+// replace invalid group metadata, or produce duplicate export identifiers.
+for(const [label,mutate] of [
+ ['oversized piece',d=>{d.shapes[0].size=3;}],
+ ['negative piece size',d=>{d.shapes[0].size=-1;}],
+ ['fractional piece size',d=>{d.shapes[0].size=1.5;}],
+ ['empty piece id',d=>{d.shapes[0].id='';}],
+ ['invalid group id',d=>{d.shapes[0].group=72;}],
+ ['invalid group kind',d=>{d.shapes[0].groupKind='invalid';}],
+ ['duplicate piece ids',d=>{
+   const duplicate={...d.shapes[0],x:d.shapes[0].x+40};
+   d.shapes.push(duplicate);
+ }]
+]){
+ const bad=JSON.parse(JSON.stringify(board()));
+ mutate(bad);
+ prompts.push(JSON.stringify(bad));
+ assert.throws(()=>click('import'),/Invalid saved piece|Duplicate saved piece id/,
+   label+' must fail before changing the working board');
+ assert.equal(JSON.stringify(board()),beforeInvalid,
+   label+' must preserve original piece data and Undo history');
+}
 // Ambiguous structure identifiers must not silently change a modern board.
 // A valid pair of uniquely identified members must still round-trip and Undo.
 const structured=JSON.parse(JSON.stringify(unknown));
