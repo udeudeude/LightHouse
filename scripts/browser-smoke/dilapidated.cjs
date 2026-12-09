@@ -1111,6 +1111,112 @@ async function run(name,engine,origin){
     if(Object.values(pointerRemote).some(value=>!value))
       throw Error('Browser Remote gesture publishing or cancellation failed: '+
         JSON.stringify(pointerRemote));
+    // Exercise actual Canvas touch event handlers with two different pyramids.
+    // This is desktop WebKit/Chromium synthetic touch, not an iPad digitizer test.
+    await page.evaluate(()=>{
+      const c=document.getElementById('c');
+      // Earlier calibration tests leave a device-wide physical scale in storage.
+      // A board's saved ppm is NOT automatically its active display ppm.
+      // Match the two before computing synthetic client touch coordinates.
+      localStorage.setItem('dilapidated-display-ppm-v1','5.2');
+      localStorage.setItem('dilapidated-lighthouse-v1',JSON.stringify({
+        shapes:[
+          {id:'browser-target-left',x:-20,y:0,size:0,angle:0,outline:false,flat:false,group:null},
+          {id:'browser-target-right',x:20,y:0,size:0,angle:0,outline:false,flat:false,group:null}
+        ],
+        ppm:5.2,grid:'none',snap:false,ox:0,oy:0,
+        viewportWidth:c.width,viewportHeight:c.height,title:'Browser touch targeting'
+      }));
+    });
+    await page.reload({waitUntil:'load'});
+    const touchTarget=await page.evaluate(()=>{
+      const c=document.getElementById('c');
+      const state=()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      // The persisted snapshot may describe the previous physical viewport:
+      // resize() adjusts the live origin without eagerly rewriting autosave.
+      // Touch the actual rendered position, as a human would, by converting
+      // the board adapter's live physical millimeters to client pixels.
+      const savedPos=index=>{
+        const b=state(),p=b.shapes[index];
+        return [c.width/2+b.ox+p.x*b.ppm,c.height/2+b.oy+p.y*b.ppm];
+      };
+      const pos=index=>{
+        const board=window.DilapidatedRemoteBoard;
+        const element=board.exportState().elements[index];
+        const scale=board.dimensions().pixelsPerMm;
+        return [element.position.xMm*scale,element.position.yMm*scale];
+      };
+      let lastChangedContacts=[];
+      function fire(name,points){
+        const e=new Event(name,{bubbles:true,cancelable:true});
+        const contacts=points.map(p=>({clientX:p[0],clientY:p[1]}));
+        if(contacts.length)lastChangedContacts=contacts;
+        Object.defineProperty(e,'touches',{value:contacts});
+        // Real touchend has zero active touches and the released contacts
+        // in changedTouches. Without them, the app never commits the gesture.
+        Object.defineProperty(e,'changedTouches',{
+          value:contacts.length?contacts:lastChangedContacts
+        });
+        c.dispatchEvent(e);
+      }
+      if(Math.abs(Number(document.getElementById('ppm').value)-state().ppm)>0.001)
+        throw Error('Touch fixture calibration does not match its saved board');
+      const a=pos(0),b=pos(1);
+      c.dispatchEvent(new MouseEvent('mousedown',
+        {bubbles:true,clientX:a[0],clientY:a[1]}));
+      window.dispatchEvent(new MouseEvent('mouseup',
+        {bubbles:true,clientX:a[0],clientY:a[1]}));
+      for(let mode=0;mode<3&&document.getElementById('rotateMode').textContent!=='Two-finger: rotate';mode++)document.getElementById('rotateMode').click();
+      fire('touchstart',[[b[0]-8,b[1]]]);
+      fire('touchstart',[[b[0]-8,b[1]],[b[0]+8,b[1]]]);
+      fire('touchmove',[[b[0]+8,b[1]-8],[b[0]+8,b[1]+8]]);
+      fire('touchend',[]);
+      const afterRotate=state();
+      const correctTarget=Math.abs(afterRotate.shapes[1].angle-90)<0.01&&
+        afterRotate.shapes[0].angle===0;
+      document.getElementById('undo').click();
+      const undo=state().shapes[1].angle===0;
+      document.getElementById('redo').click();
+      const redoAngles=state().shapes.map(shape=>shape.angle);
+      const redo=Math.abs(state().shapes[1].angle-90)<0.01;
+      const beforePan=state();
+      fire('touchstart',[[12,100]]);
+      fire('touchstart',[[12,100],[35,100]]);
+      fire('touchmove',[[52,120],[75,120]]);
+      fire('touchend',[]);
+      const afterPan=state();
+      const blankPan=Math.abs(afterPan.ox-beforePan.ox-40)<0.01&&
+        Math.abs(afterPan.oy-beforePan.oy-20)<0.01&&
+        afterPan.shapes[0].angle===beforePan.shapes[0].angle&&
+        afterPan.shapes[1].angle===beforePan.shapes[1].angle;
+      document.getElementById('undo').click();
+      const panUndo=state().ox===beforePan.ox&&state().oy===beforePan.oy;
+      const beforeHide=state();
+      const beforePhysical=window.DilapidatedRemoteBoard.exportState();
+      const right=pos(1);
+      fire('touchstart',[[right[0],right[1]]]);
+      fire('touchmove',[[right[0]+27,right[1]+12]]);
+      // The app runs in an isolated ES5 closure; inspect its public board
+      // export instead of assuming mutable pieces are globals.
+      const movedBeforeHide=Math.abs(
+        window.DilapidatedRemoteBoard.exportState().elements[1].position.xMm-
+        beforePhysical.elements[1].position.xMm)>1;
+      window.dispatchEvent(new Event('pagehide'));
+      const pagehideRollsBack=movedBeforeHide&&
+        state().shapes[1].x===beforeHide.shapes[1].x&&
+        state().shapes[1].y===beforeHide.shapes[1].y;
+      fire('touchend',[]);
+      const lateEndIgnored=JSON.stringify(state())===JSON.stringify(beforeHide);
+      window.dispatchEvent(new Event('pageshow'));
+      return {correctTarget,undo,redo,blankPan,panUndo,pagehideRollsBack,lateEndIgnored,
+        diagnostics:{rotatedAngles:afterRotate.shapes.map(shape=>shape.angle),
+          redoAngles,initialTouchPositions:{left:a,right:b},
+          savedTouchPositions:{left:savedPos(0),right:savedPos(1)},
+          initialCalibration:afterRotate.ppm,initialPan:{ox:afterRotate.ox,oy:afterRotate.oy}}};
+    });
+    if(Object.values(touchTarget).some(value=>!value))
+      throw Error('Browser two-finger touch targeting/blank pan regression: '+
+        JSON.stringify(touchTarget));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
