@@ -1111,6 +1111,68 @@ async function run(name,engine,origin){
     if(Object.values(pointerRemote).some(value=>!value))
       throw Error('Browser Remote gesture publishing or cancellation failed: '+
         JSON.stringify(pointerRemote));
+    // Exercise actual Canvas touch event handlers with two different pyramids.
+    // This is desktop WebKit/Chromium synthetic touch, not an iPad digitizer test.
+    await page.evaluate(()=>{
+      const c=document.getElementById('c');
+      localStorage.setItem('dilapidated-lighthouse-v1',JSON.stringify({
+        shapes:[
+          {id:'browser-target-left',x:-20,y:0,size:0,angle:0,outline:false,flat:false,group:null},
+          {id:'browser-target-right',x:20,y:0,size:0,angle:0,outline:false,flat:false,group:null}
+        ],
+        ppm:5.2,grid:'none',snap:false,ox:0,oy:0,
+        viewportWidth:c.width,viewportHeight:c.height,title:'Browser touch targeting'
+      }));
+    });
+    await page.reload({waitUntil:'load'});
+    const touchTarget=await page.evaluate(()=>{
+      const c=document.getElementById('c');
+      const state=()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      const pos=index=>{
+        const b=state(),p=b.shapes[index];
+        return [c.width/2+b.ox+p.x*b.ppm,c.height/2+b.oy+p.y*b.ppm];
+      };
+      function fire(name,points){
+        const e=new Event(name,{bubbles:true,cancelable:true});
+        const contacts=points.map(p=>({clientX:p[0],clientY:p[1]}));
+        Object.defineProperty(e,'touches',{value:contacts});
+        Object.defineProperty(e,'changedTouches',{value:contacts});
+        c.dispatchEvent(e);
+      }
+      const a=pos(0),b=pos(1);
+      c.dispatchEvent(new MouseEvent('mousedown',
+        {bubbles:true,clientX:a[0],clientY:a[1]}));
+      window.dispatchEvent(new MouseEvent('mouseup',
+        {bubbles:true,clientX:a[0],clientY:a[1]}));
+      document.getElementById('rotateMode').click(); // pan -> rotate
+      fire('touchstart',[[b[0]-8,b[1]]]);
+      fire('touchstart',[[b[0]-8,b[1]],[b[0]+8,b[1]]]);
+      fire('touchmove',[[b[0]+8,b[1]-8],[b[0]+8,b[1]+8]]);
+      fire('touchend',[]);
+      const afterRotate=state();
+      const correctTarget=Math.abs(afterRotate.shapes[1].angle-90)<0.01&&
+        afterRotate.shapes[0].angle===0;
+      document.getElementById('undo').click();
+      const undo=state().shapes[1].angle===0;
+      document.getElementById('redo').click();
+      const redo=Math.abs(state().shapes[1].angle-90)<0.01;
+      const beforePan=state();
+      fire('touchstart',[[12,100]]);
+      fire('touchstart',[[12,100],[35,100]]);
+      fire('touchmove',[[52,120],[75,120]]);
+      fire('touchend',[]);
+      const afterPan=state();
+      const blankPan=Math.abs(afterPan.ox-beforePan.ox-40)<0.01&&
+        Math.abs(afterPan.oy-beforePan.oy-20)<0.01&&
+        afterPan.shapes[0].angle===beforePan.shapes[0].angle&&
+        afterPan.shapes[1].angle===beforePan.shapes[1].angle;
+      document.getElementById('undo').click();
+      const panUndo=state().ox===beforePan.ox&&state().oy===beforePan.oy;
+      return {correctTarget,undo,redo,blankPan,panUndo};
+    });
+    if(Object.values(touchTarget).some(value=>!value))
+      throw Error('Browser two-finger touch targeting/blank pan regression: '+
+        JSON.stringify(touchTarget));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
