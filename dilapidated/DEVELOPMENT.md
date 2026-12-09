@@ -1,3 +1,8 @@
+## Gesture double-tap boundary, December 9, 2026 (proposed)
+
+- [ ] **Intervening gesture clears pending double-tap (List 1 step 4).** A tap followed immediately by a drag and another tap near its starting location can accidentally count as a double-tap and resize (or delete) the selected pyramid because the earlier tap timestamp survives movement. Two-finger pan, tip, Shift-rotate, and canceled touches/focus loss have the same stale-tap risk. This branch clears the pending tap whenever a genuine gesture begins, finishes or is canceled. Deterministic older-Safari-compatible board tests cover drag, blur rollback and two-finger pan, preserving board and Undo. **Not yet integrated or physically tested:** require exact-head CI, browser gate, Android, iOS, merge and public deployment; test rapid gestures on real hardware. Modern and Abandoned editions untouched.
+- [ ] **List 1 remains unfinished:** physical ruler and illumination, older Safari gesture measurements, cross-edition Remote pairing, underlays, responsive menus, further modern features and memory profiling. No List 2 or pause.
+
 ## Current integration evidence and pending illumination parity, December 9, 2026
 
 - [x] **[#136](https://github.com/udeudeude/LightHouse/pull/136)** merged as `da8360bf4f2de7412bf8cce8625abdffe6e8a6f4`. Its [main publishing run 48300468405](https://github.com/udeudeude/LightHouse/actions/runs/48300468405) completed successfully including Chromium/WebKit staged tests, deployed GitHub Pages and public playable-board probe. File import safety is deployed, though actual old-Safari callback ordering remains physically untested.

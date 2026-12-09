@@ -1692,4 +1692,51 @@ assert.equal(JSON.stringify(board()),asynchronousBefore);
 assert.match(ui.importStatus.textContent,/exceeds 1 MiB/);
 console.log('Dilapidated Lighthouse: asynchronous Safari file import ordering, Remote transitions and edit preservation passed.');
 
+// An intervening drag, canceled gesture, or two-finger pan must invalidate
+// the pending double-tap. Otherwise a subsequent single tap within 400 ms
+// accidentally cycles the pyramid's size (or deletes a Large pyramid).
+const tapFixture=JSON.stringify({shapes:[{
+  id:'double-tap-boundary',x:0,y:0,size:0,angle:0,outline:false,
+  flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'
+}],grid:'none',snap:false,ox:0,oy:0,title:'Tap gesture boundaries'});
+ui.importFile.files=[{name:'tap-boundaries.json',size:tapFixture.length,contents:tapFixture}];
+ui.importFile.onchange();
+if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
+advanceToys(500);
+function quickTap(x,y){
+  canvas.onmousedown({clientX:x,clientY:y});
+  window.onmouseup({clientX:x,clientY:y});
+}
+quickTap(160,240); // establishes the first tap of a would-be double tap
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:183,clientY:240});
+window.onmouseup({clientX:183,clientY:240});
+const afterRealDrag=JSON.stringify(board());
+assert.ok(board().shapes[0].x>3,'the intervening drag must really move the pyramid');
+quickTap(183,240);
+assert.equal(JSON.stringify(board()),afterRealDrag,
+  'a single tap immediately after dragging must not resize the pyramid');
+advanceToys(500);
+quickTap(183,240);
+const beforeCanceledDrag=JSON.stringify(board());
+canvas.onmousedown({clientX:183,clientY:240});
+window.onmousemove({clientX:203,clientY:240});
+events['window:blur']();
+window.onmouseup({clientX:203,clientY:240});
+assert.equal(JSON.stringify(board()),beforeCanceledDrag,
+  'focus loss must roll back the in-flight drag');
+quickTap(183,240);
+assert.equal(JSON.stringify(board()),beforeCanceledDrag,
+  'a single tap after a canceled drag must not count as a double tap');
+advanceToys(500);
+quickTap(183,240);
+const beforeTwoFingerPan=JSON.stringify(board());
+events.touchstart(gesture(183,240));
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:183,clientY:240}]});
+quickTap(183,240);
+assert.equal(JSON.stringify(board()),beforeTwoFingerPan,
+  'ending a two-finger gesture must not preserve a stale double-tap window');
+console.log('Dilapidated Lighthouse: completed and canceled gestures invalidate pending double taps.');
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
