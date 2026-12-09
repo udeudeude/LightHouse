@@ -85,7 +85,25 @@ var calibrationKey='dilapidated-display-ppm-v1';function devicePpm(){try{var raw
 var toyLottery=null,toyEntropy=false,toyFade=null,toyEntropyAt=0,toyTimer=null,toySweepAt=0,toyTicker=null,toyTimerSeconds=30,toySweepSeconds=13.33,toyHiddenAt=null;
 // Remote runtime is an ephemeral visual projection, never board-file data.
 // Only Turn Timer and Red Sweep are rendered; other modern toys remain unsupported.
-var remoteRuntime=null;
+var remoteRuntime=null,localToyRuntimeChanged=null;
+function localRuntimeState(){
+ var now=toyNow(),toys=[],frame={activeToys:toys},duration,position;
+ if(toyTimer){
+  duration=toyTimer.seconds*1000;
+  toys.push('turnTimer');
+  frame.turnTimerProgress=Math.max(0,Math.min(1,(toyTimer.end-now)/duration));
+ }
+ if(toySweepAt){
+  duration=toySweepSeconds*1000;
+  position=((now-toySweepAt)%duration+duration)%duration/duration;
+  toys.push('redSweep');
+  frame.redSweepY=position;
+ }
+ return frame;
+}
+function notifyLocalToyRuntime(){
+ if(localToyRuntimeChanged)localToyRuntimeChanged();
+}
 function clearRemoteRuntime(){
  if(remoteRuntime===null)return;
  remoteRuntime=null;refreshToys();draw();
@@ -167,7 +185,7 @@ if(toyLottery){if(!s.length){toyLottery=null;}else if(!toyLottery.finished&&now<
 if(toyTimer&&now>=toyTimer.end)toyTimer=null;
 if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-toyFade.started>=1080){checkpoint();for(i=0;i<s.length;i++)if(s[i].id===toyFade.id){detachPoseMember(s[i]);s.splice(i,1);sel=-1;break;}toyFade=null;save();}}
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
-refreshToys();if(toyLottery||toyTimer||toySweepAt||toyFade)draw();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
+refreshToys();if(toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToyRuntime();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
 }
 function drawToyOverlay(){var now=toyNow(),inset=20,w=Math.max(1,c.width-2*inset),h=Math.max(1,c.height-2*inset),left,remaining,length,parts,j,progress,y;
 if(toyLottery&&toyLottery.finished&&toyPiece(toyLottery.choice)){var a=toyPiece(toyLottery.choice),age=(now-toyLottery.finished)/2500,rad=(sizes[a.size]*ppm/2)+12+age*45;g.beginPath();g.strokeStyle='rgba(255,255,255,'+(0.8-age*.6)+')';g.lineWidth=2;g.arc(c.width/2+ox+a.x*ppm,c.height/2+oy+a.y*ppm,rad,0,Math.PI*2);g.stroke();}
@@ -317,7 +335,7 @@ function canUseRemoteButton(id){
 }
 function bind(id,fn){E(id).onclick=function(){
  if(!canUseRemoteButton(id))return;
- fn();update();
+ fn();update();notifyLocalToyRuntime();
 };}function edit(fn){
  if(sel<0)return;
  var piece=s[sel],group=piece.group,groupKind=piece.groupKind,oldAngle=piece.angle;
@@ -552,8 +570,8 @@ bind('entropy',function(){if(remotePaired){E('remoteStatus').textContent='Entrop
 bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();});
 bind('stopTurnTimer',function(){toyTimer=null;if(!toyLottery&&!toyEntropy&&!toySweepAt)stopToyTicker();});
 bind('redSweep',function(){toySweepAt=toySweepAt?0:toyNow();if(toySweepAt)startToyTicker();else if(!toyLottery&&!toyTimer&&!toyEntropy)stopToyTicker();});
-E('timerSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=10&&n<=300){if(toyTimer){var fraction=Math.max(0,(toyTimer.end-toyNow())/(toyTimer.seconds*1000));toyTimer={seconds:n,end:toyNow()+fraction*n*1000};}toyTimerSeconds=n;saveToySettings();}this.value=toyTimerSeconds;refreshToys();draw();};
-E('sweepSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=2&&n<=60){if(toySweepAt){var now=toyNow(),fraction=((now-toySweepAt)%(toySweepSeconds*1000))/(toySweepSeconds*1000);toySweepAt=now-fraction*n*1000;}toySweepSeconds=n;saveToySettings();}this.value=toySweepSeconds;refreshToys();draw();};
+E('timerSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=10&&n<=300){if(toyTimer){var fraction=Math.max(0,(toyTimer.end-toyNow())/(toyTimer.seconds*1000));toyTimer={seconds:n,end:toyNow()+fraction*n*1000};}toyTimerSeconds=n;saveToySettings();}this.value=toyTimerSeconds;refreshToys();draw();notifyLocalToyRuntime();};
+E('sweepSeconds').onchange=function(){var n=Number(this.value);if(isFinite(n)&&n>=2&&n<=60){if(toySweepAt){var now=toyNow(),fraction=((now-toySweepAt)%(toySweepSeconds*1000))/(toySweepSeconds*1000);toySweepAt=now-fraction*n*1000;}toySweepSeconds=n;saveToySettings();}this.value=toySweepSeconds;refreshToys();draw();notifyLocalToyRuntime();};
 try{var toyPrefs=JSON.parse(localStorage.getItem('dilapidated-toy-settings-v1')||'{}');if(isFinite(toyPrefs.timerSeconds)&&toyPrefs.timerSeconds>=10&&toyPrefs.timerSeconds<=300)toyTimerSeconds=toyPrefs.timerSeconds;if(isFinite(toyPrefs.sweepSeconds)&&toyPrefs.sweepSeconds>=2&&toyPrefs.sweepSeconds<=60)toySweepSeconds=toyPrefs.sweepSeconds;}catch(e){}
 E('timerSeconds').value=toyTimerSeconds;E('sweepSeconds').value=toySweepSeconds;
 bind('legacyExport',function(){prompt('Copy legacy backup JSON:',snapshot());});
@@ -571,6 +589,8 @@ var startupText=null;try{startupText=localStorage.getItem(key);if(startupText!==
  applyRuntime:applyRemoteRuntime,
  clearRemoteRuntime:clearRemoteRuntime,
  remoteRuntimeState:remoteRuntimeState,
+ localRuntimeState:localRuntimeState,
+ onRuntimeChange:function(callback){localToyRuntimeChanged=typeof callback==='function'?callback:null;},
  applyProposal:function(document,source){
   if(!document||document.format!=='lighthouse-board')return false;
   var before=snapshot(),priorUndo=h.slice(),priorRedo=redo.slice();
