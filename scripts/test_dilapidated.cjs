@@ -1480,4 +1480,48 @@ assert.equal(exported().elements.length,lockedBoard.elements.length,
   'explicit Remote disconnect restores local board actions');
 console.log('Dilapidated Remote: menu, underlay, file import and Undo authority guards passed.');
 
+// Preserve absolute physical positions when Safari changes its logical
+// viewport on orientation changes, toolbar collapse or a later reload.
+const physicalOriginal=exported().elements.map(piece=>({
+  id:piece.id,x:piece.position.xMm,y:piece.position.yMm
+}));
+const originalAutosave=saved['dilapidated-lighthouse-v1'];
+const originalViewport=JSON.parse(originalAutosave);
+assert.equal(originalViewport.viewportWidth,window.innerWidth);
+assert.equal(originalViewport.viewportHeight,window.innerHeight);
+function assertPhysicalPositions(label) {
+  const actual=exported().elements;
+  assert.equal(actual.length,physicalOriginal.length,label+' count');
+  for(let i=0;i<actual.length;i++){
+    assert.equal(actual[i].id,physicalOriginal[i].id,label+' piece identity');
+    assert.ok(Math.abs(actual[i].position.xMm-physicalOriginal[i].x)<1e-7,
+      label+' xMm '+i);
+    assert.ok(Math.abs(actual[i].position.yMm-physicalOriginal[i].y)<1e-7,
+      label+' yMm '+i);
+  }
+}
+window.innerWidth=700;window.innerHeight=360;
+events['window:resize']();
+assertPhysicalPositions('portrait to landscape');
+window.innerHeight=320; // Safari bars may change independently of width.
+events['window:resize']();
+assertPhysicalPositions('browser chrome collapse');
+// Loading a snapshot written for another viewport must adapt immediately,
+// not shift the absolute physical coordinates or corrupt the backup.
+saved['dilapidated-lighthouse-v1']=originalAutosave;
+click('load');
+assertPhysicalPositions('reload saved portrait board in landscape');
+assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportWidth,700);
+assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportHeight,320);
+window.innerWidth=320;window.innerHeight=480;
+events['window:resize']();
+assertPhysicalPositions('return to portrait');
+// Older backups lacked viewport dimensions. Continue opening them without
+// interpreting their absent metadata as invalid.
+const olderAutosave=JSON.parse(saved['dilapidated-lighthouse-v1']);
+delete olderAutosave.viewportWidth;delete olderAutosave.viewportHeight;
+saved['dilapidated-lighthouse-v1']=JSON.stringify(olderAutosave);
+click('load');
+assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportWidth,320);
+console.log('Dilapidated Lighthouse: physical coordinates remain anchored across viewport changes, saved reloads and legacy snapshots.');
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
