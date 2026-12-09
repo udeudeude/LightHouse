@@ -1115,6 +1115,10 @@ async function run(name,engine,origin){
     // This is desktop WebKit/Chromium synthetic touch, not an iPad digitizer test.
     await page.evaluate(()=>{
       const c=document.getElementById('c');
+      // Earlier calibration tests leave a device-wide physical scale in storage.
+      // A board's saved ppm is NOT automatically its active display ppm.
+      // Match the two before computing synthetic client touch coordinates.
+      localStorage.setItem('dilapidated-display-ppm-v1','5.2');
       localStorage.setItem('dilapidated-lighthouse-v1',JSON.stringify({
         shapes:[
           {id:'browser-target-left',x:-20,y:0,size:0,angle:0,outline:false,flat:false,group:null},
@@ -1145,6 +1149,8 @@ async function run(name,engine,origin){
         });
         c.dispatchEvent(e);
       }
+      if(Math.abs(Number(document.getElementById('ppm').value)-state().ppm)>0.001)
+        throw Error('Touch fixture calibration does not match its saved board');
       const a=pos(0),b=pos(1);
       c.dispatchEvent(new MouseEvent('mousedown',
         {bubbles:true,clientX:a[0],clientY:a[1]}));
