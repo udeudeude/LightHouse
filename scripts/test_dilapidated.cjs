@@ -60,8 +60,10 @@ const window = {
   innerWidth:320,innerHeight:480,
   addEventListener(name,fn){events['window:'+name]=fn;}
 };
+const pendingFileReads = [];
 class FakeFileReader {
   readAsText(file) {
+    if(file.defer){pendingFileReads.push({reader:this,file});return;}
     if(file.fail){this.onerror();return;}
     this.result=file.contents;
     this.onload();
@@ -1566,4 +1568,65 @@ saved['dilapidated-lighthouse-v1']=JSON.stringify(olderAutosave);
 click('load');
 assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportWidth,320);
 console.log('Dilapidated Lighthouse: physical coordinates remain anchored across viewport changes, saved reloads and legacy snapshots.');
+
+ 
+// FileReader is asynchronous on physical Safari devices. A late result must
+// not undo edits made while reading or replace a more recent file selection.
+function delayedFile(name, contents) {
+  ui.importFile.files=[{name,size:contents.length,contents,defer:true}];
+  ui.importFile.onchange();
+  return pendingFileReads.shift();
+}
+function finishDelayedFile(pending) {
+  pending.reader.result=pending.file.contents;
+  pending.reader.onload();
+}
+const asynchronousBefore=JSON.stringify(board());
+const asynchronousExport=exported();
+const delayedOld=JSON.stringify({...asynchronousExport,title:'Late imported file'});
+const lateAfterEdit=delayedFile('late.json',delayedOld);
+assert.match(ui.importStatus.textContent,/Reading late\.json/);
+click('add');
+const editedWhileReading=JSON.stringify(board());
+finishDelayedFile(lateAfterEdit);
+assert.equal(JSON.stringify(board()),editedWhileReading,
+  'late FileReader must not silently overwrite intervening pyramid edits');
+assert.match(ui.importStatus.textContent,/Board or Remote session changed/);
+click('undo');
+assert.equal(JSON.stringify(board()),asynchronousBefore,
+  'Undo restores the board after a refused stale file');
+
+const slowFile=delayedFile('older.json',delayedOld);
+const newerText=JSON.stringify({...asynchronousExport,title:'Latest selected file'});
+const fastFile=delayedFile('newer.json',newerText);
+finishDelayedFile(fastFile);
+assert.equal(exported().title,'Latest selected file',
+  'the most recently selected file may open before an older read finishes');
+const latestMessage=ui.importStatus.textContent;
+slowFile.reader.onerror();
+assert.equal(ui.importStatus.textContent,latestMessage,
+  'stale FileReader failures cannot replace the newer import status');
+finishDelayedFile(slowFile);
+assert.equal(exported().title,'Latest selected file',
+  'an earlier file completing last must not overwrite the latest selection');
+click('undo');
+assert.equal(JSON.stringify(board()),asynchronousBefore);
+
+const selectedBeforePairing=delayedFile('before-remote.json',delayedOld);
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+finishDelayedFile(selectedBeforePairing);
+assert.equal(JSON.stringify(board()),asynchronousBefore,
+  'a file picked before a Remote pairing transition must not apply afterwards');
+assert.match(ui.importStatus.textContent,/Board or Remote session changed/);
+
+// An invalid later selection must also invalidate a pending earlier read.
+const pendingBeforeOversize=delayedFile('pre-oversize.json',delayedOld);
+ui.importFile.files=[{name:'too-large.json',size:1048577,contents:'{}'}];
+ui.importFile.onchange();
+finishDelayedFile(pendingBeforeOversize);
+assert.equal(JSON.stringify(board()),asynchronousBefore);
+assert.match(ui.importStatus.textContent,/exceeds 1 MiB/);
+console.log('Dilapidated Lighthouse: asynchronous Safari file import ordering, Remote transitions and edit preservation passed.');
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
