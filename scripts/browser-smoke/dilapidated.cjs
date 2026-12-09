@@ -1132,9 +1132,19 @@ async function run(name,engine,origin){
     const touchTarget=await page.evaluate(()=>{
       const c=document.getElementById('c');
       const state=()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
-      const pos=index=>{
+      // The persisted snapshot may describe the previous physical viewport:
+      // resize() adjusts the live origin without eagerly rewriting autosave.
+      // Touch the actual rendered position, as a human would, by converting
+      // the board adapter's live physical millimeters to client pixels.
+      const savedPos=index=>{
         const b=state(),p=b.shapes[index];
         return [c.width/2+b.ox+p.x*b.ppm,c.height/2+b.oy+p.y*b.ppm];
+      };
+      const pos=index=>{
+        const board=window.DilapidatedRemoteBoard;
+        const element=board.exportState().elements[index];
+        const scale=board.dimensions().pixelsPerMm;
+        return [element.position.xMm*scale,element.position.yMm*scale];
       };
       let lastChangedContacts=[];
       function fire(name,points){
@@ -1201,6 +1211,7 @@ async function run(name,engine,origin){
       return {correctTarget,undo,redo,blankPan,panUndo,pagehideRollsBack,lateEndIgnored,
         diagnostics:{rotatedAngles:afterRotate.shapes.map(shape=>shape.angle),
           redoAngles,initialTouchPositions:{left:a,right:b},
+          savedTouchPositions:{left:savedPos(0),right:savedPos(1)},
           initialCalibration:afterRotate.ppm,initialPan:{ox:afterRotate.ox,oy:afterRotate.oy}}};
     });
     if(Object.values(touchTarget).some(value=>!value))
