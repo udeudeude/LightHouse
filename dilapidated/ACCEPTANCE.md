@@ -4,7 +4,7 @@ On a real iPad (first iPad 2 with iOS 9.3.5 if the page loads, then iPad mini 2 
 
 With the right pyramid still selected and rotate mode active, put both fingers **on blank board space**, move them 20 mm together, and release. The whole board must pan; neither pyramid should rotate or change physical position relative to the board. Undo must reverse that pan. In **move + rotate** mode, similarly touch the left pyramid and move it 15 mm while rotating 90 degrees: the prior selection must remain untouched. Interrupt an active transform using Safari's system gesture or an orientation change; the board must roll back without a phantom resize or unwanted Undo action.
 
-Compare export coordinates before/after each pan (physical pyramid positions should not change from panning alone), and record ruler error, touch responsiveness, false selection, accidental changes to the wrong pyramid, and whether a previously selected group interferes. Desktop Chromium/WebKit tests simulate touch events; they **cannot** establish real digitizer or older-Safari compatibility.
+Compare exports before and after each pan: the pyramids' mutual distances and headings should stay fixed, while their absolute positions on the physical screen may shift with the panned viewport. Record ruler error, touch responsiveness, false selection, accidental changes to the wrong pyramid, and whether a previously selected group interferes. Desktop Chromium/WebKit tests simulate touch events; they **cannot** establish real digitizer or older-Safari compatibility.
 
 ## Completed gesture delivery to Remote (not physically tested)
 
