@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,selected=null,boardChanged=null,nextSendFails=false,remotePaired=false,remoteRuntime=null,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
+let next=0,selected=null,boardChanged=null,localToyChanged=null,nextSendFails=false,remotePaired=false,remoteRuntime=null,localToyFrame={activeToys:[]},remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
  'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
@@ -15,6 +15,8 @@ const board={
  dimensions:()=>({widthMm:88,heightMm:142,pixelsPerMm:4}),
  selectedId:()=>selected,
  onChange:callback=>{boardChanged=callback;},
+ onRuntimeChange:callback=>{localToyChanged=callback;},
+ localRuntimeState:()=>JSON.parse(JSON.stringify(localToyFrame)),
  setRemotePaired:(value,role,interactive)=>{
   remotePaired=value;
   if(!value)remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}};
@@ -81,6 +83,7 @@ async function fireTimers(){
 }
 async function main(){
  assert.equal(typeof boardChanged,'function');
+ assert.equal(typeof localToyChanged,'function');
  controls.remoteRole.value='display';
  controls.remoteCode.value='ab-c234';
  controls.remoteConnect.onclick();
@@ -212,6 +215,41 @@ async function main(){
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
  assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal',
+  'Controller announces its local toy state only after Display seed');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[]);
+ const emptyStatePublished=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,emptyStatePublished,
+  'unchanged empty toy runtime is not continuously republished');
+ localToyFrame={activeToys:['turnTimer','redSweep'],turnTimerProgress:.75,redSweepY:.21};
+ localToyChanged();localToyChanged();
+ assert.equal(timers.size,1,'two toy ticks coalesce into a single relay frame');
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.equal(messages.at(-1).payload.origin,controller.clientId);
+ assert.equal(messages.at(-1).payload.role,'controller');
+ assert.equal(messages.at(-1).payload.turnTimerProgress,.75);
+ assert.equal(messages.at(-1).payload.redSweepY,.21);
+ const beforeDuplicateToy=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,beforeDuplicateToy,'identical toy progress deduplicates');
+ nextSendFails=true;
+ localToyFrame.turnTimerProgress=.5;
+ localToyChanged();await fireTimers();
+ assert.match(controls.remoteStatus.textContent,/toy visual could not be delivered/i);
+ const afterToySendFailure=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,afterToySendFailure+1,
+  'failed ephemeral toy frames must be retryable');
+ localToyFrame={activeToys:[]};
+ localToyChanged();await fireTimers();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
+  'stopping toys sends an explicit clear frame');
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.equal(documentState.title,'Authoritative Display',
+  'publishing toy frames does not modify board data');
  assert.equal(controls.remoteControllerControls.style.display,'block');
  assert.equal(controls.remoteAllowInput.disabled,false,'Controller commands unlock after seed');
  controls.remoteAllowInput.onclick();
@@ -282,7 +320,10 @@ async function main(){
  const beforeWrongProposal=messages.length;
  controller.callbacks.onApp('proposal',{role:'controller',state:seed});
  assert.equal(messages.length,beforeWrongProposal,'Controllers ignore peer proposals');
+ localToyFrame={activeToys:['turnTimer'],turnTimerProgress:.8};
+ localToyChanged();assert.equal(timers.size,1);
  controller.callbacks.onApp('disconnect',{});
+ assert.equal(timers.size,0,'disconnect cancels pending toy frame');
  assert.equal(remoteRuntime,null,'peer loss clears stale transient overlays');
  assert.equal(controls.remoteAllowInput.disabled,true,'peer loss locks table commands');
  assert.equal(remotePaired,true,'Controller remains safely locked after peer loss');
@@ -291,6 +332,8 @@ async function main(){
  documentState.title='Unsafe offline edit';
  boardChanged();await fireTimers();
  assert.equal(messages.length,afterDrop,'Controller cannot publish without reseeding');
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,afterDrop,'unseeded Controller cannot publish toy frames');
  controller.callbacks.onStatus('paired');
  assert.equal(remoteControls.displayInteractionsEnabled,false);
  controller.callbacks.onApp('seed',{role:'display',state:seed});
