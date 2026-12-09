@@ -550,10 +550,38 @@ async function main(){
  assert.equal(remotePaired,true);
  assert.equal(remoteControls.displayInteractionsEnabled,false,
   'Controller must await a fresh Display seed after role-change reconnect');
+ // Modern Lighthouse announces multiple Controllers using a dedicated
+ // authenticated signal. Lightweight Remote cannot arbitrate that mode.
+ const beforeMultipleBoard=JSON.stringify(documentState);
+ reconnect.callbacks.onMulti();
+ assert.equal(reconnect.disconnected,true,'a second Controller ends the existing session');
+ assert.equal(remotePaired,false,'multiple-Controller mode releases the stale pairing');
+ assert.equal(root.DilapidatedRemoteUI.active(),false);
+ assert.equal(timers.size,0,'multiple-Controller stop clears seed and toy timers');
+ assert.match(controls.remoteStatus.textContent,/Multiple Remote Controllers detected/);
+ assert.equal(JSON.stringify(documentState),beforeMultipleBoard,
+  'refusing multiple Controllers must not mutate the board');
+ controls.remoteRole.value='display';
+ controls.remoteConnect.onclick();
+ const displayAfterMulti=sessions.at(-1);
+ displayAfterMulti.paired=true;displayAfterMulti.callbacks.onStatus('paired');
+ assert.equal(root.DilapidatedRemoteUI.active(),true);
+ reconnect.callbacks.onMulti();
+ assert.equal(root.DilapidatedRemoteUI.active(),true,
+  'late multiple-controller callbacks from a retired session are ignored');
+ displayAfterMulti.callbacks.onMulti();
+ assert.equal(displayAfterMulti.disconnected,true,
+  'an authoritative Display also refuses unsupported multiple-controller mode');
+ assert.equal(remotePaired,false);
+ assert.match(controls.remoteStatus.textContent,/Multiple Remote Controllers detected/);
+ controls.remoteRole.value='controller';
+ controls.remoteConnect.onclick();
+ const finalReconnect=sessions.at(-1);
+ finalReconnect.paired=true;finalReconnect.callbacks.onStatus('paired');
  controls.remoteDisconnect.onclick();
  assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
- assert.equal(reconnect.disconnected,true);
+ assert.equal(finalReconnect.disconnected,true);
  assert.equal(timers.size,0,'manual disconnect cancels pending seed requests');
- console.log('Dilapidated Remote roles: persistent seed requests, resilient board delivery and safe role transitions passed.');
+ console.log('Dilapidated Remote roles: persistent seed requests, multiple-Controller fail-closed, resilient board delivery and safe role transitions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
