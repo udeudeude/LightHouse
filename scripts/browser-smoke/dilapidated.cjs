@@ -1144,7 +1144,7 @@ async function run(name,engine,origin){
         {bubbles:true,clientX:a[0],clientY:a[1]}));
       window.dispatchEvent(new MouseEvent('mouseup',
         {bubbles:true,clientX:a[0],clientY:a[1]}));
-      document.getElementById('rotateMode').click(); // pan -> rotate
+      for(let mode=0;mode<3&&document.getElementById('rotateMode').textContent!=='Two-finger: rotate';mode++)document.getElementById('rotateMode').click();
       fire('touchstart',[[b[0]-8,b[1]]]);
       fire('touchstart',[[b[0]-8,b[1]],[b[0]+8,b[1]]]);
       fire('touchmove',[[b[0]+8,b[1]-8],[b[0]+8,b[1]+8]]);
