@@ -14,6 +14,8 @@ on:
       - 'scripts/test_zendo_stones.cjs'
       - 'scripts/test_zendo_rules.cjs'
       - 'dilapidated/**'
+      - 'legacy/**'
+      - 'scripts/test_abandoned.cjs'
       - 'web/**'
   workflow_dispatch:
 
@@ -147,6 +149,16 @@ jobs:
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
+      - name: Verify Abandoned two-finger gestures in Chromium and Safari WebKit
+        timeout-minutes: 3
+        run: node scripts/browser-smoke/abandoned.cjs build/web/legacy/index.html
+      - name: Preserve Abandoned browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abandoned-browser-results
+          path: abandoned-browser-results.json
+          if-no-files-found: warn
       - name: Preserve Dilapidated browser results
         if: always()
         uses: actions/upload-artifact@v4

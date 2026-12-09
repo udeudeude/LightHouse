@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test Dilapidated board interactions and data fidelity
         run: |
+          node scripts/test_abandoned.cjs
           node scripts/test_dilapidated.cjs
           node scripts/test_dilapidated_recovery.cjs
           node scripts/test_dilapidated_remote_wire.cjs
