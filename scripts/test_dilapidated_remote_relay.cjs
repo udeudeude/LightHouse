@@ -74,6 +74,47 @@ assert.deepEqual(socket.sent.at(-1),Buffer.from([0x40,0x02,0,7]),
  'incoming QoS1 packet must be acknowledged');
 socket.receive(frame(0x30,Buffer.concat([prefix('another/topic'),Buffer.from('Ignored')])));
 assert.equal(messages.length,1,'unrelated topics are discarded');
+
+// On historical Safari, FileReader may asynchronously complete a Blob after
+// the next WebSocket message has arrived. Preserve original packet order.
+const pendingReads=[];
+root.FileReader=class DeferredReader {
+ readAsArrayBuffer(blob){pendingReads.push({reader:this,blob});}
+};
+function finishRead(error){
+ const item=pendingReads.shift();
+ assert(item,'expected pending FileReader');
+ if(error){item.reader.onerror();return;}
+ item.reader.result=Uint8Array.from(item.blob.bytes).buffer;
+ item.reader.onload();
+}
+function encryptedFrame(value){
+ return frame(0x30,Buffer.concat([prefix(topic),Buffer.from(value)]));
+}
+function receivedBlob(bytes){
+ socket.onmessage({data:{size:bytes.length,bytes:Array.from(bytes)}});
+}
+receivedBlob(encryptedFrame('Blob_First'));
+socket.receive(encryptedFrame('Array_Second'));
+assert.equal(pendingReads.length,1,'one Blob read is in flight');
+assert.equal(messages.length,1,'later ArrayBuffer cannot overtake earlier Blob');
+finishRead();
+assert.deepEqual(messages.slice(-2),['Blob_First','Array_Second'],
+ 'encrypted packets are delivered in wire arrival order');
+receivedBlob(encryptedFrame('Blob_Third'));
+receivedBlob(encryptedFrame('Blob_Fourth'));
+assert.equal(pendingReads.length,1,'only one FileReader runs at a time');
+finishRead();
+assert.equal(pendingReads.length,1,'second Blob read starts only after first');
+finishRead();
+assert.deepEqual(messages.slice(-2),['Blob_Third','Blob_Fourth']);
+receivedBlob(encryptedFrame('Unreadable'));
+socket.receive(encryptedFrame('After_Error'));
+finishRead(true);
+assert.equal(states.at(-1),'unreadable message');
+assert.equal(messages.at(-1),'After_Error',
+ 'unreadable Blob does not block subsequent authenticated packets');
+
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
 assert.equal(timeouts.size,1,'PINGREQ starts a response deadline');
