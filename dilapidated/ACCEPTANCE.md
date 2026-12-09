@@ -131,3 +131,7 @@ These steps are not proved by current Chromium/WebKit or simulated relay tests. 
 2. Start Light Lottery on the Controller. Confirm both devices visibly dim all nonselected pyramids during the changing selection, and that the winner receives the expanding circle for approximately 2.5 seconds. Compare selection IDs and final winner.
 3. Stop Lottery midway, then repeat and let it finish. In both cases confirm the Display clears its effect without changing any saved board or Undo history; disconnect during selection and check the same.
 4. Repeat with modern Lighthouse as Controller. Any lack of modern-to-lightweight Lottery fields must be recorded as remaining incompatibility, not a passing test. Measure responsiveness and ten-minute stability on the oldest target Safari separately.
+
+## Legacy backup import integrity (not physically tested)
+
+On a disposable profile on an actual older Safari device, export a clean board with two named pyramids. Keep a separate copy. Import an older local-format board with size 1.5, size -1, size 3, duplicate pyramid IDs and corrupted group metadata in separate attempts. Every attempt must refuse without moving/resizing/removing the existing board or changing Undo. Confirm valid older backups lacking IDs still load and can be re-exported as unique Lighthouse elements. Record device and Safari versions, error presentation, and any unexpected reload. Automated JavaScript validation is not hardware acceptance.
