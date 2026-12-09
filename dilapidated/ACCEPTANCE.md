@@ -2,6 +2,10 @@
 
 **Status: NOT TESTED on target older iPads.** Browser automation in current Chromium and WebKit does not establish compatibility with Safari 9, 12 or 15. Record the actual device model, iOS version, Safari version, orientation and date for each run; do not interpret missing evidence as a pass.
 
+## Read-only Remote Dice Bubble acceptance (not physically tested)
+
+With two real devices running Dilapidated Lighthouse, pair one as Controller and the other as Table Display; wait for the authoritative seed before rolling. Show Dice Bubble on the Controller, choose D20, Color and Fate dice, and roll repeatedly. Verify that the Display shows a separate **Remote Dice Bubble (read-only)** with matching faces, that its local Dice Bubble preferences and roll results stay unchanged, and that no local or remote board file or Undo history changes. Close the Controller Dice Bubble; the remote overlay must disappear. Repeat after changing die kinds, interrupting Wi-Fi and reconnecting, switching session roles via Disconnect/Connect, and resizing/rotating the display. If the Display also has its own Dice Bubble open, both local and remote palettes must remain distinguishable. Modern Lighthouse may not send the lightweight die-face schema; unsupported modern dice projections should be ignored without suppressing timers or Red Sweep. Record actual models, operating systems, Safari versions, result mismatches, missing rolls, repaint times and ten-minute stability. No prior browser automation establishes older-iPad compatibility.
+
 ## Smoke tests
 
 1. Open `https://udeudeude.github.io/LightHouse/dilapidated/` and note Canvas, Web Storage and JavaScript support. Then open `https://udeudeude.github.io/LightHouse/dilapidated/board.html`. Ensure each loads, remains responsive, and produces no blank screen or abrupt reload.

@@ -2,7 +2,8 @@
  * The Table Display owns authoritative board data. A Controller must receive
  * a valid seed before it may edit and propose changes to that board.
  * Transport is encrypted and relay-only; Timer/Red Sweep and lightweight
- * Light Lottery visuals can be mirrored. Full runtime authority remains pending.
+ * Light Lottery and read-only lightweight Dice Bubble visuals can be mirrored.
+ * Full modern runtime authority remains pending.
  * Pairing codes are not stored in localStorage.
  */
 (function(root){
@@ -122,7 +123,7 @@
    else notice('Remote could not send board state. Check connection.');
   },function(){if(active===session)notice('Remote board delivery failed.');});
  }
- // The lightweight Controller owns its local toy clock. Publish only two
+ // The lightweight Controller owns its local toy clock and dice. Publish
  // ephemeral, bounded visual fields, never saved board data. Coalesce ticks
  // to avoid flooding the encrypted relay and older Safari repaint pipeline.
  function outboundRuntime(){
@@ -139,6 +140,7 @@
   if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
   if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
   if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
+  if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   session.sendApp('runtimeProposal',payload).then(function(sent){
    if(active!==session)return;
    if(sent)lastRuntimeSent=snapshot;
@@ -293,6 +295,7 @@
   notice('Remote requires browser Web Crypto. Older Safari may not support it.');
  root.DilapidatedRemoteUI={
   disconnect:function(){stop.onclick();},
-  active:function(){return !!active&&active.connected();}
+  active:function(){return !!active&&active.connected();},
+  notifyLocalRuntimeChanged:runtimeChanged
  };
 })(typeof window!=='undefined'?window:this);

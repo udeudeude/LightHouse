@@ -580,12 +580,30 @@ async function run(name,engine,origin){
       const lotteryRejected=!board.applyRuntime({activeToys:['lightLottery'],
         lotteryChoiceId:'unknown-piece',lotteryWinnerAge:.4})&&
         board.remoteRuntimeState().lotteryChoiceId===id;
+      const beforeDiceStorage=localStorage.getItem('dilapidated-dice-bubble-v1');
+      const dice=board.applyRuntime({activeToys:['diceBubble','turnTimer'],
+        diceFaces:{kinds:['d20','color'],results:[19,1]},turnTimerProgress:.4});
+      const diceShown=board.remoteRuntimeState().diceActive===true&&
+        document.getElementById('remoteDiceBubble').style.display==='block'&&
+        document.querySelectorAll('#remoteDiceFaces .dice-face').length===2&&
+        document.querySelector('#remoteDiceFaces .dice-face').textContent==='20';
+      const malformedDice=!board.applyRuntime({activeToys:['diceBubble','turnTimer'],
+        diceFaces:{kinds:['d20'],results:[99]},turnTimerProgress:.8})&&
+        board.remoteRuntimeState().turnTimerProgress===.4&&
+        document.querySelector('#remoteDiceFaces .dice-face').textContent==='20';
+      const modernDice=board.applyRuntime({activeToys:['diceBubble','redSweep'],
+        redSweepY:.7})&&board.remoteRuntimeState().diceActive===false&&
+        document.getElementById('remoteDiceBubble').style.display==='none'&&
+        board.remoteRuntimeState().redSweepY===.7;
+      const diceUntouched=localStorage.getItem('dilapidated-dice-bubble-v1')===beforeDiceStorage;
       const unchanged=JSON.stringify(board.exportState())===original;
       board.setRemotePaired(false);
       const cleared=board.remoteRuntimeState()===null&&
-        !document.getElementById('toyStatus').textContent.includes('Remote Red Sweep');
+        !document.getElementById('toyStatus').textContent.includes('Remote Red Sweep')&&
+        document.getElementById('remoteDiceBubble').style.display==='none';
       return {malformedLock,malformedRipple,accepted,rendering,rejected,
-        lottery,lotteryVisible,lotteryRejected,unchanged,cleared};
+        lottery,lotteryVisible,lotteryRejected,dice,diceShown,malformedDice,
+        modernDice,diceUntouched,unchanged,cleared};
     });
     if(Object.values(remoteRuntime).some(value=>!value))
       throw Error('Real-board Remote runtime projection failed: '+
