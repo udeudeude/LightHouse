@@ -19,7 +19,7 @@
  if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
  var active=null,role='display',seeded=false,scheduled=null,lastSent=null,
   boardDeliveryGeneration=0,boardDeliveryAttempt=0,boardDeliveryFailures=0,
-  scheduledRuntime=null,lastRuntimeSent=null,lastRuntimeAttempted=null,
+  controllerSeedTimer=null,scheduledRuntime=null,lastRuntimeSent=null,lastRuntimeAttempted=null,
   runtimeInFlight=false,runtimeFailures=0,
   runtimeGeneration=0,runtimePublishSerial=0,runtimeAttempt=0,
   lastPeerRuntimeSerial=null;
@@ -103,6 +103,22 @@
  if(rippleDim)rippleDim.onclick=function(){selectedRipple(2);};
  if(clearRipples)clearRipples.onclick=function(){sendControlCommand({command:'clearRipples'});};
  function notice(message){status.textContent=message;}
+ // MQTT relay application packets are sent at most once. Pairing may succeed
+ // while its initial board seed is lost. Keep requesting it until a valid
+ // authoritative Display board arrives; do not unlock editing prematurely.
+ function cancelSeedRequest(){
+  if(controllerSeedTimer!==null){clearTimeout(controllerSeedTimer);controllerSeedTimer=null;}
+ }
+ function requestControllerSeed(session){
+  if(active!==session||role!=='controller'||seeded||!session.connected())return;
+  cancelSeedRequest();
+  session.sendApp('hello',{role:'controller',creator:false}).then(null,function(){
+   if(active===session&&!seeded)notice('Waiting for Display board; retrying seed request...');
+  });
+  controllerSeedTimer=setTimeout(function(){
+   controllerSeedTimer=null;requestControllerSeed(session);
+  },2500);
+ }
  // Board sends are asynchronous. An older success must not mark a newer
  // board as delivered, particularly across a Controller reseed or peer loss.
  function resetBoardDelivery(){
@@ -235,7 +251,7 @@
   },80);
  }
  function clearSession(){
-  cancelPublish();resetBoardDelivery();resetRuntimeOrder();seeded=false;resetViewControl();
+  cancelSeedRequest();cancelPublish();resetBoardDelivery();resetRuntimeOrder();seeded=false;resetViewControl();
   if(board.clearRemoteRuntime)board.clearRemoteRuntime();
   board.setRemotePaired(false);
   var old=active;active=null;showCommandControls();
@@ -268,12 +284,12 @@
     onStatus:function(value){
      if(active!==session)return;
      if(value!=='paired'){
-      seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
+      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
-      resetRuntimeOrder();resetBoardDelivery();
+      cancelSeedRequest();resetRuntimeOrder();resetBoardDelivery();
       seeded=role==='display';
       board.setRemotePaired(true,role,false);
       if(role==='display'){
@@ -282,8 +298,8 @@
        runtimeChanged();
       }else{
        notice('Remote paired. Waiting for the Table Display board...');
-       // The modern Display responds to Controller hello with its seed.
-       session.sendApp('hello',{role:'controller',creator:false});
+       // A lost initial seed must be requested again without user input.
+       requestControllerSeed(session);
       }
      }else if(value==='waiting')notice('Connected to encrypted relay. Waiting for peer...');
      else if(value==='connecting'||value==='handshaking')
@@ -328,7 +344,7 @@
        if(!board.applyProposal(payload.state,kind)){
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
-       seeded=true;
+       seeded=true;cancelSeedRequest();
        resetBoardDelivery();syncViewControl(payload.control);
        board.setRemotePaired(true,'controller',true);
        showCommandControls();
@@ -341,11 +357,11 @@
        // An echoed frame originating here must not supersede the Display.
        if(payload.origin!==session.clientId)applyOrderedRuntime(payload);
       }else if(kind==='hello'&&payload.role==='display'&&!seeded){
-       session.sendApp('hello',{role:'controller',creator:false});
+       requestControllerSeed(session);
       }
      }
      if(kind==='disconnect'){
-      seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
+      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'
