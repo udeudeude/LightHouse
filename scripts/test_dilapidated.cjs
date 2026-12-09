@@ -1261,8 +1261,32 @@ const remoteBoard=window.DilapidatedRemoteBoard;
 assert.ok(remoteBoard&&remoteBoard.setRemotePaired);
 const lockedBoard=exported();
 const lockedDocument=JSON.stringify(lockedBoard);
+click('entropy');
+advanceToys(30001); // Start a destructive fade, but do not delete yet.
+assert.equal(toyIntervals.size,1);
 remoteBoard.setRemotePaired(true,'controller',false);
+assert.equal(toyIntervals.size,0,
+  'pairing stops destructive Entropy Delete work immediately');
+advanceToys(2000);
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'pending Entropy Delete must not remove a piece after pairing');
 click('add');click('clear');click('undo');click('zendoToggle');
+click('entropy');advanceToys(35000);
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'Remote cannot start a delayed destructive toy');
+assert.match(ui.remoteStatus.textContent,/Remote|Entropy Delete/);
+click('save');click('saveNamed');click('deleteNamed');
+click('archiveDamagedNamed');click('auto');click('resetView');
+ui.ppm.value=8;ui.ppm.onchange();
+ui.ppmSlider.value=7;ui.ppmSlider.oninput();
+assert.equal(Number(ui.ppm.value),board().ppm,
+  'locked calibration input must revert instead of changing physical scale');
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'locked storage and view controls must not replace a Remote board');
+window.dilapidatedZendoBridge.patch({zendoVisible:true});
+window.dilapidatedZendoBridge.changed({revision:42,stones:[]});
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'Zendo rule and stone bridge callbacks cannot bypass a Remote lock');
 assert.equal(JSON.stringify(exported()),lockedDocument,
   'Controller pre-seed menu actions cannot modify the local or remote board');
 ui.grid.value='chess8x8';ui.grid.onchange();
@@ -1274,6 +1298,10 @@ assert.equal(JSON.stringify(exported()),lockedDocument,
   'a file picker must not replace the board while waiting for a Remote seed');
 assert.match(ui.importStatus.textContent,/Remote board editing is locked/);
 remoteBoard.setRemotePaired(true,'controller',true);
+click('entropy');
+advanceToys(35000);
+assert.equal(JSON.stringify(exported()),lockedDocument,
+  'destructive toys stay disabled even after Controller receives a seed');
 click('add');
 assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'authorized Controller edit is available after an authoritative seed');

@@ -518,6 +518,40 @@ async function run(name,engine,origin){
     if(Object.values(realRemoteControls).some(value=>!value))
       throw Error('Real-board Remote commands or paired gesture lock failed: '+
         JSON.stringify(realRemoteControls));
+    // A live canvas must cancel a destructive toy on pairing and reject
+    // storage, calibration and Zendo changes before a Controller seed.
+    const remoteAuthority=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const get=id=>document.getElementById(id);
+      const before=JSON.stringify(board.exportState());
+      const ppm=Number(get('ppm').value);
+      get('entropy').click();
+      const armed=get('entropy').textContent.includes('on');
+      board.setRemotePaired(true,'controller',false);
+      const stopped=get('entropy').textContent.includes('off');
+      get('entropy').click();
+      get('save').click();
+      get('saveNamed').click();
+      get('deleteNamed').click();
+      get('resetView').click();
+      get('auto').click();
+      get('ppm').value=7;
+      get('ppm').dispatchEvent(new Event('change',{bubbles:true}));
+      get('ppmSlider').value=7;
+      get('ppmSlider').dispatchEvent(new Event('input',{bubbles:true}));
+      const scaleLocked=Number(get('ppm').value)===ppm;
+      window.dilapidatedZendoBridge.patch({zendoVisible:true});
+      window.dilapidatedZendoBridge.changed({revision:999,stones:[]});
+      const preserved=JSON.stringify(board.exportState())===before;
+      board.setRemotePaired(false);
+      get('entropy').click();
+      const restored=get('entropy').textContent.includes('on');
+      get('entropy').click();
+      return {armed,stopped,scaleLocked,preserved,restored};
+    });
+    if(Object.values(remoteAuthority).some(value=>!value))
+      throw Error('Real-board Remote toy/storage authority failed: '+
+        JSON.stringify(remoteAuthority));
     // On a real canvas, a Controller is locked until it receives the
     // authoritative Display seed, then can propose local gestures.
     const controllerGate=await page.evaluate(()=>{
