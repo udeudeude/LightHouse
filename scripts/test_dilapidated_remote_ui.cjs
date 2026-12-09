@@ -254,6 +254,17 @@ async function main(){
  assert.equal(messages.at(-1).kind,'runtimeProposal');
  assert.equal(messages.at(-1).payload.lotteryChoiceId,'pyramid-1');
  assert.equal(messages.at(-1).payload.lotteryWinnerAge,.3);
+ assert.equal(typeof root.DilapidatedRemoteUI.notifyLocalRuntimeChanged,'function');
+ localToyFrame={activeToys:['diceBubble'],diceFaces:{kinds:['d20','color'],results:[19,4]}};
+ root.DilapidatedRemoteUI.notifyLocalRuntimeChanged();
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.diceFaces)),
+  {kinds:['d20','color'],results:[19,4]});
+ const lastDiceCount=messages.length;
+ root.DilapidatedRemoteUI.notifyLocalRuntimeChanged();
+ await fireTimers();
+ assert.equal(messages.length,lastDiceCount,'unchanged dice faces do not flood the relay');
  localToyFrame={activeToys:[]};
  localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
