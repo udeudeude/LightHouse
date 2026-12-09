@@ -1390,6 +1390,11 @@ assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
  lotteryChoiceId:rippleId,lotteryWinnerAge:2}),false);
 assert.equal(remoteBoard.remoteRuntimeState().lotteryWinnerAge,.4,
  'invalid lottery frames cannot mutate the previous projection');
+assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery','turnTimer'],
+ turnTimerProgress:.6}),true,
+ 'modern Lottery without lightweight fields must not suppress supported timer visuals');
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.6);
+assert.equal(remoteBoard.remoteRuntimeState().lotteryActive,false);
 assert.equal(remoteBoard.applyRuntime({activeToys:['turnTimer','redSweep'],
  turnTimerProgress:.5,redSweepY:.3}),true);
 assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
