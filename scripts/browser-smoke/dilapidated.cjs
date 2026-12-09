@@ -644,6 +644,84 @@ async function run(name,engine,origin){
     if(Object.values(localToyFrames).some(value=>!value))
       throw Error('Real-browser local toy runtime frames failed: '+
         JSON.stringify(localToyFrames));
+    // Verify that real browser toy controls produce Display-origin runtime
+    // messages after pairing. The transport is mocked; this is not proof of
+    // public broker interoperability or physical older-Safari compatibility.
+    const displayToyBroadcast=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const session=window.DilapidatedRemoteSession;
+      const wire=window.DilapidatedRemoteWire;
+      const originalCreate=session.create,originalSupported=wire.supported;
+      const get=id=>document.getElementById(id);
+      const sent=[];
+      let callbacks=null,connected=false;
+      const before=JSON.stringify(board.exportState());
+      const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      try{
+        wire.supported=()=>true;
+        session.create=(code,role,handlers)=>{
+          callbacks=handlers;
+          return {
+            clientId:'browser-display',role,connected:()=>connected,
+            sendApp:(kind,payload)=>{sent.push({kind,payload});return Promise.resolve(true);},
+            disconnect:()=>{connected=false;return Promise.resolve();},
+            close:()=>{connected=false;}
+          };
+        };
+        get('remoteRole').value='display';
+        get('remoteCode').value='ABC234';
+        get('remoteConnect').click();
+        connected=true;callbacks.onStatus('paired');
+        await delay(230);
+        const seeded=sent.some(m=>m.kind==='seed');
+        const initial=sent.some(m=>m.kind==='runtime'&&
+          m.payload.role==='display'&&m.payload.activeToys.length===0);
+        get('timerSeconds').value='10';
+        get('turnTimer').click();
+        await delay(240);
+        const timer=sent.some(m=>m.kind==='runtime'&&
+          m.payload.role==='display'&&m.payload.activeToys.includes('turnTimer')&&
+          m.payload.turnTimerProgress>0&&m.payload.turnTimerProgress<=1);
+        // Both clocks may run simultaneously. Observe canvas draw calls
+        // for the local 20px and remote 28px timer borders in one repaint.
+        const ctx=get('c').getContext('2d');
+        const originalStrokeRect=ctx.strokeRect,perimeters=[];
+        ctx.strokeRect=function(x,y,w,h){
+          if(x===20||x===28)perimeters.push(x);
+          return originalStrokeRect.apply(this,arguments);
+        };
+        let simultaneous=false;
+        try{
+          board.applyRuntime({activeToys:['turnTimer'],turnTimerProgress:.4});
+          simultaneous=perimeters.includes(20)&&perimeters.includes(28);
+        }finally{ctx.strokeRect=originalStrokeRect;}
+        get('stopTurnTimer').click();
+        await delay(240);
+        const clear=sent.at(-1).kind==='runtime'&&
+          sent.at(-1).payload.activeToys.length===0;
+        get('diceToggle').click();
+        await delay(240);
+        const dice=sent.some(m=>m.kind==='runtime'&&
+          m.payload.role==='display'&&m.payload.activeToys.includes('diceBubble')&&
+          m.payload.diceFaces.kinds.length>0);
+        get('diceClose').click();
+        await delay(240);
+        const diceClear=sent.at(-1).kind==='runtime'&&
+          sent.at(-1).payload.activeToys.length===0;
+        get('remoteDisconnect').click();
+        return {seeded,initial,timer,simultaneous,clear,dice,diceClear,
+          unchanged:before===JSON.stringify(board.exportState()),
+          restored:board.controlState().displayInteractionsEnabled};
+      }finally{
+        get('remoteDisconnect').click();
+        if(get('diceBubble').style.display!=='none')get('diceClose').click();
+        get('stopTurnTimer').click();
+        session.create=originalCreate;wire.supported=originalSupported;
+      }
+    });
+    if(Object.values(displayToyBroadcast).some(value=>!value))
+      throw Error('Real-browser Display toy publishing failed: '+
+        JSON.stringify(displayToyBroadcast));
     // On a real canvas, a Controller is locked until it receives the
     // authoritative Display seed, then can propose local gestures.
     const controllerGate=await page.evaluate(()=>{

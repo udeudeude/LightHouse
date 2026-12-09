@@ -99,6 +99,47 @@ async function main(){
  assert.equal(messages[0].payload.widthMm,88);
  assert.equal(messages[0].payload.origin,'display-client');
  assert.equal(messages[0].payload.control.displayInteractionsEnabled,false);
+ // The authoritative Display also publishes its own transient toy visuals.
+ // It must use runtime (not runtimeProposal), never a board proposal.
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.equal(messages.at(-1).payload.role,'display');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[]);
+ const initialDisplayRuntimeCount=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,initialDisplayRuntimeCount,
+  'unchanged Display visuals must not flood the relay');
+ localToyFrame={activeToys:['turnTimer','redSweep'],
+  turnTimerProgress:.82,redSweepY:.26};
+ const beforeDisplayBoard=JSON.stringify(documentState);
+ localToyChanged();localToyChanged();
+ assert.equal(timers.size,1,'Display timer ticks must coalesce');
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.equal(messages.at(-1).payload.role,'display');
+ assert.equal(messages.at(-1).payload.origin,session.clientId);
+ assert.equal(messages.at(-1).payload.turnTimerProgress,.82);
+ assert.equal(messages.at(-1).payload.redSweepY,.26);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'Display toy visual announcements do not edit the board');
+ nextSendFails=true;
+ localToyFrame.turnTimerProgress=.5;localToyChanged();await fireTimers();
+ assert.match(controls.remoteStatus.textContent,/toy visual could not be delivered/i);
+ const failedDisplayRuntimeCount=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,failedDisplayRuntimeCount+1,
+  'failed Display toy messages remain retryable');
+ localToyFrame={activeToys:['diceBubble','lightLottery'],
+  diceFaces:{kinds:['d12'],results:[11]},
+  lotteryChoiceId:'pyramid-1',lotteryWinnerAge:.25};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.diceFaces)),
+  {kinds:['d12'],results:[11]});
+ assert.equal(messages.at(-1).payload.lotteryChoiceId,'pyramid-1');
+ localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
+  'Display stopping toys must explicitly clear remote projections');
  session.callbacks.onApp('controlCommand',{command:'setDisplayInteractions',enabled:true});
  await tick();
  assert.equal(remoteControls.displayInteractionsEnabled,true);
