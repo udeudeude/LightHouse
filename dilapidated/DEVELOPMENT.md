@@ -1,5 +1,11 @@
 # Dilapidated Lighthouse: finite development checklist
 
+## Active Remote pairing recovery, December 9, 2026 (stacked, not integrated)
+
+- [ ] **Controller re-requests a lost initial board seed.** The MQTT relay uses at-most-once delivery, and first pairing can succeed before the initial authoritative `seed` is received. The lightweight Controller now reissues `hello` every 2.5 seconds while connected and unseeded, remains input-locked, and stops polling immediately after a valid `seed` or `state`, peer loss or explicit disconnect. Malformed seeds keep the safe lock and retry. Deterministic UI mock-relay regression covers repeated requests, no speculative proposal, invalid-seed continuation and timer cancellation. `ACCEPTANCE.md` now specifies packet-loss and older-device testing. **Not yet integrated or hardware verified:** require passing latest-head checks, merge of its board-delivery dependency, current staged Chromium/WebKit and platform checks, and live public deployment. The modern and Abandoned Lighthouse editions are unchanged.
+- [ ] Continue all other feasible List 1 work, including physical geometry and gestures, responsive controls, full modern parity, migration, network pairing and older-Safari performance. Neither the new List 2 nor the automation pause is appropriate yet.
+
+
 ## Current integration and work, December 9, 2026 (board delivery)
 
 - [x] **[#127](https://github.com/udeudeude/LightHouse/pull/127) merged and publicly deployed.** Latest [main publishing run 48235945757](https://github.com/udeudeude/LightHouse/actions/runs/48235945757) completed successfully, along with [main CI 48235945721](https://github.com/udeudeude/LightHouse/actions/runs/48235945721) and [iOS 48235945765](https://github.com/udeudeude/LightHouse/actions/runs/48235945765). This confirms automated staged/public checks, not cross-device or older-Safari physical compatibility.
