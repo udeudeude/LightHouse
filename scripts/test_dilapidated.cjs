@@ -724,9 +724,16 @@ assertCalibrationPreservesPositions('numeric display calibration');
 ui.ppmSlider.value='6.5';ui.ppmSlider.oninput();
 assertCalibrationPreservesPositions('return calibration');
 const otherCalibration=JSON.parse(saved['dilapidated-lighthouse-v1']);
-otherCalibration.ppm=3.1;
+const sourcePpm=otherCalibration.ppm,legacyPpm=3.1;
+const sourceWidth=otherCalibration.viewportWidth||canvas.width;
+const sourceHeight=otherCalibration.viewportHeight||canvas.height;
+// A coherent older-calibration snapshot has pixel offsets at that scale.
+otherCalibration.ox=(sourceWidth/2+otherCalibration.ox)*legacyPpm/sourcePpm-sourceWidth/2;
+otherCalibration.oy=(sourceHeight/2+otherCalibration.oy)*legacyPpm/sourcePpm-sourceHeight/2;
+otherCalibration.ppm=legacyPpm;
 saved['dilapidated-lighthouse-v1']=JSON.stringify(otherCalibration);
 click('load');
+assertCalibrationPreservesPositions('previous device calibration snapshot');
 assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
   'loading a board must not overwrite device physical calibration');
 click('auto');
