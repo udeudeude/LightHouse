@@ -1973,6 +1973,37 @@ events.touchcancel();
 assert.equal(JSON.stringify(board()),beforeCanceledTarget,
  'touchcancel must restore moved and rotated pyramid without an Undo entry');
 for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+// Safari may background the page without touchcancel or blur. Treat both
+// visibility loss and pagehide as interrupted gestures, never as commits.
+const backgroundGestureBefore=JSON.stringify(board());
+const backgroundLeft=targetScreen('touch-left');
+events.touchstart(touchTargets([[backgroundLeft.x,backgroundLeft.y]]));
+events.touchmove(touchTargets([[backgroundLeft.x+25,backgroundLeft.y+12]]));
+assert.notEqual(board().shapes[0].x,JSON.parse(backgroundGestureBefore).shapes[0].x,
+ 'test must actually displace the touched pyramid before suspension');
+document.hidden=true;
+events['document:visibilitychange']();
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'visibilitychange to hidden must roll back the unfinished drag');
+document.hidden=false;
+events['document:visibilitychange']();
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:backgroundLeft.x+25,clientY:backgroundLeft.y+12}]});
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'late touchend after visibility loss must not re-commit a canceled drag');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';t++)click('rotateMode');
+const backgroundRight=targetScreen('touch-right');
+events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y]]));
+events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y],[backgroundRight.x+8,backgroundRight.y]]));
+events.touchmove(touchTargets([[backgroundRight.x+8,backgroundRight.y-8],[backgroundRight.x+8,backgroundRight.y+8]]));
+assert.notEqual(board().shapes[1].angle,JSON.parse(backgroundGestureBefore).shapes[1].angle,
+ 'test must actually rotate the second pyramid before pagehide');
+events['window:pagehide']();
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'pagehide must roll back unfinished two-finger rotation');
+events['window:pageshow']();
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+console.log('Dilapidated Lighthouse: Safari visibility loss/pagehide roll back unfinished gestures.');
+
 console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
 
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
