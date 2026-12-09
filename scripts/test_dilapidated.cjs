@@ -405,6 +405,59 @@ numericText.oy=String(numericText.oy);
 prompts.push(JSON.stringify(numericText));click('import');
 assert.equal(JSON.stringify(board()),beforeInvalid,
   'losslessly numeric legacy strings must normalize to identical board data');
+// Mixed-age backups can contain an explicit ID that equals the default
+// fallback for a different, ID-less element. Never collapse their identities.
+const recoveredMixed=JSON.parse(JSON.stringify(board()));
+recoveredMixed.shapes=[
+  {...recoveredMixed.shapes[0],id:'dilapidated-recovered-1'},
+  {...recoveredMixed.shapes[0],x:recoveredMixed.shapes[0].x+48}
+];
+delete recoveredMixed.shapes[1].id;
+prompts.push(JSON.stringify(recoveredMixed));click('import');
+assert.deepEqual(Array.from(exported().elements,x=>x.id),
+ ['dilapidated-recovered-1','dilapidated-recovered-1-1'],
+ 'missing local IDs must not overwrite explicitly assigned historical IDs');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid,
+ 'undo must restore the original board after mixed-ID import');
+// Appearance metadata must not quietly change a restored physical piece.
+for(const [label,mutate] of [
+ ['unsupported piece kind',d=>{d.shapes[0].kind='unknown-shape';}],
+ ['unsupported wedge face',d=>{d.shapes[0].face='hexagon';}],
+ ['nonboolean flat pose',d=>{d.shapes[0].flat='false';}],
+ ['nonboolean outline illumination',d=>{d.shapes[0].outline='false';}]
+]){
+ const bad=JSON.parse(JSON.stringify(board()));mutate(bad);
+ prompts.push(JSON.stringify(bad));
+ assert.throws(()=>click('import'),/Invalid saved piece/,
+  label+' must be rejected without silent conversion');
+ assert.equal(JSON.stringify(board()),beforeInvalid,label+' must preserve the board');
+}
+const mixedModern=JSON.parse(JSON.stringify(unknown));
+mixedModern.elements=[
+ {...mixedModern.elements[0],id:'import-1'},
+ {...mixedModern.elements[0],position:{xMm:190,yMm:200}}
+];
+delete mixedModern.elements[1].id;
+prompts.push(JSON.stringify(mixedModern));click('import');
+assert.deepEqual(Array.from(exported().elements,x=>x.id),['import-1','import-1-1'],
+ 'modern mixed-ID imports must reserve supplied IDs before generating missing ones');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid);
+const mixedStructureIds=JSON.parse(JSON.stringify(unknown));
+mixedStructureIds.elements=['a','b','c','d'].map((id,i)=>({
+ ...mixedStructureIds.elements[0],id,position:{xMm:200+40*i,yMm:200}
+}));
+mixedStructureIds.structures=[
+ {id:'import-1',kind:'stack',memberIds:['a','b']},
+ {kind:'stack',memberIds:['c','d']}
+];
+prompts.push(JSON.stringify(mixedStructureIds));click('import');
+const structureIds=Array.from(exported().structures,x=>x.id).sort();
+assert.deepEqual(structureIds,['import-1','import-1-1'],
+ 'missing structure IDs must not collide with explicit structure IDs');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid);
 // Ambiguous structure identifiers must not silently change a modern board.
 // A valid pair of uniquely identified members must still round-trip and Undo.
 const structured=JSON.parse(JSON.stringify(unknown));
@@ -1883,5 +1936,135 @@ assert.equal(remotePublications[0],JSON.stringify(remoteBridge.exportState()),
   'Remote pan publication must reflect the committed viewport origin');
 remoteBridge.onChange(null);
 console.log('Dilapidated Lighthouse: finished pointer gestures publish Remote state; canceled and stationary gestures do not.');
+
+// The first touch in a two-finger gesture determines its piece. Previously,
+ // the last tapped/selected pyramid rotated even when two fingers touched a
+ // different pyramid, and touching blank space still rotated that stale piece.
+const touchTargetFixture=JSON.stringify({shapes:[
+ {id:'touch-left',x:-20,y:0,size:0,angle:0,outline:false,flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'},
+ {id:'touch-right',x:20,y:0,size:0,angle:0,outline:false,flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'}
+],grid:'none',snap:false,ox:0,oy:0,title:'Two-finger gesture target'});
+ui.importFile.files=[{name:'touch-target.json',size:touchTargetFixture.length,contents:touchTargetFixture}];
+ui.importFile.onchange();
+if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';t++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: rotate');
+function targetScreen(id){
+ const b=board(),a=b.shapes.find(item=>item.id===id);
+ return {x:canvas.width/2+b.ox+a.x*b.ppm,y:canvas.height/2+b.oy+a.y*b.ppm};
+}
+function touchTargets(points){
+ return {preventDefault(){},touches:points.map(p=>({clientX:p[0],clientY:p[1]})),
+ changedTouches:points.map(p=>({clientX:p[0],clientY:p[1]}))};
+}
+function endTargetTouch(){
+ events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:0,clientY:0}]});
+}
+const leftTarget=targetScreen('touch-left');
+const rightTarget=targetScreen('touch-right');
+advanceToys(600);
+canvas.onmousedown({clientX:leftTarget.x,clientY:leftTarget.y});
+window.onmouseup({clientX:leftTarget.x,clientY:leftTarget.y}); // select left
+events.touchstart(touchTargets([[rightTarget.x-8,rightTarget.y]]));
+events.touchstart(touchTargets([[rightTarget.x-8,rightTarget.y],[rightTarget.x+8,rightTarget.y]]));
+events.touchmove(touchTargets([[rightTarget.x+8,rightTarget.y-8],[rightTarget.x+8,rightTarget.y+8]]));
+endTargetTouch();
+assert.ok(Math.abs(board().shapes[1].angle-90)<0.01,
+ 'two fingers on right must rotate right even if left was selected');
+assert.equal(board().shapes[0].angle,0,'previous selection must not rotate');
+const finishedRight=JSON.stringify(board());
+click('undo');
+assert.equal(board().shapes[1].angle,0,'gesture is a single Undo action');
+click('redo');
+assert.equal(JSON.stringify(board()),finishedRight,'Redo restores targeted rotation');
+
+// Some touchscreens deliver both fingers in one touchstart event.
+events.touchstart(touchTargets([[leftTarget.x-8,leftTarget.y],[leftTarget.x+8,leftTarget.y]]));
+events.touchmove(touchTargets([[leftTarget.x+8,leftTarget.y-8],[leftTarget.x+8,leftTarget.y+8]]));
+endTargetTouch();
+assert.ok(Math.abs(board().shapes[0].angle-90)<0.01,
+ 'simultaneous two-finger touchstart must identify the touched left piece');
+assert.ok(Math.abs(board().shapes[1].angle-90)<0.01,
+ 'simultaneous gesture must not rotate a previously selected right piece');
+
+// A blank-space two-finger gesture pans regardless of selected piece.
+const beforeBlankPan=board();
+events.touchstart(touchTargets([[12,90]]));
+events.touchstart(touchTargets([[12,90],[35,90]]));
+events.touchmove(touchTargets([[52,110],[75,110]]));
+endTargetTouch();
+assert.ok(Math.abs(board().ox-beforeBlankPan.ox-40)<0.01,'blank touch pans horizontally');
+assert.ok(Math.abs(board().oy-beforeBlankPan.oy-20)<0.01,'blank touch pans vertically');
+assert.equal(board().shapes[0].angle,beforeBlankPan.shapes[0].angle);
+assert.equal(board().shapes[1].angle,beforeBlankPan.shapes[1].angle);
+click('undo');
+assert.equal(board().ox,beforeBlankPan.ox,'Undo restores two-finger board pan');
+assert.equal(board().oy,beforeBlankPan.oy);
+
+// Default move-and-rotate mode must similarly target the touched piece.
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: move + rotate';t++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: move + rotate');
+const leftNow=targetScreen('touch-left');
+const beforeCombined=board();
+events.touchstart(touchTargets([[leftNow.x-8,leftNow.y]]));
+events.touchstart(touchTargets([[leftNow.x-8,leftNow.y],[leftNow.x+8,leftNow.y]]));
+events.touchmove(touchTargets([[leftNow.x+28,leftNow.y-8],[leftNow.x+28,leftNow.y+8]]));
+endTargetTouch();
+assert.ok(board().shapes[0].x>beforeCombined.shapes[0].x+3,
+ 'move-and-rotate translates the touched pyramid');
+assert.ok(Math.abs(board().shapes[0].angle-beforeCombined.shapes[0].angle-90)<0.01,
+ 'move-and-rotate rotates the touched pyramid');
+assert.equal(JSON.stringify(board().shapes[1]),JSON.stringify(beforeCombined.shapes[1]),
+ 'combined transform leaves the previously selected pyramid unchanged');
+
+// Canceling an in-flight transform restores the board exactly.
+const beforeCanceledTarget=JSON.stringify(board());
+const lastLeft=targetScreen('touch-left');
+events.touchstart(touchTargets([[lastLeft.x-8,lastLeft.y],[lastLeft.x+8,lastLeft.y]]));
+events.touchmove(touchTargets([[lastLeft.x+28,lastLeft.y-8],[lastLeft.x+28,lastLeft.y+8]]));
+events.touchcancel();
+assert.equal(JSON.stringify(board()),beforeCanceledTarget,
+ 'touchcancel must restore moved and rotated pyramid without an Undo entry');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+// Safari may background the page without touchcancel or blur. Treat both
+// visibility loss and pagehide as interrupted gestures, never as commits.
+const backgroundGestureBefore=JSON.stringify(board());
+const backgroundLeft=targetScreen('touch-left');
+events.touchstart(touchTargets([[backgroundLeft.x,backgroundLeft.y]]));
+events.touchmove(touchTargets([[backgroundLeft.x+25,backgroundLeft.y+12]]));
+// An in-progress drag intentionally has NOT been autosaved yet. Inspect the
+// live Remote board projection, not the previous committed localStorage copy.
+const draggedBeforeSuspend=window.DilapidatedRemoteBoard.exportState().elements[0].position.xMm;
+const committedBeforeDrag=JSON.parse(backgroundGestureBefore).shapes[0].x+
+  (canvas.width/2+JSON.parse(backgroundGestureBefore).ox)/JSON.parse(backgroundGestureBefore).ppm;
+assert.ok(Math.abs(draggedBeforeSuspend-committedBeforeDrag)>1,
+ 'test must actually displace the touched pyramid before suspension');
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'an unfinished drag must not overwrite the committed autosave');
+document.hidden=true;
+events['document:visibilitychange']();
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'visibilitychange to hidden must roll back the unfinished drag');
+document.hidden=false;
+events['document:visibilitychange']();
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:backgroundLeft.x+25,clientY:backgroundLeft.y+12}]});
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'late touchend after visibility loss must not re-commit a canceled drag');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';t++)click('rotateMode');
+const backgroundRight=targetScreen('touch-right');
+events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y]]));
+events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y],[backgroundRight.x+8,backgroundRight.y]]));
+events.touchmove(touchTargets([[backgroundRight.x+8,backgroundRight.y-8],[backgroundRight.x+8,backgroundRight.y+8]]));
+assert.notEqual(window.DilapidatedRemoteBoard.exportState().elements[1].headingDegrees,
+ JSON.parse(backgroundGestureBefore).shapes[1].angle,
+ 'test must actually rotate the second pyramid before pagehide');
+events['window:pagehide']();
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'pagehide must roll back unfinished two-finger rotation');
+events['window:pageshow']();
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+console.log('Dilapidated Lighthouse: Safari visibility loss/pagehide roll back unfinished gestures.');
+
+console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
 
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
