@@ -312,6 +312,14 @@
      if(active===session)notice('Encrypted Remote unavailable: '+String(error.message||error)+
       '. Disconnect Remote to edit locally.');
     },
+    onMulti:function(){
+     if(active!==session)return;
+     // The modern edition can advertise multiple Controllers; this edition
+     // cannot safely arbitrate simultaneous authoritative board proposals.
+     // End the authenticated session instead of silently keeping stale locks.
+     clearSession();
+     notice('Multiple Remote Controllers detected. Lightweight Remote supports one Controller per session. Reconnect using a new pairing code.');
+    },
     onApp:function(kind,payload){
      if(active!==session)return;
      // Modern Lighthouse can change Remote roles mid-session. The
