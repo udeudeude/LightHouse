@@ -341,6 +341,9 @@
       }
      }else if(role==='controller'){
       if((kind==='seed'||kind==='state')&&payload.role==='display'){
+       // Extra responses to earlier hello retries must not overwrite
+       // edits made after the first authoritative seed was accepted.
+       if(kind==='seed'&&seeded)return;
        if(!board.applyProposal(payload.state,kind)){
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
