@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,selected=null,boardChanged=null,nextSendFails=false,remotePaired=false,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
+let next=0,selected=null,boardChanged=null,nextSendFails=false,remotePaired=false,remoteRuntime=null,remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
  'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
@@ -22,6 +22,13 @@ const board={
   else remoteControls={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
  },
  controlState:()=>remoteControls,
+ clearRemoteRuntime(){remoteRuntime=null;},
+ applyRuntime(payload){
+  if(!remotePaired||!payload||!Array.isArray(payload.activeToys))return false;
+  if(payload.activeToys.includes('turnTimer')&&
+     (typeof payload.turnTimerProgress!=='number'||payload.turnTimerProgress<0||payload.turnTimerProgress>1))return false;
+  remoteRuntime=JSON.parse(JSON.stringify(payload));return true;
+ },
  applyControlCommand:payload=>{
   if(!remotePaired)return false;
   if(payload.command==='setDisplayInteractions')remoteControls.displayInteractionsEnabled=payload.enabled===true;
@@ -102,6 +109,23 @@ async function main(){
  await tick();assert.equal(remoteControls.rippleLevels.sample,2);
  session.callbacks.onApp('controlCommand',{command:'clearRipples'});
  await tick();assert.deepEqual(remoteControls.rippleLevels,{});
+ const originalDocument=JSON.stringify(documentState);
+ const runtimeFrame={origin:'modern-controller',activeToys:['turnTimer','redSweep'],
+  turnTimerProgress:.5,redSweepY:.37};
+ session.callbacks.onApp('runtimeProposal',runtimeFrame);
+ await tick();
+ assert.equal(messages.at(-1).kind,'runtime',
+  'modern Controller runtime proposals must be acknowledged by the Display');
+ assert.equal(remoteRuntime.turnTimerProgress,.5);
+ assert.equal(remoteRuntime.redSweepY,.37);
+ assert.equal(JSON.stringify(documentState),originalDocument,
+  'transient Remote toys must never change the board document');
+ const runtimeCount=messages.length;
+ session.callbacks.onApp('runtimeProposal',{origin:'modern-controller',activeToys:['turnTimer'],
+  turnTimerProgress:900});
+ await tick();
+ assert.equal(messages.length,runtimeCount,'invalid runtime frames are not acknowledged');
+ assert.equal(remoteRuntime.turnTimerProgress,.5,'invalid frames leave the last visual intact');
 
  documentState.title='Changed locally';
  boardChanged();boardChanged();
@@ -136,6 +160,7 @@ async function main(){
  await tick();assert.equal(messages.at(-1).kind,'seed',
   'new controller receives authoritative seed');
  controls.remoteDisconnect.onclick();
+ assert.equal(remoteRuntime,null,'disconnect clears all transient Remote toy projections');
  assert.equal(session.closed,true);
  assert.equal(session.disconnected,true,'disconnect must send authenticated bye');
  assert.equal(remotePaired,false,'disconnect must unlock local gestures');
@@ -172,7 +197,18 @@ async function main(){
  assert.equal(remoteControls.displayInteractionsEnabled,false);
  const seed={format:'lighthouse-board',version:4,title:'Authoritative Display',
   elements:[],structures:[]};
+ // Ignore runtime prior to a validated authoritative seed.
+ controller.callbacks.onApp('runtime',runtimeFrame);
+ assert.equal(remoteRuntime,null);
  controller.callbacks.onApp('seed',{role:'display',state:seed});
+ controller.callbacks.onApp('runtime',{origin:'modern-display',activeToys:['turnTimer'],
+  turnTimerProgress:.25,redSweepY:.7});
+ assert.equal(remoteRuntime.turnTimerProgress,.25,
+  'Controller mirrors modern Display timer frames after receiving its board');
+ controller.callbacks.onApp('runtime',{origin:'display-client',activeToys:['redSweep'],
+  redSweepY:.2});
+ assert.equal(remoteRuntime.turnTimerProgress,.25,
+  'Controller ignores its own echoed runtime proposal');
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
  assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
@@ -247,6 +283,7 @@ async function main(){
  controller.callbacks.onApp('proposal',{role:'controller',state:seed});
  assert.equal(messages.length,beforeWrongProposal,'Controllers ignore peer proposals');
  controller.callbacks.onApp('disconnect',{});
+ assert.equal(remoteRuntime,null,'peer loss clears stale transient overlays');
  assert.equal(controls.remoteAllowInput.disabled,true,'peer loss locks table commands');
  assert.equal(remotePaired,true,'Controller remains safely locked after peer loss');
  assert.equal(remoteControls.displayInteractionsEnabled,false);

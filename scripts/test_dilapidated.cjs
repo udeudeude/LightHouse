@@ -1331,6 +1331,32 @@ assert.equal(remoteBoard.applyControlCommand({command:'setDisplayInteractions',e
 assert.equal(remoteBoard.controlState().displayInteractionsEnabled,true);
 assert.equal(remoteBoard.applyControlCommand({command:'setDisplayInteractions',enabled:false}),true);
 assert.equal(remoteBoard.controlState().displayInteractionsEnabled,false);
+// Remote runtime frames are visual-only: no snapshots, Undo or toy tickers
+// may be created by receiving an external timer or sweep frame.
+const beforeRemoteToy=JSON.stringify(exported());
+const beforeToyIntervalCount=toyIntervals.size;
+assert.equal(remoteBoard.applyRuntime({
+ origin:'modern-controller',activeToys:['turnTimer','redSweep'],
+ turnTimerProgress:.5,redSweepY:.3}),true);
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.5);
+assert.equal(remoteBoard.remoteRuntimeState().redSweepY,.3);
+assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
+assert.match(ui.toyStatus.innerHTML,/Remote Red Sweep/);
+assert.equal(JSON.stringify(exported()),beforeRemoteToy);
+assert.equal(toyIntervals.size,beforeToyIntervalCount,'remote visual frames create no timers');
+assert.equal(remoteBoard.applyRuntime({
+ activeToys:['turnTimer'],turnTimerProgress:3,redSweepY:.3}),false);
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.5);
+assert.equal(remoteBoard.applyRuntime({
+ activeToys:['redSweep'],redSweepY:NaN}),false);
+assert.equal(remoteBoard.remoteRuntimeState().redSweepY,.3);
+assert.equal(remoteBoard.applyRuntime({activeToys:['redSweep'],redSweepY:.75}),true);
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,null);
+remoteBoard.clearRemoteRuntime();
+assert.equal(remoteBoard.remoteRuntimeState(),null);
+assert.doesNotMatch(ui.toyStatus.innerHTML,/Remote Turn Timer/);
+assert.equal(JSON.stringify(exported()),beforeRemoteToy,
+ 'transient Remote runtime must not affect any saved board field');
 click('clear');
 assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'locked Table Display cannot clear the authoritative board via the menu');

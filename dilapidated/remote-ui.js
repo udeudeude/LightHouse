@@ -1,7 +1,8 @@
 /* Experimental encrypted Remote Table Display and Controller for the lightweight board.
  * The Table Display owns authoritative board data. A Controller must receive
  * a valid seed before it may edit and propose changes to that board.
- * Transport is encrypted and relay-only; toy runtime is not yet synchronized.
+ * Transport is encrypted and relay-only; only Timer and Red Sweep visuals
+ * from modern peers are mirrored. Full toy/runtime authority remains pending.
  * Pairing codes are not stored in localStorage.
  */
 (function(root){
@@ -128,6 +129,7 @@
  }
  function clearSession(){
   cancelPublish();lastSent=null;seeded=false;resetViewControl();
+  if(board.clearRemoteRuntime)board.clearRemoteRuntime();
   board.setRemotePaired(false);
   var old=active;active=null;showCommandControls();
   if(old){
@@ -160,6 +162,7 @@
      if(active!==session)return;
      if(value!=='paired'){
       seeded=false;cancelPublish();lastSent=null;resetViewControl();
+      if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
@@ -207,6 +210,10 @@
       }else if(kind==='controlCommand'){
        if(board.applyControlCommand(payload))
         session.sendApp('controlState',{role:'display',control:board.controlState()});
+      }else if(kind==='runtimeProposal'&&board.applyRuntime){
+       // Modern Controller publishes ephemeral toy frames separately from
+       // board state. Mirror only supported visuals without modifying saves.
+       if(board.applyRuntime(payload))session.sendApp('runtime',payload);
       }
      }else if(role==='controller'){
       if((kind==='seed'||kind==='state')&&payload.role==='display'){
@@ -221,12 +228,16 @@
        notice('Controller connected. Changes are sent to the Table Display.');
       }else if(kind==='controlState'&&payload.role==='display'){
        syncViewControl(payload.control);
+      }else if(kind==='runtime'&&seeded&&board.applyRuntime){
+       // An echoed frame originating here must not supersede the Display.
+       if(payload.origin!==session.clientId)board.applyRuntime(payload);
       }else if(kind==='hello'&&payload.role==='display'&&!seeded){
        session.sendApp('hello',{role:'controller',creator:false});
       }
      }
      if(kind==='disconnect'){
       seeded=false;cancelPublish();lastSent=null;resetViewControl();
+      if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'
        ?'Display disconnected. Controller editing paused until a new seed. Disconnect Remote to edit locally.'
