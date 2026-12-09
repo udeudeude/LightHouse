@@ -160,6 +160,8 @@ async function main(){
  localToyChanged();await fireTimers();
  assert.equal(messages.length,afterReorderedAcks,
   'late acknowledgment must not mark an old toy snapshot as latest');
+ // Restore the local toy state for the Controller seed/reconnect tests.
+ localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  session.callbacks.onApp('controlCommand',{command:'setDisplayInteractions',enabled:true});
  await tick();
  assert.equal(remoteControls.displayInteractionsEnabled,true);
