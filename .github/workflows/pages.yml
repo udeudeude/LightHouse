@@ -82,23 +82,6 @@ jobs:
           path: build/web/html-experiment
       - name: Validate the published site and mark HTML experiment availability
         run: python3 scripts/verify_web_publishing.py build/web
-      # First collect actual renderer results without gating deployment.
-      # Once the cross-engine baseline is stable, failures can become blocking.
-      - name: Smoke-test full Lighthouse in Chromium and Safari WebKit
-        # Non-gating diagnostics must not stall every new board deployment.
-        timeout-minutes: 18
-        continue-on-error: true
-        run: |
-          npm install --no-save --no-package-lock --prefix scripts/browser-smoke playwright@1.58.2
-          scripts/browser-smoke/node_modules/.bin/playwright install --with-deps chromium webkit
-          node scripts/browser-smoke/smoke.cjs build/web
-      - name: Preserve cross-browser startup results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lighthouse-browser-startup-results
-          path: browser-smoke-results.json
-          if-no-files-found: warn
       - name: Keep Abandoned Lighthouse isolated at the existing legacy URL
         run: mkdir -p build/web/legacy && cp legacy/index.html build/web/legacy/index.html
       - name: Publish and validate Dilapidated Lighthouse playable board
@@ -120,7 +103,49 @@ jobs:
           grep -Fq 'src="dice-bubble.js"' build/web/dilapidated/board.html
           grep -Fq 'src="zendo-stones.js"' build/web/dilapidated/board.html
           grep -Fq 'src="zendo-rules.js"' build/web/dilapidated/board.html
+      # The Playwright verification job consumes this exact staged site.
+      # Browser dependencies come preinstalled in the matching official image,
+      # avoiding slow apt mirrors and 18-minute partial browser installs.
+      - name: Share the exact staged site with browser verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-staged-site
+          path: build/web
+          if-no-files-found: error
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  browser-tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install matching Playwright Node client
+        run: npm install --no-save --no-package-lock --prefix scripts/browser-smoke playwright@1.58.2
+      - name: Restore staged Lighthouse site
+        uses: actions/download-artifact@v4
+        with:
+          name: lighthouse-staged-site
+          path: build/web
+      # Preserve the existing non-gating full Flutter renderer diagnostic.
+      - name: Smoke-test full Lighthouse in Chromium and Safari WebKit
+        timeout-minutes: 6
+        continue-on-error: true
+        run: node scripts/browser-smoke/smoke.cjs build/web
+      - name: Preserve cross-browser startup results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-browser-startup-results
+          path: browser-smoke-results.json
+          if-no-files-found: warn
+      # The standalone board has a strict gate in BOTH real browser engines.
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
+        timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
       - name: Preserve Dilapidated browser results
         if: always()
@@ -129,10 +154,6 @@ jobs:
           name: dilapidated-browser-results
           path: dilapidated-browser-results.json
           if-no-files-found: warn
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
 
   deploy:
     if: github.event_name != 'pull_request'
@@ -140,7 +161,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, browser-tests]
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

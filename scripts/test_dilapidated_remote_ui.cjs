@@ -4,7 +4,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
 let next=0,selected=null,boardChanged=null,localToyChanged=null,nextSendFails=false,remotePaired=false,
- delayedRuntimeFrames=0,deferredRuntimeResolutions=[],remoteRuntime=null,localToyFrame={activeToys:[]},remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
+ delayedRuntimeFrames=0,deferredRuntimeResolutions=[],delayedBoardFrames=0,
+ deferredBoardResolutions=[],remoteRuntime=null,localToyFrame={activeToys:[]},remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
  'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
@@ -62,6 +63,10 @@ const root={window:null,document:{getElementById:id=>controls[id]},
     connected(){return this.paired;},
     sendApp(kind,payload){
      messages.push({kind,payload});
+     if((kind==='seed'||kind==='state'||kind==='proposal')&&delayedBoardFrames>0){
+      delayedBoardFrames--;
+      return new Promise(resolve=>deferredBoardResolutions.push(resolve));
+     }
      if((kind==='runtime'||kind==='runtimeProposal')&&delayedRuntimeFrames>0){
       delayedRuntimeFrames--;
       return new Promise(resolve=>deferredRuntimeResolutions.push(resolve));
@@ -260,6 +265,31 @@ async function main(){
  assert.equal(messages.at(-1).payload.state.title,'Needs retry');
  const unchanged=messages.length;boardChanged();await fireTimers();
  assert.equal(messages.length,unchanged,'unchanged board is not rebroadcast');
+ // A lost terminal board update must retry without a further user action.
+ documentState.title='Retry autonomously';nextSendFails=true;
+ boardChanged();await fireTimers();
+ assert.ok(timers.size>0,'failed board state schedules its own bounded retry');
+ const beforeAutoBoardRetry=messages.length;
+ await fireTimers();
+ assert.equal(messages.length,beforeAutoBoardRetry+1,'failed board sends retry automatically');
+ assert.equal(messages.at(-1).payload.state.title,'Retry autonomously');
+ // A slower older success cannot replace the deduplication watermark for
+ // a more recently acknowledged board.
+ delayedBoardFrames=2;
+ documentState.title='Older in flight';boardChanged();await fireTimers();
+ documentState.title='Newer delivered';boardChanged();await fireTimers();
+ assert.equal(deferredBoardResolutions.length,2);
+ deferredBoardResolutions[1](true);await tick();
+ deferredBoardResolutions[0](true);await tick();
+ const afterReorderedBoardAcks=messages.length;
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,afterReorderedBoardAcks,
+  'late board acknowledgments must not cause redundant or stale retransmission');
+ // Applying a newer authoritative Controller proposal must invalidate
+ // acknowledgments of older board sends that are still in flight.
+ delayedBoardFrames=1;
+ documentState.title='Pre-proposal in flight';boardChanged();await fireTimers();
+ assert.equal(deferredBoardResolutions.length,3);
  const proposal={format:'lighthouse-board',version:4,title:'Changed by Controller',
   elements:[],structures:[]};
  session.callbacks.onApp('proposal',{role:'controller',state:proposal});
@@ -267,6 +297,11 @@ async function main(){
  assert.equal(documentState.title,'Changed by Controller');
  assert.equal(messages.at(-1).kind,'state');
  assert.equal(messages.at(-1).payload.state.title,'Changed by Controller');
+ deferredBoardResolutions[2](true);await tick();
+ const afterOldProposalAck=messages.length;
+ boardChanged();await fireTimers();
+ assert.equal(messages.length,afterOldProposalAck,
+  'old in-flight board success cannot overwrite the authoritative proposal ack');
  const afterProposal=messages.length;
  session.callbacks.onApp('proposal',{role:'display',state:proposal});
  await tick();assert.equal(messages.length,afterProposal,'wrong-role proposals ignored');
@@ -305,14 +340,18 @@ async function main(){
  assert.equal(messages.at(-1).kind,'hello');
  assert.equal(messages.at(-1).payload.role,'controller');
  const beforeSeed=messages.length;
+ assert.equal(timers.size,1,'Controller schedules another seed request while awaiting its board');
  documentState.title='Unsynced local state';
  boardChanged();await fireTimers();
- assert.equal(messages.length,beforeSeed,'Controller must not send unsynchronized proposals');
+ assert.equal(messages.length,beforeSeed+1,'unsynchronized Controller only retries hello, never proposes its old board');
+ assert.equal(messages.at(-1).kind,'hello','lost MQTT seed is requested again');
+ assert.equal(messages.at(-1).payload.role,'controller');
  controller.callbacks.onApp('seed',{role:'controller',state:proposal});
  assert.equal(remoteControls.displayInteractionsEnabled,false,'wrong-role seed ignored');
  controller.callbacks.onApp('seed',{role:'display',state:{bad:true}});
  assert.match(controls.remoteStatus.textContent,/board rejected/);
  assert.equal(remoteControls.displayInteractionsEnabled,false);
+ assert.equal(timers.size,1,'invalid seeds must not stop the seed-request retry');
  const seed={format:'lighthouse-board',version:4,title:'Authoritative Display',
   elements:[],structures:[]};
  // Ignore runtime prior to a validated authoritative seed.
@@ -333,10 +372,23 @@ async function main(){
   activeToys:['turnTimer'],turnTimerProgress:.22,runtimeSerial:7});
  assert.equal(remoteRuntime.turnTimerProgress,.67,
   'Controller rejects delayed Display frames instead of rewinding a timer');
- assert.equal(documentState.title,'Authoritative Display');
+ // Late responses to an earlier hello retry are not new authorities: they
+ // must not erase an unsent local gesture after the first valid seed.
+ documentState.title='Local gesture after seed';
+ controller.callbacks.onApp('seed',{role:'display',state:seed});
+ assert.equal(documentState.title,'Local gesture after seed',
+  'a delayed duplicate seed cannot overwrite Controller edits');
+ controller.callbacks.onApp('state',{role:'display',state:seed});
+ assert.equal(documentState.title,'Authoritative Display',
+  'normal ongoing Display states remain authoritative');
+
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
- assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
+ assert.equal(messages.length,beforeSeed+1,'seed is not echoed as a proposal');
+ assert.equal(timers.size,1,'successful seed cancels hello retry, leaving only toy projection');
+ const helloAfterSeed=messages.filter(m=>m.kind==='hello').length;
  await fireTimers();
+ assert.equal(messages.filter(m=>m.kind==='hello').length,helloAfterSeed,
+  'no more hello requests after valid authoritative seed');
  assert.equal(messages.at(-1).kind,'runtimeProposal',
   'Controller announces its local toy state only after Display seed');
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[]);
@@ -501,6 +553,7 @@ async function main(){
  controls.remoteDisconnect.onclick();
  assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
  assert.equal(reconnect.disconnected,true);
- console.log('Dilapidated Remote roles: seed-gated Controller, acknowledgments and safe role transitions passed.');
+ assert.equal(timers.size,0,'manual disconnect cancels pending seed requests');
+ console.log('Dilapidated Remote roles: persistent seed requests, resilient board delivery and safe role transitions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
