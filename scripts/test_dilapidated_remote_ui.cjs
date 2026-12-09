@@ -3,7 +3,8 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls={},timers=new Map(),messages=[],sessions=[];
-let next=0,selected=null,boardChanged=null,localToyChanged=null,nextSendFails=false,remotePaired=false,remoteRuntime=null,localToyFrame={activeToys:[]},remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
+let next=0,selected=null,boardChanged=null,localToyChanged=null,nextSendFails=false,remotePaired=false,
+ delayedRuntimeFrames=0,deferredRuntimeResolutions=[],remoteRuntime=null,localToyFrame={activeToys:[]},remoteControls={displayInteractionsEnabled:true,displayShapesVisible:true,rippleLevels:{}},documentState={format:'lighthouse-board',version:4,
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
  'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
@@ -61,6 +62,10 @@ const root={window:null,document:{getElementById:id=>controls[id]},
     connected(){return this.paired;},
     sendApp(kind,payload){
      messages.push({kind,payload});
+     if((kind==='runtime'||kind==='runtimeProposal')&&delayedRuntimeFrames>0){
+      delayedRuntimeFrames--;
+      return new Promise(resolve=>deferredRuntimeResolutions.push(resolve));
+     }
      const succeeded=!nextSendFails;nextSendFails=false;
      return Promise.resolve(succeeded);
     }
@@ -104,6 +109,7 @@ async function main(){
  await fireTimers();
  assert.equal(messages.at(-1).kind,'runtime');
  assert.equal(messages.at(-1).payload.role,'display');
+ assert.equal(messages.at(-1).payload.runtimeSerial,1,'first frame starts a pairing epoch');
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[]);
  const initialDisplayRuntimeCount=messages.length;
  localToyChanged();await fireTimers();
@@ -140,6 +146,20 @@ async function main(){
  localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
   'Display stopping toys must explicitly clear remote projections');
+ // Sends may resolve out of order; late acknowledgments must not revert dedup.
+ delayedRuntimeFrames=2;
+ localToyFrame={activeToys:['turnTimer'],turnTimerProgress:.91};
+ localToyChanged();await fireTimers();
+ const olderRuntimeSerial=messages.at(-1).payload.runtimeSerial;
+ localToyFrame={activeToys:['turnTimer'],turnTimerProgress:.72};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).payload.runtimeSerial,olderRuntimeSerial+1);
+ deferredRuntimeResolutions[1](true);await tick();
+ deferredRuntimeResolutions[0](true);await tick();
+ const afterReorderedAcks=messages.length;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.length,afterReorderedAcks,
+  'late acknowledgment must not mark an old toy snapshot as latest');
  session.callbacks.onApp('controlCommand',{command:'setDisplayInteractions',enabled:true});
  await tick();
  assert.equal(remoteControls.displayInteractionsEnabled,true);
@@ -176,6 +196,27 @@ async function main(){
  await tick();
  assert.equal(messages.length,runtimeCount,'invalid runtime frames are not acknowledged');
  assert.equal(remoteRuntime.lotteryChoiceId,'pyramid-1','invalid frames leave the latest lottery visual intact');
+ // Ignore stale, duplicate and malformed serials without advancing the
+ // visual watermark or acknowledging an out-of-date Controller frame.
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:.41,runtimeSerial:12});
+ assert.equal(remoteRuntime.turnTimerProgress,.41);
+ const beforeOldRuntime=messages.length;
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:.2,runtimeSerial:11});
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:.1,runtimeSerial:12});
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:.9,runtimeSerial:12.5});
+ assert.equal(remoteRuntime.turnTimerProgress,.41);
+ assert.equal(messages.length,beforeOldRuntime,'stale or fractional runtime serials are not echoed');
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:9,runtimeSerial:13});
+ assert.equal(remoteRuntime.turnTimerProgress,.41,'invalid frame cannot advance serial');
+ session.callbacks.onApp('runtimeProposal',{origin:'lightweight-controller',
+  role:'controller',activeToys:['turnTimer'],turnTimerProgress:.37,runtimeSerial:13});
+ assert.equal(remoteRuntime.turnTimerProgress,.37,
+  'a repaired frame with the same serial is still accepted');
 
  documentState.title='Changed locally';
  boardChanged();boardChanged();
@@ -259,6 +300,12 @@ async function main(){
   redSweepY:.2});
  assert.equal(remoteRuntime.turnTimerProgress,.25,
   'Controller ignores its own echoed runtime proposal');
+ controller.callbacks.onApp('runtime',{origin:'display-peer',role:'display',
+  activeToys:['turnTimer'],turnTimerProgress:.67,runtimeSerial:8});
+ controller.callbacks.onApp('runtime',{origin:'display-peer',role:'display',
+  activeToys:['turnTimer'],turnTimerProgress:.22,runtimeSerial:7});
+ assert.equal(remoteRuntime.turnTimerProgress,.67,
+  'Controller rejects delayed Display frames instead of rewinding a timer');
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
  assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
@@ -402,6 +449,10 @@ async function main(){
  controller.callbacks.onApp('seed',{role:'display',state:seed});
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'reconnection reseed unlocks editing');
+ controller.callbacks.onApp('runtime',{origin:'display-peer',role:'display',
+  activeToys:['turnTimer'],turnTimerProgress:.93,runtimeSerial:1});
+ assert.equal(remoteRuntime.turnTimerProgress,.93,
+  'reconnected peer starts a new runtime sequence');
  // Modern Lighthouse supports dynamic role switching. The lightweight
  // board must not continue as an unsynchronized second Controller or Display.
  controller.callbacks.onApp('role',{role:'display'});
