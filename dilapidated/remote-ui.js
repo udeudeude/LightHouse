@@ -26,16 +26,29 @@
   viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
  }
  function syncViewControl(value){
-  if(!value||typeof value!=='object'||
+  if(!value||Object.prototype.toString.call(value)!=='[object Object]'||
      typeof value.displayInteractionsEnabled!=='boolean'||
-     typeof value.displayShapesVisible!=='boolean')return;
+     typeof value.displayShapesVisible!=='boolean')return false;
+  // Never trust a ControlState acknowledgement merely because the packet
+  // decrypted. Invalid or oversized ripple dictionaries must not be stored.
+  var raw=value.rippleLevels,levels=Object.create(null),keys=[],i,key;
+  if(raw!==undefined&&raw!==null){
+   if(Object.prototype.toString.call(raw)!=='[object Object]')return false;
+   keys=Object.keys(raw);
+   if(keys.length>300)return false;
+   for(i=0;i<keys.length;i++){
+    key=keys[i];
+    if(!key||key.length>128||(raw[key]!==1&&raw[key]!==2))return false;
+    levels[key]=raw[key];
+   }
+  }
   viewControl={
    displayInteractionsEnabled:value.displayInteractionsEnabled,
    displayShapesVisible:value.displayShapesVisible,
-   rippleLevels:value.rippleLevels&&typeof value.rippleLevels==='object'?
-    value.rippleLevels:{}
+   rippleLevels:levels
   };
   showCommandControls();
+  return true;
  }
  function showCommandControls(){
   if(!commandBox)return;
@@ -174,6 +187,15 @@
     },
     onApp:function(kind,payload){
      if(active!==session)return;
+     // Modern Lighthouse can change Remote roles mid-session. The
+     // lightweight edition cannot negotiate a safe authoritative handoff.
+     // Fail closed instead of allowing two Controllers or two Displays to
+     // edit independently under the same pairing code.
+     if(kind==='role'&&(payload.role==='display'||payload.role==='controller')){
+      clearSession();
+      notice('Peer changed Remote roles. Disconnect and reconnect with opposite roles. Local board preserved.');
+      return;
+     }
      if(role==='display'){
       if(kind==='hello'&&payload.role==='controller'){
        lastSent=null;outbound('seed');

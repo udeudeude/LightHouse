@@ -190,6 +190,27 @@ async function main(){
   displayInteractionsEnabled:true,displayShapesVisible:false,rippleLevels:{}}});
  assert.match(controls.remoteAllowInput.textContent,/enabled/);
  assert.match(controls.remoteShowShapes.textContent,/hidden/);
+ // Malformed acknowledgements must not speculatively change controls.
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{'piece-1':99}}});
+ assert.match(controls.remoteAllowInput.textContent,/enabled/,
+  'reject an invalid ripple level and preserve the last acknowledged controls');
+ assert.match(controls.remoteShowShapes.textContent,/hidden/);
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:[]}});
+ assert.match(controls.remoteAllowInput.textContent,/enabled/,
+  'reject array-valued ripple maps');
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:
+   Object.fromEntries(Array.from({length:301},(_,i)=>['piece-'+i,1]))}});
+ assert.match(controls.remoteAllowInput.textContent,/enabled/,
+  'reject oversized ripple acknowledgements');
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{'piece-1':2}}});
+ assert.match(controls.remoteAllowInput.textContent,/locked/,
+  'accept a valid update after rejecting malformed acknowledgements');
+ controller.callbacks.onApp('controlState',{role:'display',control:{
+  displayInteractionsEnabled:true,displayShapesVisible:false,rippleLevels:{}}});
  controls.remoteShowShapes.onclick();await tick();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
   {command:'setDisplayShapesVisible',visible:true});
@@ -238,10 +259,27 @@ async function main(){
  controller.callbacks.onApp('seed',{role:'display',state:seed});
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'reconnection reseed unlocks editing');
+ // Modern Lighthouse supports dynamic role switching. The lightweight
+ // board must not continue as an unsynchronized second Controller or Display.
+ controller.callbacks.onApp('role',{role:'display'});
+ assert.equal(controller.disconnected,true,
+  'a peer role transition must close the unsupported live session safely');
+ assert.equal(remotePaired,false,'unsupported role swapping releases local input');
+ assert.equal(root.DilapidatedRemoteUI.active(),false);
+ assert.match(controls.remoteStatus.textContent,/Peer changed Remote roles/);
+ assert.equal(documentState.title,'Authoritative Display',
+  'the local board survives a peer role transition unchanged');
+ assert.equal(controls.remoteControllerControls.style.display,'none');
+ // Explicit reconnect remains possible after the safe role-transition stop.
+ controls.remoteConnect.onclick();
+ const reconnect=sessions.at(-1);
+ reconnect.paired=true;reconnect.callbacks.onStatus('paired');
+ assert.equal(remotePaired,true);
+ assert.equal(remoteControls.displayInteractionsEnabled,false,
+  'Controller must await a fresh Display seed after role-change reconnect');
  controls.remoteDisconnect.onclick();
  assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
- assert.equal(controller.disconnected,true);
- assert.equal(controls.remoteControllerControls.style.display,'none');
- console.log('Dilapidated Remote roles: Table Display and seed-gated Controller state synchronization passed.');
+ assert.equal(reconnect.disconnected,true);
+ console.log('Dilapidated Remote roles: seed-gated Controller, acknowledgments and safe role transitions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
