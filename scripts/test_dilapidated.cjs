@@ -1343,6 +1343,28 @@ assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'authorized Controller edit is available after an authoritative seed');
 remoteBoard.setRemotePaired(false); // switching roles requires explicit disconnect
 remoteBoard.setRemotePaired(true,'display',false);
+// Paired Table Display input locks must not disable local visual-only toys;
+// those timers and faces are independently projected to the Controller.
+const tableBeforeToys=JSON.stringify(exported());
+click('turnTimer');
+assert.ok(remoteBoard.localRuntimeState().activeToys.includes('turnTimer'),
+  'a locked Table Display can start a non-destructive timer');
+click('redSweep');
+assert.ok(remoteBoard.localRuntimeState().activeToys.includes('redSweep'),
+  'a locked Table Display can start its local Red Sweep');
+click('lightLottery');
+assert.ok(remoteBoard.localRuntimeState().activeToys.includes('lightLottery'),
+  'a locked Table Display can run a Light Lottery without board mutation');
+assert.equal(JSON.stringify(exported()),tableBeforeToys,
+  'visual-only toys must not change the authoritative board');
+click('stopLottery');click('stopTurnTimer');click('redSweep');
+assert.deepEqual(Array.from(remoteBoard.localRuntimeState().activeToys),[],
+  'stopping all Display toys emits an empty runtime snapshot');
+click('entropy');
+assert.equal(JSON.stringify(exported()),tableBeforeToys,
+  'a locked table still blocks destructive Entropy Delete');
+assert.equal(remoteBoard.controlState().displayInteractionsEnabled,false,
+  'allowing visual toy controls must not unlock pyramid editing');
 // The real board command adapter must never coerce malformed packets into
 // an input-unlock or an unauthorized visible-state mutation.
 const initialRemoteControl=JSON.stringify(remoteBoard.controlState());
