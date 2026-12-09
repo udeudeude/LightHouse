@@ -1585,6 +1585,7 @@ const asynchronousBefore=JSON.stringify(board());
 const asynchronousExport=exported();
 const delayedOld=JSON.stringify({...asynchronousExport,title:'Late imported file'});
 const lateAfterEdit=delayedFile('late.json',delayedOld);
+assert.match(ui.importStatus.textContent,/Reading late\.json/);
 click('add');
 const editedWhileReading=JSON.stringify(board());
 finishDelayedFile(lateAfterEdit);
