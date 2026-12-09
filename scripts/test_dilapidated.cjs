@@ -1979,8 +1979,15 @@ const backgroundGestureBefore=JSON.stringify(board());
 const backgroundLeft=targetScreen('touch-left');
 events.touchstart(touchTargets([[backgroundLeft.x,backgroundLeft.y]]));
 events.touchmove(touchTargets([[backgroundLeft.x+25,backgroundLeft.y+12]]));
-assert.notEqual(board().shapes[0].x,JSON.parse(backgroundGestureBefore).shapes[0].x,
+// An in-progress drag intentionally has NOT been autosaved yet. Inspect the
+// live Remote board projection, not the previous committed localStorage copy.
+const draggedBeforeSuspend=window.DilapidatedRemoteBoard.exportState().elements[0].position.xMm;
+const committedBeforeDrag=JSON.parse(backgroundGestureBefore).shapes[0].x+
+  (canvas.width/2+JSON.parse(backgroundGestureBefore).ox)/JSON.parse(backgroundGestureBefore).ppm;
+assert.ok(Math.abs(draggedBeforeSuspend-committedBeforeDrag)>1,
  'test must actually displace the touched pyramid before suspension');
+assert.equal(JSON.stringify(board()),backgroundGestureBefore,
+ 'an unfinished drag must not overwrite the committed autosave');
 document.hidden=true;
 events['document:visibilitychange']();
 assert.equal(JSON.stringify(board()),backgroundGestureBefore,
@@ -1995,7 +2002,8 @@ const backgroundRight=targetScreen('touch-right');
 events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y]]));
 events.touchstart(touchTargets([[backgroundRight.x-8,backgroundRight.y],[backgroundRight.x+8,backgroundRight.y]]));
 events.touchmove(touchTargets([[backgroundRight.x+8,backgroundRight.y-8],[backgroundRight.x+8,backgroundRight.y+8]]));
-assert.notEqual(board().shapes[1].angle,JSON.parse(backgroundGestureBefore).shapes[1].angle,
+assert.notEqual(window.DilapidatedRemoteBoard.exportState().elements[1].headingDegrees,
+ JSON.parse(backgroundGestureBefore).shapes[1].angle,
  'test must actually rotate the second pyramid before pagehide');
 events['window:pagehide']();
 assert.equal(JSON.stringify(board()),backgroundGestureBefore,
