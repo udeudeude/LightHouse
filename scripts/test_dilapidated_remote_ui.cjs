@@ -372,7 +372,16 @@ async function main(){
   activeToys:['turnTimer'],turnTimerProgress:.22,runtimeSerial:7});
  assert.equal(remoteRuntime.turnTimerProgress,.67,
   'Controller rejects delayed Display frames instead of rewinding a timer');
- assert.equal(documentState.title,'Authoritative Display');
+ // Late responses to an earlier hello retry are not new authorities: they
+ // must not erase an unsent local gesture after the first valid seed.
+ documentState.title='Local gesture after seed';
+ controller.callbacks.onApp('seed',{role:'display',state:seed});
+ assert.equal(documentState.title,'Local gesture after seed',
+  'a delayed duplicate seed cannot overwrite Controller edits');
+ controller.callbacks.onApp('state',{role:'display',state:seed});
+ assert.equal(documentState.title,'Authoritative Display',
+  'normal ongoing Display states remain authoritative');
+
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
  assert.equal(messages.length,beforeSeed+1,'seed is not echoed as a proposal');
  assert.equal(timers.size,1,'successful seed cancels hello retry, leaving only toy projection');
