@@ -225,10 +225,12 @@ function resumeToyAnimation(){
  draw();
 }
 if(document.addEventListener)document.addEventListener('visibilitychange',function(){
- if(document.hidden)suspendToyAnimation();else resumeToyAnimation();
+ // A hidden Safari tab may not dispatch touchcancel or blur. Never allow a
+ // half-finished move/rotation to survive suspension and later autosave.
+ if(document.hidden){cancelGesture();suspendToyAnimation();}else resumeToyAnimation();
 },false);
 if(window.addEventListener){
- window.addEventListener('pagehide',suspendToyAnimation,false);
+ window.addEventListener('pagehide',function(){cancelGesture();suspendToyAnimation();},false);
  window.addEventListener('pageshow',resumeToyAnimation,false);
 }
 function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim;
