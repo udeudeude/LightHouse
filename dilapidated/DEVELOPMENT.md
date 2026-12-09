@@ -1,5 +1,10 @@
 # Dilapidated Lighthouse: finite development checklist
 
+## Remote broker liveness hardening, December 9, 2026 (proposed)
+
+- [ ] **Detect stale WebSocket connections.** The lightweight MQTT transport now bounds both the initial broker subscription handshake and each PINGREQ/PINGRESP round trip to 15 seconds. A vanished connection must close, release timers, notify the encrypted Remote session, and permit its existing exponential reconnect loop; valid PINGRESP cancels the deadline, malformed replies do not. Added deterministic socket tests for silent handshake loss, malformed PINGRESP, stalled keepalive, cancellation and cleanup. **Not integrated:** require latest-head tests, modern Chromium/WebKit publishing, Android, iOS, merge and deployed public probe. This is network resilience rather than proof of any physical iPad or live relay pairing. Modern Lighthouse and Abandoned Lighthouse unchanged.
+- [ ] **List 1 continues.** Real-device interoperability, older Safari measurement, geometry and gesture parity, migration, controls and responsive testing remain feasible and unfinished. Do not create List 2 or stop the recurring work yet.
+
 ## Current integration, December 9, 2026
 
 - [x] **[#126](https://github.com/udeudeude/LightHouse/pull/126) merged** at `c8169ec61c3847d5f2446caa65eff1da0e55d4b3`, after latest-head [CI](https://github.com/udeudeude/LightHouse/actions/runs/48228544618), [staged Chromium/WebKit publishing](https://github.com/udeudeude/LightHouse/actions/runs/48228544543), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48228544513) and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48228544619) succeeded. Bidirectional transient lightweight toy sharing is integrated in code. [Main-branch publishing run 48234518407](https://github.com/udeudeude/LightHouse/actions/runs/48234518407) **succeeded**, including the GitHub Pages deployment, Chromium/WebKit playable-board checks and the post-deployment public playable-board probe. No physical pairing acceptance is implied.
