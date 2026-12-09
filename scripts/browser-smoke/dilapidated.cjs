@@ -362,6 +362,9 @@ async function run(name,engine,origin){
       }));
     });
     if(!calibrationBaseline.length)throw Error('Missing physical calibration test piece');
+    const originalCalibration=Number(await page.locator('#ppm').inputValue());
+    if(!Number.isFinite(originalCalibration)||originalCalibration<=0)
+      throw Error('Invalid initial physical calibration');
     async function assertPhysicalCalibration(label){
       const elements=await page.evaluate(()=>
         window.DilapidatedRemoteBoard.exportState().elements);
@@ -403,6 +406,16 @@ async function run(name,engine,origin){
     if(Number(await page.locator('#ppm').inputValue())!==6.5)
       throw Error('Physical calibration did not survive a full reload');
     await assertPhysicalCalibration('calibrated full reload');
+    // The next tests exercise gestures on their existing default-screen
+    // fixtures. Restoring their original display calibration is essential:
+    // preserving physical coordinates legitimately shifts the logical origin
+    // toward the edge of the 414-pixel browser viewport at 6.5 ppm.
+    // An otherwise valid loop would start outside the canvas.
+    await page.locator('#ppm').evaluate((el,value)=>{
+      el.value=String(value);
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    },originalCalibration);
+    await assertPhysicalCalibration('original calibration restored');
     // Browser-level one-finger encirclement, separate from ordinary dragging.
     await page.locator('#menu').click();
     if(await page.locator('#zendoLayer').isVisible())
