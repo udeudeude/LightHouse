@@ -1132,11 +1132,17 @@ async function run(name,engine,origin){
         const b=state(),p=b.shapes[index];
         return [c.width/2+b.ox+p.x*b.ppm,c.height/2+b.oy+p.y*b.ppm];
       };
+      let lastChangedContacts=[];
       function fire(name,points){
         const e=new Event(name,{bubbles:true,cancelable:true});
         const contacts=points.map(p=>({clientX:p[0],clientY:p[1]}));
+        if(contacts.length)lastChangedContacts=contacts;
         Object.defineProperty(e,'touches',{value:contacts});
-        Object.defineProperty(e,'changedTouches',{value:contacts});
+        // Real touchend has zero active touches and the released contacts
+        // in changedTouches. Without them, the app never commits the gesture.
+        Object.defineProperty(e,'changedTouches',{
+          value:contacts.length?contacts:lastChangedContacts
+        });
         c.dispatchEvent(e);
       }
       const a=pos(0),b=pos(1);
