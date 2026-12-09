@@ -1,5 +1,10 @@
 # Dilapidated Lighthouse: physical older-device acceptance
 
+## Toy message ordering during relay disruption (not physically tested)
+
+With a paired lightweight Controller and Table Display, run both a ten-second Turn Timer and Red Sweep. Generate rapid successive toy changes, roll several sets of dice, then stop the toys. Intentionally interrupt and resume Wi-Fi during an active timer, allowing queued messages to catch up. The receiving screen must not jump backward to an older timer value or resurrect an already cleared toy after a newer frame has arrived. Repeat in the reverse direction, then disconnect and reconnect to obtain a fresh authoritative seed: new frames must display even though their sequence starts again at one. Test a modern Controller separately; legacy frames without lightweight sequence numbers remain compatible but do not receive strict ordering guarantees. Observe the actual device, operating system, Safari version, visual latency, dropped frames, and any memory-related reloads; network simulation and automated WebKit checks do not substitute for physical evidence.
+
+
 **Status: NOT TESTED on target older iPads.** Browser automation in current Chromium and WebKit does not establish compatibility with Safari 9, 12 or 15. Record the actual device model, iOS version, Safari version, orientation and date for each run; do not interpret missing evidence as a pass.
 
 ## Bidirectional lightweight toy projections (not physically tested)
