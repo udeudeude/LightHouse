@@ -714,6 +714,7 @@ E('importFile').onchange=function(){
  if(typeof FileReader==='undefined'){
   E('importStatus').textContent='This browser cannot open local files. Use Paste Lighthouse board JSON instead.';return;
  }
+ E('importStatus').textContent='Reading '+file.name+'...';
  var reader=new FileReader();
  reader.onload=function(){
   if(serial!==fileImportSerial)return;
