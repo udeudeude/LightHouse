@@ -14,7 +14,8 @@
   input=document.getElementById('remoteCode'),
   roleInput=document.getElementById('remoteRole');
  if(!board||!remote||!status||!button||!stop||!input||!roleInput)return;
- var active=null,role='display',seeded=false,scheduled=null,lastSent=null;
+ var active=null,role='display',seeded=false,scheduled=null,lastSent=null,
+  scheduledRuntime=null,lastRuntimeSent=null;
  var commandBox=document.getElementById('remoteControllerControls');
  var allowInput=document.getElementById('remoteAllowInput');
  var showShapes=document.getElementById('remoteShowShapes');
@@ -97,6 +98,7 @@
  function notice(message){status.textContent=message;}
  function cancelPublish(){
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
+  if(scheduledRuntime!==null){clearTimeout(scheduledRuntime);scheduledRuntime=null;}
  }
  function outbound(kind){
   var session=active;
@@ -120,6 +122,34 @@
    else notice('Remote could not send board state. Check connection.');
   },function(){if(active===session)notice('Remote board delivery failed.');});
  }
+ // The lightweight Controller owns its local toy clock. Publish only two
+ // ephemeral, bounded visual fields, never saved board data. Coalesce ticks
+ // to avoid flooding the encrypted relay and older Safari repaint pipeline.
+ function outboundRuntime(){
+  var session=active;
+  if(role!=='controller'||!seeded||!session||!session.connected()||
+     !board.localRuntimeState)return;
+  var frame=board.localRuntimeState();
+  if(!frame||Object.prototype.toString.call(frame.activeToys)!=='[object Array]')return;
+  var snapshot=JSON.stringify(frame);
+  if(snapshot===lastRuntimeSent)return;
+  var payload={role:'controller',origin:session.clientId,
+   activeToys:frame.activeToys};
+  if(frame.turnTimerProgress!==undefined)payload.turnTimerProgress=frame.turnTimerProgress;
+  if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
+  session.sendApp('runtimeProposal',payload).then(function(sent){
+   if(active!==session)return;
+   if(sent)lastRuntimeSent=snapshot;
+   else notice('Remote toy visual could not be delivered.');
+  },function(){if(active===session)notice('Remote toy visual delivery failed.');});
+ }
+ function runtimeChanged(){
+  if(role!=='controller'||!active||!active.connected()||!seeded||
+     scheduledRuntime!==null)return;
+  scheduledRuntime=setTimeout(function(){
+   scheduledRuntime=null;outboundRuntime();
+  },180);
+ }
  function changed(){
   if(!active||!active.connected()||(role==='controller'&&!seeded))return;
   if(scheduled!==null)return;
@@ -128,7 +158,7 @@
   },80);
  }
  function clearSession(){
-  cancelPublish();lastSent=null;seeded=false;resetViewControl();
+  cancelPublish();lastSent=null;lastRuntimeSent=null;seeded=false;resetViewControl();
   if(board.clearRemoteRuntime)board.clearRemoteRuntime();
   board.setRemotePaired(false);
   var old=active;active=null;showCommandControls();
@@ -161,7 +191,7 @@
     onStatus:function(value){
      if(active!==session)return;
      if(value!=='paired'){
-      seeded=false;cancelPublish();lastSent=null;resetViewControl();
+      seeded=false;cancelPublish();lastSent=null;lastRuntimeSent=null;resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
      }
@@ -225,7 +255,8 @@
        board.setRemotePaired(true,'controller',true);
        showCommandControls();
        lastSent=JSON.stringify(board.exportState());
-       notice('Controller connected. Changes are sent to the Table Display.');
+       notice('Controller connected. Changes and timer/sweep visuals are sent to the Table Display.');
+       runtimeChanged();
       }else if(kind==='controlState'&&payload.role==='display'){
        syncViewControl(payload.control);
       }else if(kind==='runtime'&&seeded&&board.applyRuntime){
@@ -236,7 +267,7 @@
       }
      }
      if(kind==='disconnect'){
-      seeded=false;cancelPublish();lastSent=null;resetViewControl();
+      seeded=false;cancelPublish();lastSent=null;lastRuntimeSent=null;resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'
@@ -255,6 +286,7 @@
  button.onclick=connect;
  stop.onclick=function(){clearSession();notice('Remote disconnected.');};
  board.onChange(changed);
+ if(board.onRuntimeChange)board.onRuntimeChange(runtimeChanged);
  if(!root.DilapidatedRemoteWire||!root.DilapidatedRemoteWire.supported())
   notice('Remote requires browser Web Crypto. Older Safari may not support it.');
  root.DilapidatedRemoteUI={
