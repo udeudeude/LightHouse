@@ -239,8 +239,8 @@ if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-to
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
 refreshToys();if(toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToyRuntime();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
 }
-// Display and Controller may both have local toy clocks. Never let a
-// received runtime projection replace the receiver's own visual progress.
+// Display and Controller may both have local toy clocks. A received
+// runtime projection must not replace the receiver's own visual progress.
 function drawLotteryRing(id,age,isRemote,showChoosing){
  if(!id||!toyPiece(id)||(age===null&&!showChoosing))return;
  var a=toyPiece(id),progress=age===null?0:Math.max(0,Math.min(1,age));
