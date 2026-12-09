@@ -1,5 +1,10 @@
 # Dilapidated Lighthouse: finite development checklist
 
+## Multiple Remote Controller safety, December 9, 2026 (proposed)
+
+- [ ] **Reject unsupported modern multiple-Controller mode.** The lightweight Remote UI now handles the authenticated `onMulti` callback emitted either when a third participant arrives on the pairing topic or when modern Lighthouse announces multi-controller mode. It safely disconnects instead of silently accepting unarbitrated Controller proposals, releases stale locks, clears pending seed and toy timers, preserves the local board, and shows an actionable status. Deterministic UI tests exercise Controller and Table Display roles, stale callbacks, preserved state, and clean reconnect. **Pending:** latest-head continuous integration, Chromium/WebKit gate, platform checks, merge, deployed acceptance and physical 3-device test. Modern and Abandoned Lighthouse source unchanged.
+- [ ] Other feasible List 1 including multi-controller full parity, live interoperability, geometry, gestures, migration, older Safari and responsive layout remains unfinished. No List 2 or pause yet.
+
 ## Remote broker liveness hardening, December 9, 2026 (proposed)
 
 - [ ] **Detect stale WebSocket connections.** The lightweight MQTT transport now bounds both the initial broker subscription handshake and each PINGREQ/PINGRESP round trip to 15 seconds. A vanished connection must close, release timers, notify the encrypted Remote session, and permit its existing exponential reconnect loop; valid PINGRESP cancels the deadline, malformed replies do not. Added deterministic socket tests for silent handshake loss, malformed PINGRESP, stalled keepalive, cancellation and cleanup. **Not integrated:** require latest-head tests, modern Chromium/WebKit publishing, Android, iOS, merge and deployed public probe. This is network resilience rather than proof of any physical iPad or live relay pairing. Modern Lighthouse and Abandoned Lighthouse unchanged.
