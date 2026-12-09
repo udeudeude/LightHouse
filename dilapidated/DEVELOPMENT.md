@@ -1,3 +1,12 @@
+## List 1 session: ordered Remote packets on historical Safari, December 9, 2026 (18:20 Eastern)
+
+- [x] **Repository and open issue inspection:** #147's exact-head CI, browser, Android and iOS checks passed and [#147](https://github.com/udeudeude/LightHouse/pull/147) merged at `643a34c`; no open standalone GitHub issues were returned. Historical #81 merged; #82 was superseded by merged #83.
+- [x] **Older-Safari Remote reliability improvement proposed:** Unlike ArrayBuffer packets, Safari's Blob WebSocket packets need asynchronous FileReader conversion. Previously each Blob started an independent read, allowing a later frame to overtake a control/board frame, which the Remote session's sequence-number replay protection would then discard. `dilapidated/remote-relay.js` now serializes Blob and ArrayBuffer packet processing in arrival order and caps retained inbound data to four mebibytes (fail/reconnect rather than accumulate unbounded Blobs).
+- [x] **New deterministic regression tests written:** `scripts/test_dilapidated_remote_relay.cjs` simulates a pending Blob preceding an ArrayBuffer, two successive Blobs, and a failed Blob read followed by a valid packet. Tests target the actual relay transport, not a mocked board.
+- [ ] **Verification gates:** These commits need fresh exact-head Node/CI and browser results, and merge plus independent main-branch deployment. Old iPad/old Safari, real network broker, physical calibration, and live Remote interoperability remain unverified.
+- [ ] **[#146](https://github.com/udeudeude/LightHouse/pull/146) integration:** Existing head `e92e422` passed tests but was behind protected main. A merge-parent refresh at `e864c4a` includes #147's changes; exact-head CI and platform workflows must finish before #146 merges. Do not bypass branch protections.
+- [ ] **Remaining work:** Continue other List 1 parity, optimization, and deployed/browser checks; this session does not justify List 2 or pausing hourly development.
+
 ## List 1 active session: imported piece identity and backup fidelity, December 9, 2026 (17:15 Eastern)
 
 - [x] **Step 1 integration confirmed from GitHub:** [#81](https://github.com/udeudeude/LightHouse/pull/81) is merged. [#82](https://github.com/udeudeude/LightHouse/pull/82) was closed without merge after its replacement [#83](https://github.com/udeudeude/LightHouse/pull/83) merged; do not reopen or duplicate it.
