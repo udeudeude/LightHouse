@@ -1307,6 +1307,30 @@ assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'authorized Controller edit is available after an authoritative seed');
 remoteBoard.setRemotePaired(false); // switching roles requires explicit disconnect
 remoteBoard.setRemotePaired(true,'display',false);
+// The real board command adapter must never coerce malformed packets into
+// an input-unlock or an unauthorized visible-state mutation.
+const initialRemoteControl=JSON.stringify(remoteBoard.controlState());
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayInteractions',enabled:'true'}),false);
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayShapesVisible',visible:null}),false);
+assert.equal(remoteBoard.applyControlCommand({command:'setRipple',elementId:'missing',level:1}),false);
+assert.equal(remoteBoard.applyControlCommand({command:'setRipple',elementId:'x'.repeat(129),level:1}),false);
+assert.equal(remoteBoard.applyControlCommand({command:'setRipple',elementId:exported().elements[0].id,level:99}),false);
+assert.equal(remoteBoard.applyControlCommand({command:'clearRipples',enabled:false,visible:1}),true,
+  'known valid commands may contain ignored extra metadata');
+assert.equal(JSON.stringify(remoteBoard.controlState()),initialRemoteControl,
+  'rejected commands never alter display authority or ripple state');
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayShapesVisible',visible:false}),true);
+assert.equal(remoteBoard.controlState().displayShapesVisible,false);
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayShapesVisible',visible:true}),true);
+const rippleId=exported().elements[0].id;
+assert.equal(remoteBoard.applyControlCommand({command:'setRipple',elementId:rippleId,level:2}),true);
+assert.equal(remoteBoard.controlState().rippleLevels[rippleId],2);
+assert.equal(remoteBoard.applyControlCommand({command:'setRipple',elementId:rippleId,level:0}),true);
+assert.equal(remoteBoard.controlState().rippleLevels[rippleId],undefined);
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayInteractions',enabled:true}),true);
+assert.equal(remoteBoard.controlState().displayInteractionsEnabled,true);
+assert.equal(remoteBoard.applyControlCommand({command:'setDisplayInteractions',enabled:false}),true);
+assert.equal(remoteBoard.controlState().displayInteractionsEnabled,false);
 click('clear');
 assert.equal(exported().elements.length,lockedBoard.elements.length+1,
   'locked Table Display cannot clear the authoritative board via the menu');
