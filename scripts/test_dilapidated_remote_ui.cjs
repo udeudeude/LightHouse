@@ -340,14 +340,18 @@ async function main(){
  assert.equal(messages.at(-1).kind,'hello');
  assert.equal(messages.at(-1).payload.role,'controller');
  const beforeSeed=messages.length;
+ assert.equal(timers.size,1,'Controller schedules another seed request while awaiting its board');
  documentState.title='Unsynced local state';
  boardChanged();await fireTimers();
- assert.equal(messages.length,beforeSeed,'Controller must not send unsynchronized proposals');
+ assert.equal(messages.length,beforeSeed+1,'unsynchronized Controller only retries hello, never proposes its old board');
+ assert.equal(messages.at(-1).kind,'hello','lost MQTT seed is requested again');
+ assert.equal(messages.at(-1).payload.role,'controller');
  controller.callbacks.onApp('seed',{role:'controller',state:proposal});
  assert.equal(remoteControls.displayInteractionsEnabled,false,'wrong-role seed ignored');
  controller.callbacks.onApp('seed',{role:'display',state:{bad:true}});
  assert.match(controls.remoteStatus.textContent,/board rejected/);
  assert.equal(remoteControls.displayInteractionsEnabled,false);
+ assert.equal(timers.size,1,'invalid seeds must not stop the seed-request retry');
  const seed={format:'lighthouse-board',version:4,title:'Authoritative Display',
   elements:[],structures:[]};
  // Ignore runtime prior to a validated authoritative seed.
@@ -370,8 +374,12 @@ async function main(){
   'Controller rejects delayed Display frames instead of rewinding a timer');
  assert.equal(documentState.title,'Authoritative Display');
  assert.equal(remoteControls.displayInteractionsEnabled,true,'seed unlocks Controller');
- assert.equal(messages.length,beforeSeed,'seed is not echoed as a proposal');
+ assert.equal(messages.length,beforeSeed+1,'seed is not echoed as a proposal');
+ assert.equal(timers.size,1,'successful seed cancels hello retry, leaving only toy projection');
+ const helloAfterSeed=messages.filter(m=>m.kind==='hello').length;
  await fireTimers();
+ assert.equal(messages.filter(m=>m.kind==='hello').length,helloAfterSeed,
+  'no more hello requests after valid authoritative seed');
  assert.equal(messages.at(-1).kind,'runtimeProposal',
   'Controller announces its local toy state only after Display seed');
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[]);
@@ -536,6 +544,7 @@ async function main(){
  controls.remoteDisconnect.onclick();
  assert.equal(remotePaired,false,'explicit disconnect releases Controller input');
  assert.equal(reconnect.disconnected,true);
- console.log('Dilapidated Remote roles: seed-gated Controller, resilient board delivery and safe role transitions passed.');
+ assert.equal(timers.size,0,'manual disconnect cancels pending seed requests');
+ console.log('Dilapidated Remote roles: persistent seed requests, resilient board delivery and safe role transitions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
