@@ -64,6 +64,23 @@ let app=launch({[primary]:original,[previous]:backup});
 assert.equal(app.ui.recoveryPanel.style.display,'none');
 assert.equal(app.saved[primary],original);
 assert.equal(app.ui.saveWarning.style.display,'none');
+// Startup first loads a saved board while canvas dimensions are still zero.
+// Keep the old origin until initial sizing, then reanchor it to current
+// viewport dimensions without rewriting the original backup.
+const landscapeSnapshot=JSON.parse(original);
+landscapeSnapshot.viewportWidth=700;
+landscapeSnapshot.viewportHeight=360;
+app=launch({[primary]:JSON.stringify(landscapeSnapshot)});
+assert.equal(JSON.parse(app.saved[primary]).viewportWidth,700,
+  'initial loading should preserve the original viewport until the first update');
+app.click('export');
+const resumed=JSON.parse(app.prompts[app.prompts.length-1].value);
+assert.ok(Math.abs(resumed.elements[0].position.xMm-87.5)<1e-7,
+  'startup must preserve the old landscape physical x-coordinate');
+assert.ok(Math.abs(resumed.elements[0].position.yMm-45)<1e-7,
+  'startup must preserve the old landscape physical y-coordinate');
+assert.equal(JSON.parse(app.saved[primary]).viewportWidth,320,
+  'the first explicit update may persist the corrected current viewport');
 // Invalid current data must remain intact, even if the board is edited.
 const bad='{"shapes":[{"size":"not-a-number"}]}';
 app=launch({[primary]:bad,[previous]:backup});

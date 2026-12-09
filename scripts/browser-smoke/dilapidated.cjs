@@ -128,6 +128,32 @@ async function run(name,engine,origin){
     keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(Math.abs(keyBoard.shapes[0].x)>.001)
       throw Error('Keyboard Undo did not restore the original pyramid location');
+    // A portable board must have the same physical millimeter positions
+    // after an orientation change, Safari viewport-height change, and
+    // loading a snapshot that was recorded for a different viewport.
+    const physicalBefore=await page.evaluate(()=>({
+      position:window.DilapidatedRemoteBoard.exportState().elements[0].position,
+      snapshot:localStorage.getItem('dilapidated-lighthouse-v1')
+    }));
+    await page.setViewportSize({width:896,height:414});
+    const physicalLandscape=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.exportState().elements[0].position);
+    await page.setViewportSize({width:896,height:380});
+    await page.evaluate(snapshot=>{
+      localStorage.setItem('dilapidated-lighthouse-v1',snapshot);
+      document.getElementById('load').click();
+    },physicalBefore.snapshot);
+    const physicalReloaded=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.exportState().elements[0].position);
+    await page.setViewportSize({width:414,height:896});
+    const physicalPortrait=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.exportState().elements[0].position);
+    for(const [label,position] of [
+      ['landscape',physicalLandscape],['restored',physicalReloaded],
+      ['portrait',physicalPortrait]
+    ])for(const axis of ['xMm','yMm'])
+      if(Math.abs(position[axis]-physicalBefore.position[axis])>0.001)
+        throw Error('Pyramid '+axis+' shifted after '+label+' viewport change');
     // Exercise the actual playable-board Remote adapter, not a stub:
     // valid Controller proposals must move a physical piece in one Undo step,
     // while malformed proposals must leave local data untouched.
