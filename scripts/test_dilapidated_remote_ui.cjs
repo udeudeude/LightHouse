@@ -134,7 +134,7 @@ async function main(){
   turnTimerProgress:900});
  await tick();
  assert.equal(messages.length,runtimeCount,'invalid runtime frames are not acknowledged');
- assert.equal(remoteRuntime.turnTimerProgress,.5,'invalid frames leave the last visual intact');
+ assert.equal(remoteRuntime.lotteryChoiceId,'pyramid-1','invalid frames leave the latest lottery visual intact');
 
  documentState.title='Changed locally';
  boardChanged();boardChanged();
