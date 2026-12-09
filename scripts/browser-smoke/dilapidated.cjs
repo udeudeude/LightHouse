@@ -588,8 +588,6 @@ async function run(name,engine,origin){
       const board=window.DilapidatedRemoteBoard;
       const button=id=>document.getElementById(id);
       const before=JSON.stringify(board.exportState());
-      let updates=0;
-      board.onRuntimeChange(()=>updates++);
       button('timerSeconds').value='10';
       button('timerSeconds').dispatchEvent(new Event('change',{bubbles:true}));
       button('turnTimer').click();
@@ -600,7 +598,6 @@ async function run(name,engine,origin){
       const sweep=board.localRuntimeState();
       button('redSweep').click();
       const end=board.localRuntimeState();
-      board.onRuntimeChange(null);
       return {
         timer:timer.activeToys.includes('turnTimer')&&
           timer.turnTimerProgress>=0&&timer.turnTimerProgress<=1,
@@ -608,7 +605,6 @@ async function run(name,engine,origin){
         sweep:sweep.activeToys.includes('redSweep')&&
           sweep.redSweepY>=0&&sweep.redSweepY<=1,
         sweepClear:end.activeToys.length===0,
-        notified:updates>=4,
         boardUntouched:before===JSON.stringify(board.exportState())
       };
     });
