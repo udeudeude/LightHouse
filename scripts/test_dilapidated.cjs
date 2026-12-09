@@ -689,21 +689,55 @@ assert.equal(exported().title,preZendo.title,
   'Undo should restore the board before importing Zendo stones');
 assert.ok(html.includes('src="zendo-stones.js"'));
 // Calibration is device-scoped rather than overwritten by legacy board backups.
+// Changing the display's pixels/mm must never mutate the portable board.
+const physicalBeforeCalibration=exported().elements.map(element=>({
+  id:element.id,x:element.position.xMm,y:element.position.yMm,
+  heading:element.headingDegrees
+}));
+const oldCalibrationSnapshot=JSON.stringify(board());
+function assertCalibrationPreservesPositions(label) {
+  const elements=exported().elements;
+  assert.equal(elements.length,physicalBeforeCalibration.length,label+' element count');
+  for(let i=0;i<elements.length;i++){
+    const expected=physicalBeforeCalibration[i],actual=elements[i];
+    assert.equal(actual.id,expected.id,label+' identifier');
+    assert.ok(Math.abs(actual.position.xMm-expected.x)<1e-8,label+' xMm '+i);
+    assert.ok(Math.abs(actual.position.yMm-expected.y)<1e-8,label+' yMm '+i);
+    assert.equal(actual.headingDegrees,expected.heading,label+' heading');
+  }
+}
 ui.ppmSlider.value='6.5';
 ui.ppmSlider.oninput();
+assertCalibrationPreservesPositions('fine slider calibration');
 assert.equal(saved['dilapidated-display-ppm-v1'],'6.5',
   'manual physical calibration must persist separately from a board');
 assert.equal(ui.rulerReference.style.width,'325px',
   'ruler must accurately represent 50 millimeters at 6.5 logical pixels/mm');
 assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
   'numeric and fine calibration controls must stay synchronized');
+// Reload a prior autosave made with a different pixels/mm value.
+saved['dilapidated-lighthouse-v1']=oldCalibrationSnapshot;
+click('load');
+assertCalibrationPreservesPositions('cross-calibration autosave restoration');
+ui.ppm.value='7.25';ui.ppm.onchange();
+assertCalibrationPreservesPositions('numeric display calibration');
+ui.ppmSlider.value='6.5';ui.ppmSlider.oninput();
+assertCalibrationPreservesPositions('return calibration');
 const otherCalibration=JSON.parse(saved['dilapidated-lighthouse-v1']);
-otherCalibration.ppm=3.1;
+const sourcePpm=otherCalibration.ppm,legacyPpm=3.1;
+const sourceWidth=otherCalibration.viewportWidth||canvas.width;
+const sourceHeight=otherCalibration.viewportHeight||canvas.height;
+// A coherent older-calibration snapshot has pixel offsets at that scale.
+otherCalibration.ox=(sourceWidth/2+otherCalibration.ox)*legacyPpm/sourcePpm-sourceWidth/2;
+otherCalibration.oy=(sourceHeight/2+otherCalibration.oy)*legacyPpm/sourcePpm-sourceHeight/2;
+otherCalibration.ppm=legacyPpm;
 saved['dilapidated-lighthouse-v1']=JSON.stringify(otherCalibration);
 click('load');
+assertCalibrationPreservesPositions('previous device calibration snapshot');
 assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
   'loading a board must not overwrite device physical calibration');
 click('auto');
+assertCalibrationPreservesPositions('iPad preset calibration');
 assert.ok(Math.abs(Number(saved['dilapidated-display-ppm-v1'])-132/25.4)<1e-10,
   'explicit iPad 2 calibration must persist');
 // Draw a conservative, closed one-finger loop around an upright piece.
@@ -1513,6 +1547,14 @@ click('load');
 assertPhysicalPositions('reload saved portrait board in landscape');
 assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportWidth,700);
 assert.equal(JSON.parse(saved['dilapidated-lighthouse-v1']).viewportHeight,320);
+// Combine cross-viewport recovery with a new device calibration. Both
+// transformations must preserve the same physical origin, irrespective
+// of the order in which they occur.
+ui.ppm.value='7.5';ui.ppm.onchange();
+assertPhysicalPositions('calibration after landscape restore');
+saved['dilapidated-lighthouse-v1']=originalAutosave;
+click('load');
+assertPhysicalPositions('portrait snapshot at new calibration in landscape');
 window.innerWidth=320;window.innerHeight=480;
 events['window:resize']();
 assertPhysicalPositions('return to portrait');
