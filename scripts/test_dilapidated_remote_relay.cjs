@@ -163,4 +163,18 @@ assert.equal(fourth.readyState,3,'missing PINGRESP forcibly retires stale socket
 assert.equal(states.at(-1),'network error');
 assert.equal(timers.size,0,'failure cancels keepalive interval');
 assert.equal(timeouts.size,0,'failure cancels ping watchdog');
+// A stalled FileReader must not pin arbitrarily many inbound Blobs on an
+// older tablet; retire the connection and let Remote reconnect safely.
+const overloaded=relay.connect(topic,{onStatus(value){states.push(value);}});
+const fifth=sentSockets.at(-1);
+fifth.open();
+fifth.receive([0x20,0x02,0,0]);
+fifth.receive([0x90,0x03,0,1,1]);
+assert.equal(overloaded.connected(),true);
+for(let i=0;i<5;i++)fifth.onmessage({data:{size:900000,bytes:[]}});
+assert.equal(overloaded.connected(),false,'buffered input has a finite cap');
+assert.equal(fifth.readyState,3,'oversized inbound backlog closes the connection');
+assert.equal(states.at(-1),'network overload');
+assert.equal(timers.size,0,'overload closes ping interval');
+assert.equal(timeouts.size,0,'overload clears handshake timeout');
 console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
