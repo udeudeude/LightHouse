@@ -134,7 +134,7 @@
   // an ordered queue, a later packet can overtake an earlier one, causing
   // Remote replay protection to discard a legitimate control/board message.
   // Bound buffered data to avoid retaining unbounded Blobs on small iPads.
-  var incoming=[],bufferedBytes=0,readingBlob=false,maxBuffered=4*maximum;
+  var incoming=[],bufferedBytes=0,readingBlob=false,maxBuffered=4*maximum,maxQueuedPackets=128;
   function drainIncoming(){
    if(closed||readingBlob)return;
    while(incoming.length&&!closed){
@@ -173,7 +173,7 @@
     root.FileReader&&data&&typeof data.size==='number'?data.size:-1;
    if(!isFinite(size)||size<0)return;
    if(size>maximum+1024){fail('protocol error');return;}
-   if(bufferedBytes+size>maxBuffered){fail('network overload');return;}
+   if(bufferedBytes+size>maxBuffered||incoming.length>=maxQueuedPackets){fail('network overload');return;}
    incoming.push({data:data,size:size});bufferedBytes+=size;
    drainIncoming();
   };
