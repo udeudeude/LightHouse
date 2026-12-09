@@ -1800,4 +1800,88 @@ assert.equal(JSON.stringify(board()),beforeTwoFingerPan,
   'ending a two-finger gesture must not preserve a stale double-tap window');
 console.log('Dilapidated Lighthouse: completed and canceled gestures invalidate pending double taps.');
 
+// Remote board changes used to fire from button handlers, but NOT from
+// completed mouse drags, Shift-rotations or two-finger gestures. The pointer
+// pipeline paints and saves directly, bypassing update()/onChange entirely.
+const remoteGestureFixture=JSON.stringify({shapes:[{
+  id:'remote-gesture-piece',x:0,y:0,size:0,angle:0,outline:false,
+  flat:false,group:null,kind:'pyramid',face:'triangle',groupKind:'nest'
+}],grid:'none',snap:false,ox:0,oy:0,title:'Remote pointer publication'});
+ui.importFile.files=[{name:'remote-gesture.json',size:remoteGestureFixture.length,
+  contents:remoteGestureFixture}];
+ui.importFile.onchange();
+if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
+const remoteBridge=window.DilapidatedRemoteBoard, remotePublications=[];
+remoteBridge.onChange(() => remotePublications.push(JSON.stringify(remoteBridge.exportState())));
+advanceToys(600);
+function remoteScreenPosition(){
+  const state=board(),item=state.shapes[0];
+  return {x:canvas.width/2+state.ox+item.x*state.ppm,
+    y:canvas.height/2+state.oy+item.y*state.ppm};
+}
+let remoteAt=remoteScreenPosition();
+canvas.onmousedown({clientX:remoteAt.x,clientY:remoteAt.y});
+window.onmouseup({clientX:remoteAt.x,clientY:remoteAt.y});
+assert.equal(remotePublications.length,0,'selection-only tap must not publish board');
+canvas.onmousedown({clientX:remoteAt.x,clientY:remoteAt.y});
+window.onmousemove({clientX:remoteAt.x+24,clientY:remoteAt.y});
+window.onmouseup({clientX:remoteAt.x+24,clientY:remoteAt.y});
+assert.equal(remotePublications.length,1,'committed drag must notify Remote once');
+assert.equal(remotePublications[0],JSON.stringify(remoteBridge.exportState()),
+  'Remote publication must contain the committed dragged position');
+remotePublications.length=0;
+remoteAt=remoteScreenPosition();
+const beforeRemoteCancel=JSON.stringify(board());
+canvas.onmousedown({clientX:remoteAt.x,clientY:remoteAt.y});
+window.onmousemove({clientX:remoteAt.x+18,clientY:remoteAt.y});
+events['window:blur']();
+window.onmouseup({clientX:remoteAt.x+18,clientY:remoteAt.y});
+assert.equal(JSON.stringify(board()),beforeRemoteCancel,'canceled Remote drag must roll back');
+assert.equal(remotePublications.length,0,
+  'canceled in-progress drag must not publish a transient board');
+remoteAt=remoteScreenPosition();
+canvas.onmousedown({clientX:remoteAt.x,clientY:remoteAt.y,shiftKey:true});
+window.onmousemove({clientX:remoteAt.x,clientY:remoteAt.y+21});
+window.onmouseup({clientX:remoteAt.x,clientY:remoteAt.y+21});
+assert.equal(remotePublications.length,1,'completed Shift-rotation must notify Remote');
+assert.notEqual(JSON.parse(remotePublications[0]).elements[0].headingDegrees,0,
+  'Remote rotation notification must contain the changed heading');
+remotePublications.length=0;
+advanceToys(600);
+remoteAt=remoteScreenPosition();
+canvas.onmousedown({clientX:remoteAt.x,clientY:remoteAt.y});
+window.onmouseup({clientX:remoteAt.x,clientY:remoteAt.y});
+for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';mode++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: rotate');
+remotePublications.length=0;
+events.touchstart({preventDefault(){},touches:[
+  {clientX:remoteAt.x-12,clientY:remoteAt.y},
+  {clientX:remoteAt.x+12,clientY:remoteAt.y}],changedTouches:[]});
+events.touchmove({preventDefault(){},touches:[
+  {clientX:remoteAt.x-12,clientY:remoteAt.y},
+  {clientX:remoteAt.x+1,clientY:remoteAt.y+22}],changedTouches:[]});
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:remoteAt.x-12,clientY:remoteAt.y}]});
+assert.equal(remotePublications.length,1,'finished two-finger rotation must notify Remote');
+remotePublications.length=0;
+for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';mode++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: pan');
+remotePublications.length=0;
+remoteAt=remoteScreenPosition();
+function remoteTwoFinger(x,y){return {preventDefault(){},touches:[
+  {clientX:x-12,clientY:y},{clientX:x+12,clientY:y}],changedTouches:[]};}
+events.touchstart(remoteTwoFinger(remoteAt.x,remoteAt.y));
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:remoteAt.x-12,clientY:remoteAt.y}]});
+assert.equal(remotePublications.length,0,'stationary two-finger gesture must not notify');
+events.touchstart(remoteTwoFinger(remoteAt.x,remoteAt.y));
+events.touchmove(remoteTwoFinger(remoteAt.x+17,remoteAt.y+12));
+events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{clientX:remoteAt.x+5,clientY:remoteAt.y+12}]});
+assert.equal(remotePublications.length,1,'finished two-finger board pan must notify Remote');
+assert.equal(remotePublications[0],JSON.stringify(remoteBridge.exportState()),
+  'Remote pan publication must reflect the committed viewport origin');
+remoteBridge.onChange(null);
+console.log('Dilapidated Lighthouse: finished pointer gestures publish Remote state; canceled and stationary gestures do not.');
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');

@@ -1048,6 +1048,69 @@ async function run(name,engine,origin){
     if(!authoritativeUndo.seedCannotUndo||!authoritativeUndo.stateCannotUndo)
       throw Error('Controller Undo can resurrect a stale local board: '+
         JSON.stringify(authoritativeUndo));
+    // Exercise the real Remote UI sender with browser mouse events. A
+    // Controller drag must reach sendApp('proposal') after release, not just
+    // update its saved board; canceling a later drag must not send a ghost edit.
+    const pointerRemote=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const session=window.DilapidatedRemoteSession,wire=window.DilapidatedRemoteWire;
+      const savedCreate=session.create,savedSupported=wire.supported;
+      const get=id=>document.getElementById(id),canvas=get('c');
+      const sent=[];
+      let handlers,connected=false;
+      try{
+        wire.supported=()=>true;
+        session.create=(code,role,callbacks)=>{
+          handlers=callbacks;
+          return {clientId:'browser-gesture-controller',role,
+            connected:()=>connected,
+            sendApp:(kind,payload)=>{sent.push({kind,payload});return Promise.resolve(true);},
+            disconnect:()=>{connected=false;return Promise.resolve();},
+            close:()=>{connected=false;}};
+        };
+        get('remoteRole').value='controller';
+        get('remoteCode').value='CDE234';
+        get('remoteConnect').click();
+        connected=true;handlers.onStatus('paired');
+        const metrics=board.dimensions(),x=canvas.width/2,y=canvas.height/2;
+        const seed=board.exportState();
+        seed.title='Remote browser gesture publishing';
+        seed.elements=[{id:'browser-publish-pyramid',size:'small',pose:'upright',
+          position:{xMm:x/metrics.pixelsPerMm,yMm:y/metrics.pixelsPerMm},
+          headingDegrees:0,illumination:'full',kind:'pyramid'}];
+        seed.structures=[];
+        handlers.onApp('seed',{role:'display',state:seed,
+          control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}});
+        const ready=board.controlState().displayInteractionsEnabled;
+        function gesture(from,to,cancel){
+          canvas.dispatchEvent(new MouseEvent('mousedown',
+            {bubbles:true,clientX:from,clientY:y}));
+          window.dispatchEvent(new MouseEvent('mousemove',
+            {bubbles:true,clientX:to,clientY:y}));
+          if(cancel)window.dispatchEvent(new Event('blur'));
+          window.dispatchEvent(new MouseEvent('mouseup',
+            {bubbles:true,clientX:to,clientY:y}));
+        }
+        const before=JSON.stringify(board.exportState().elements);
+        gesture(x,x+24,false);
+        await new Promise(resolve=>setTimeout(resolve,180));
+        const proposals=sent.filter(message=>message.kind==='proposal');
+        const after=JSON.stringify(board.exportState().elements);
+        const delivered=proposals.length===1&&
+          JSON.stringify(proposals[0].payload.state.elements)===after&&after!==before;
+        gesture(x+24,x+45,true);
+        await new Promise(resolve=>setTimeout(resolve,180));
+        const canceled=JSON.stringify(board.exportState().elements)===after&&
+          sent.filter(message=>message.kind==='proposal').length===1;
+        return {ready,delivered,canceled};
+      }finally{
+        get('remoteDisconnect').click();
+        session.create=savedCreate;wire.supported=savedSupported;
+      }
+    });
+    if(Object.values(pointerRemote).some(value=>!value))
+      throw Error('Browser Remote gesture publishing or cancellation failed: '+
+        JSON.stringify(pointerRemote));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
