@@ -1,3 +1,8 @@
+## Physical-coordinate persistence on viewport changes, December 9, 2026 (proposed)
+
+- [ ] **List 1 steps 3, 4, 6, 10: viewport/orientation parity.** Dilapidated Lighthouse's internal coordinates were centered on the instantaneous canvas width/height, while its portable `position.xMm/yMm` were exported using that same center. Resizing or rotating the screen therefore silently displaced every pyramid's exported physical coordinate by half the viewport delta, even without a gesture. The proposed change records the viewport with local autosaves and Undo states, compensates board origin on viewport resize, and reanchors snapshots restored on another viewport. Old local backups lacking dimensions remain loadable but cannot retroactively recover a lost physical origin. Deterministic regression tests check portrait-to-landscape, Safari toolbar height changes, restoring a saved portrait board in landscape, return rotation and an old-format backup. **Not yet integrated:** require latest-head CI, Chromium/WebKit staged publishing, Android and iOS checks, merge and successful main deployment; check true physical ruler alignment and older Safari on hardware. Modern Lighthouse and Abandoned Lighthouse files remain unchanged.
+- [ ] **Remaining List 1:** older Safari performance and input tests, live modern/lightweight and lightweight/lightweight Remote sessions, gesture and geometry fidelity, additional parity and hardware acceptance. No List 2 or automation pause yet.
+
 # Dilapidated Lighthouse: finite development checklist
 
 ## Current integration status, December 9, 2026 (latest record)
