@@ -349,6 +349,33 @@ async function run(name,engine,origin){
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(JSON.stringify(data)!==beforeBadImport)
       throw Error('Invalid JSON file damaged the existing board');
+    // Physical calibration changes the display, not the physical board.
+    const calibrationBaseline=await page.evaluate(()=>{
+      let state=window.DilapidatedRemoteBoard.exportState();
+      if(!state.elements.length){
+        document.getElementById('add').click();
+        state=window.DilapidatedRemoteBoard.exportState();
+      }
+      return state.elements.map(piece=>({
+        id:piece.id,x:piece.position.xMm,y:piece.position.yMm,
+        heading:piece.headingDegrees
+      }));
+    });
+    if(!calibrationBaseline.length)throw Error('Missing physical calibration test piece');
+    async function assertPhysicalCalibration(label){
+      const elements=await page.evaluate(()=>
+        window.DilapidatedRemoteBoard.exportState().elements);
+      if(elements.length!==calibrationBaseline.length)
+        throw Error(label+': physical piece count changed');
+      for(let i=0;i<elements.length;i++){
+        const expected=calibrationBaseline[i],actual=elements[i];
+        if(expected.id!==actual.id||
+          Math.abs(expected.x-actual.position.xMm)>1e-7||
+          Math.abs(expected.y-actual.position.yMm)>1e-7||
+          expected.heading!==actual.headingDegrees)
+          throw Error(label+': changed physical position or heading at '+i);
+      }
+    }
     // Physical calibration persists per device and draws a correctly scaled 50 mm ruler.
     await page.locator('#ppmSlider').evaluate(el=>{
       el.value='6.5';
@@ -361,9 +388,21 @@ async function run(name,engine,origin){
     }));
     if(calibration.saved!=='6.5'||calibration.ruler!=='325px'||Number(calibration.input)!==6.5)
       throw Error('Physical calibration was not persisted or scaled correctly');
+    await assertPhysicalCalibration('slider');
+    await page.locator('#ppm').evaluate(el=>{
+      el.value='7.25';
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    await assertPhysicalCalibration('numeric calibration');
+    await page.locator('#ppmSlider').evaluate(el=>{
+      el.value='6.5';
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await assertPhysicalCalibration('calibration return');
     await page.reload({waitUntil:'load'});
     if(Number(await page.locator('#ppm').inputValue())!==6.5)
       throw Error('Physical calibration did not survive a full reload');
+    await assertPhysicalCalibration('calibrated full reload');
     // Browser-level one-finger encirclement, separate from ordinary dragging.
     await page.locator('#menu').click();
     if(await page.locator('#zendoLayer').isVisible())
