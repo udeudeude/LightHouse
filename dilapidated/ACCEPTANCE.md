@@ -72,7 +72,7 @@ Pair **two devices running Dilapidated Lighthouse**, one Controller and one Tabl
 
 During an active timer, disconnect Remote on the Controller, then reconnect and receive a *fresh* seed before editing. Confirm that old runtime frames disappear from the Display after departure and that the Controller does not publish an unseeded timer/sweep frame. Repeat with a deliberate network interruption; observe whether the browser reconnects or reloads, and note any visibly stale projection or lost edits. A role switch is *not* negotiated automatically and must still disconnect safely. Compare exports before and after, excluding intentional edits. Repeat both orientations and a ten-minute run with diagnostics open.
 
-These steps are not proved by current Chromium/WebKit or simulated relay tests. This feature does **not** mirror local Dice Bubble physics, Light Lottery, Zendo state, Entropy Delete or complete modern Remote animation semantics. Do not claim older-iPad compatibility until these actual hardware tests are recorded.
+These steps are not proved by current Chromium/WebKit or simulated relay tests. The merged timer/sweep release does **not** mirror local Dice Bubble physics, Light Lottery, Zendo state, Entropy Delete or complete modern Remote animation semantics. A proposed lightweight-to-lightweight Light Lottery projection is documented below, subject to pull-request verification and not established modern-peer interoperability. Do not claim older-iPad compatibility until these actual hardware tests are recorded.
 
 
 ### Remote Light Lottery hardware check (pending)
