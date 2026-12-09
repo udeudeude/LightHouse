@@ -405,6 +405,59 @@ numericText.oy=String(numericText.oy);
 prompts.push(JSON.stringify(numericText));click('import');
 assert.equal(JSON.stringify(board()),beforeInvalid,
   'losslessly numeric legacy strings must normalize to identical board data');
+// Mixed-age backups can contain an explicit ID that equals the default
+// fallback for a different, ID-less element. Never collapse their identities.
+const recoveredMixed=JSON.parse(JSON.stringify(board()));
+recoveredMixed.shapes=[
+  {...recoveredMixed.shapes[0],id:'dilapidated-recovered-1'},
+  {...recoveredMixed.shapes[0],x:recoveredMixed.shapes[0].x+48}
+];
+delete recoveredMixed.shapes[1].id;
+prompts.push(JSON.stringify(recoveredMixed));click('import');
+assert.deepEqual(Array.from(exported().elements,x=>x.id),
+ ['dilapidated-recovered-1','dilapidated-recovered-1-1'],
+ 'missing local IDs must not overwrite explicitly assigned historical IDs');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid,
+ 'undo must restore the original board after mixed-ID import');
+// Appearance metadata must not quietly change a restored physical piece.
+for(const [label,mutate] of [
+ ['unsupported piece kind',d=>{d.shapes[0].kind='unknown-shape';}],
+ ['unsupported wedge face',d=>{d.shapes[0].face='hexagon';}],
+ ['nonboolean flat pose',d=>{d.shapes[0].flat='false';}],
+ ['nonboolean outline illumination',d=>{d.shapes[0].outline='false';}]
+]){
+ const bad=JSON.parse(JSON.stringify(board()));mutate(bad);
+ prompts.push(JSON.stringify(bad));
+ assert.throws(()=>click('import'),/Invalid saved piece/,
+  label+' must be rejected without silent conversion');
+ assert.equal(JSON.stringify(board()),beforeInvalid,label+' must preserve the board');
+}
+const mixedModern=JSON.parse(JSON.stringify(unknown));
+mixedModern.elements=[
+ {...mixedModern.elements[0],id:'import-1'},
+ {...mixedModern.elements[0],position:{xMm:190,yMm:200}}
+];
+delete mixedModern.elements[1].id;
+prompts.push(JSON.stringify(mixedModern));click('import');
+assert.deepEqual(Array.from(exported().elements,x=>x.id),['import-1','import-1-1'],
+ 'modern mixed-ID imports must reserve supplied IDs before generating missing ones');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid);
+const mixedStructureIds=JSON.parse(JSON.stringify(unknown));
+mixedStructureIds.elements=['a','b','c','d'].map((id,i)=>({
+ ...mixedStructureIds.elements[0],id,position:{xMm:200+40*i,yMm:200}
+}));
+mixedStructureIds.structures=[
+ {id:'import-1',kind:'stack',memberIds:['a','b']},
+ {kind:'stack',memberIds:['c','d']}
+];
+prompts.push(JSON.stringify(mixedStructureIds));click('import');
+const structureIds=Array.from(exported().structures,x=>x.id).sort();
+assert.deepEqual(structureIds,['import-1','import-1-1'],
+ 'missing structure IDs must not collide with explicit structure IDs');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeInvalid);
 // Ambiguous structure identifiers must not silently change a modern board.
 // A valid pair of uniquely identified members must still round-trip and Undo.
 const structured=JSON.parse(JSON.stringify(unknown));
