@@ -582,6 +582,35 @@ async function run(name,engine,origin){
     if(Object.values(remoteRuntime).some(value=>!value))
       throw Error('Real-board Remote runtime projection failed: '+
         JSON.stringify(remoteRuntime));
+    // Real-browser local toy clocks must expose transient normalized frames,
+    // without storing them or mutating the authoritative board export.
+    const localToyFrames=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const button=id=>document.getElementById(id);
+      const before=JSON.stringify(board.exportState());
+      button('timerSeconds').value='10';
+      button('timerSeconds').dispatchEvent(new Event('change',{bubbles:true}));
+      button('turnTimer').click();
+      const timer=board.localRuntimeState();
+      button('stopTurnTimer').click();
+      const cleared=board.localRuntimeState();
+      button('redSweep').click();
+      const sweep=board.localRuntimeState();
+      button('redSweep').click();
+      const end=board.localRuntimeState();
+      return {
+        timer:timer.activeToys.includes('turnTimer')&&
+          timer.turnTimerProgress>=0&&timer.turnTimerProgress<=1,
+        timerClear:cleared.activeToys.length===0,
+        sweep:sweep.activeToys.includes('redSweep')&&
+          sweep.redSweepY>=0&&sweep.redSweepY<=1,
+        sweepClear:end.activeToys.length===0,
+        boardUntouched:before===JSON.stringify(board.exportState())
+      };
+    });
+    if(Object.values(localToyFrames).some(value=>!value))
+      throw Error('Real-browser local toy runtime frames failed: '+
+        JSON.stringify(localToyFrames));
     // On a real canvas, a Controller is locked until it receives the
     // authoritative Display seed, then can propose local gestures.
     const controllerGate=await page.evaluate(()=>{

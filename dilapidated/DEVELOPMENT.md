@@ -4,6 +4,15 @@
 
 **Completion rule.** A checkbox requires committed code, appropriate automated tests, deployment verification, and explicitly recorded limitations. Passing modern-browser automation **does not prove** iPad 2 or older Safari support. At the end of all feasible List 1 work, prepare List 2, report the completed work and the physical hardware tests, and turn off the hourly task pending review.
 
+## Latest verified integration and active work (December 8, 2026, evening)
+
+This is the current status; earlier headings below preserve their original historical observations.
+
+- [x] **[#122](https://github.com/udeudeude/LightHouse/pull/122) merged** at `7468422357ec491bae153291df5a4a394534efb9`. Only transient modern Remote Turn Timer and Red Sweep display projections are supported, never saved board data. Latest-head [JavaScript CI](https://github.com/udeudeude/LightHouse/actions/runs/48196220561), [staged Chromium/WebKit publishing](https://github.com/udeudeude/LightHouse/actions/runs/48196220637), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48196220556), and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48196220701) all passed before merge. [Main-branch publication for #122 passed in run 48204195292](https://github.com/udeudeude/LightHouse/actions/runs/48204195292), including public playable-board probes and Chromium/WebKit interactions. Real relay pairing and physical older Safari remain untested.
+- [x] **[#121](https://github.com/udeudeude/LightHouse/pull/121) public publishing:** [main run 48196094504](https://github.com/udeudeude/LightHouse/actions/runs/48196094504) completed successfully, in addition to the previously documented staged tests.
+- [ ] **Current lightweight-to-lightweight runtime sharing branch:** expose a local normalized Turn Timer and Red Sweep frame from the actual board clock; notify a Controller publisher from toy ticks and on explicit start/stop; coalesce encrypted outbound `runtimeProposal` at 180 milliseconds, skip unchanged snapshots, retry failed sends and publish an empty frame on stopping toys. Display accepts validated runtime proposal and echoes as in #122. Clear pending sends across disconnect and reseeding; do not modify board export, Undo or preference storage. Dedicated clock, Remote UI and Chromium/WebKit tests committed, but **latest-head checks, merge, public deployment and actual two-device pairing still pending**. Other toys remain unsynchronized.
+- [ ] **Feasible List 1 work remains:** remaining features and advanced Remote parity, newer-to-older live broker interoperability, Safari resource measurement, migration and responsive layout edge cases. Hardware-only measurements also remain undone. Preserve modern and Abandoned Lighthouse. Do **not** create List 2 or pause hourly work yet.
+
 ## Latest verified integration and active work (December 8, 2026, 19:27 Eastern)
 
 This checkpoint supersedes historical branch-status notes in later sections; those notes remain as the contemporaneous audit trail, **not** current open pull-request statuses.
