@@ -183,6 +183,50 @@ async function run(name,engine,origin){
        Math.abs(proposalProof.undoneBy)>.001||!proposalProof.unchanged)
       throw Error('Remote board proposal/Undo/invalid-payload rollback failed: '+
         JSON.stringify(proposalProof));
+    // Real Canvas pixel verification in both Chromium and Safari WebKit:
+    // a hollow upright piece must reveal prior illumination through its
+    // center, rather than blacking out a previously painted solid pyramid.
+    const wallCompositing=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const original=adapter.exportState();
+      const c=document.getElementById('c');
+      const context=c.getContext('2d');
+      const scale=adapter.dimensions().pixelsPerMm;
+      const center={xMm:c.width/(2*scale),yMm:c.height/(2*scale)};
+      const piece=(id,size,illumination)=>({
+        id,size,pose:'upright',position:center,headingDegrees:0,
+        illumination,kind:'pyramid',wedgeFlatFace:'triangle'
+      });
+      const layered=JSON.parse(JSON.stringify(original));
+      layered.elements=[piece('solid-large','large','full'),
+        piece('wall-small','small','wall')];
+      layered.structures=[];
+      layered.underlay='none';
+      layered.tableData={};
+      const first=adapter.applyProposal(layered);
+      const channel=(x,y)=>context.getImageData(Math.round(x),Math.round(y),1,1).data[0];
+      const withSolid=channel(c.width/2,c.height/2);
+      layered.elements=layered.elements.slice(1);
+      const second=adapter.applyProposal(layered);
+      const emptyCenter=channel(c.width/2,c.height/2);
+      const wallBand=channel(c.width/2+(14.2875/2-3.175/2)*scale,c.height/2);
+      const restored=adapter.applyProposal(original);
+      const current=adapter.exportState();
+      const originalPiece=original.elements[0],currentPiece=current.elements[0];
+      const sameBoard=restored&&current.title===original.title&&
+        current.underlay===original.underlay&&
+        current.elements.length===original.elements.length&&
+        currentPiece.id===originalPiece.id&&
+        Math.abs(currentPiece.position.xMm-originalPiece.position.xMm)<.001&&
+        Math.abs(currentPiece.position.yMm-originalPiece.position.yMm)<.001;
+      return {first,second,withSolid,emptyCenter,wallBand,sameBoard};
+    });
+    if(!wallCompositing.first||!wallCompositing.second||
+       wallCompositing.withSolid<245||wallCompositing.emptyCenter>10||
+       wallCompositing.wallBand<245||!wallCompositing.sameBoard)
+      throw Error('Hollow wall destroyed underlying Canvas light or changed board: '+
+        JSON.stringify(wallCompositing));
+
     await page.locator('#diagnostics').click();
     const paintReport=await page.locator('#diagnosticOutput').textContent();
     if(!paintReport.includes('Visible pieces: 1')||
