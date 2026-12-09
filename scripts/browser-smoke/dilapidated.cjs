@@ -240,16 +240,43 @@ async function run(name,engine,origin){
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(data.grid!=='lunarInvaders1')throw Error('Special game board did not persist');
     await page.locator('#close').click();
-    const centerX=207,centerY=448;
+    // The physical board origin need not coincide with the viewport center.
+    // In particular, cross-viewport restoration and portable import can
+    // preserve a piece while changing its local canvas offsets. Hit the
+    // actual saved footprint rather than a hardcoded screen coordinate.
+    const dragOrigin=await page.evaluate(()=>{
+      const saved=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      const canvas=document.getElementById('c');
+      const rect=canvas.getBoundingClientRect();
+      const piece=saved.shapes[0];
+      const pixelX=canvas.width/2+saved.ox+piece.x*saved.ppm;
+      const pixelY=canvas.height/2+saved.oy+piece.y*saved.ppm;
+      const x=rect.left+pixelX*rect.width/canvas.width;
+      const y=rect.top+pixelY*rect.height/canvas.height;
+      const target=document.elementFromPoint(x,y);
+      return {x,y,canvasWidth:canvas.width,canvasHeight:canvas.height,
+        target:target&&target.id,pieceX:piece.x,pieceY:piece.y};
+    });
+    if(!Number.isFinite(dragOrigin.x)||!Number.isFinite(dragOrigin.y)||
+       dragOrigin.x<8||dragOrigin.x>406||dragOrigin.y<80||dragOrigin.y>888||
+       dragOrigin.target!=='c')
+      throw Error('The restored pyramid is not accessible to drag: '+
+        JSON.stringify(dragOrigin));
+    const centerX=dragOrigin.x,centerY=dragOrigin.y;
+    const originalX=dragOrigin.pieceX,originalY=dragOrigin.pieceY;
     await page.mouse.move(centerX,centerY);
     await page.mouse.down();
     await page.mouse.move(centerX+68,centerY+30,{steps:4});
     await page.mouse.up();
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
-    if(!(data.shapes[0].x>8&&data.shapes[0].y>3))throw Error('Dragging a piece did not move it');
+    if(!(data.shapes[0].x-originalX>8&&data.shapes[0].y-originalY>3))
+      throw Error('Dragging a piece did not move from its restored position: '+
+        JSON.stringify({dragOrigin,after:data.shapes[0]}));
     await page.locator('#undo').click();
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
-    if(Math.abs(data.shapes[0].x)>.01||Math.abs(data.shapes[0].y)>.01)throw Error('Undo did not restore piece position');
+    if(Math.abs(data.shapes[0].x-originalX)>.01||
+       Math.abs(data.shapes[0].y-originalY)>.01)
+      throw Error('Undo did not restore restored-screen drag origin');
     // Directional tip requires crossing the footprint in explicit gesture mode.
     await page.locator('#menu').click();
     await page.locator('#gestureMode').click();
@@ -262,7 +289,7 @@ async function run(name,engine,origin){
     if(!data.shapes[0].flat)throw Error('Cross-edge swipe did not tip upright pyramid');
     await page.locator('#undo').click();
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
-    if(data.shapes[0].flat||Math.abs(data.shapes[0].x)>.01)
+    if(data.shapes[0].flat||Math.abs(data.shapes[0].x-originalX)>.01)
       throw Error('Undo did not restore upright pyramid after tip');
     await page.locator('#menu').click();
     await page.locator('#gestureMode').click();
