@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm');
 const assert=require('node:assert/strict');
-const sentSockets=[],timers=new Map(),states=[],messages=[];
+const sentSockets=[],timers=new Map(),timeouts=new Map(),states=[],messages=[];
 let nextTimer=0;
 class Socket {
  constructor(url,protocol){
@@ -19,7 +19,9 @@ class Socket {
 const root={WebSocket:Socket,Uint8Array,ArrayBuffer,TextEncoder,TextDecoder,
  encodeURIComponent,decodeURIComponent,unescape,escape,crypto:require('node:crypto').webcrypto,
  setInterval(fn){const key=++nextTimer;timers.set(key,fn);return key;},
- clearInterval(id){timers.delete(id);}};
+ clearInterval(id){timers.delete(id);},
+ setTimeout(fn,delay){assert.equal(delay,15000);const key=++nextTimer;timeouts.set(key,fn);return key;},
+ clearTimeout(id){timeouts.delete(id);}};
 root.window=root;
 vm.runInNewContext(fs.readFileSync('dilapidated/remote-relay.js','utf8'),root);
 const topic='lighthouse/remote/v1/abcdefghijklmnop',relay=root.DilapidatedRemoteRelay;
@@ -41,6 +43,7 @@ const connection=relay.connect(topic,{
 const socket=sentSockets[0];
 assert.equal(connection.connected(),false);
 assert.deepEqual(states,['connecting']);
+assert.equal(timeouts.size,1,'initial MQTT negotiation has a finite deadline');
 socket.open();
 assert.equal(socket.sent[0][0],0x10,'CONNECT packet');
 assert.equal(extract(socket.sent[0]).subarray(0,10).toString('hex'),
@@ -53,6 +56,7 @@ assert.equal(sub.readUInt16BE(0),1);
 assert.equal(sub.subarray(2,4+topic.length).toString('hex'),prefix(topic).toString('hex'));
 assert.equal(sub[sub.length-1],1);
 socket.receive([0x90,0x03,0,1,1]);
+assert.equal(timeouts.size,0,'successful MQTT subscription cancels handshake deadline');
 assert.equal(connection.connected(),true);
 assert.equal(states.at(-1),'connected');
 assert.equal(connection.publish('ABcd_-0123'),true);
@@ -72,9 +76,15 @@ socket.receive(frame(0x30,Buffer.concat([prefix('another/topic'),Buffer.from('Ig
 assert.equal(messages.length,1,'unrelated topics are discarded');
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
+assert.equal(timeouts.size,1,'PINGREQ starts a response deadline');
+socket.receive([0xD0,1,0]);
+assert.equal(timeouts.size,1,'malformed PINGRESP does not count as liveness');
+socket.receive([0xD0,0]);
+assert.equal(timeouts.size,0,'valid PINGRESP cancels its deadline');
 connection.close();
 assert.equal(connection.connected(),false);
-assert.equal(timers.size,0,'closing connection must remove timer');
+assert.equal(timers.size,0,'closing connection must remove interval');
+assert.equal(timeouts.size,0,'closing connection must remove timeouts');
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xE0,0]),'send DISCONNECT');
 assert.equal(states.at(-1),'closed');
 assert.equal(connection.publish('C1f_Encrypted'),false);
@@ -83,4 +93,33 @@ const second=sentSockets[1];second.open();second.receive([0x20,0x02,0,5]);
 assert.equal(rejected.connected(),false);
 assert.equal(states.at(-1),'broker rejected connection');
 rejected.close();
-console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and lifecycle passed.');
+// Broken or sleeping routers can leave a WebSocket in OPEN without ever
+// reporting failure. Both handshake and keepalive deadlocks must self-heal.
+const hung=relay.connect(topic,{onStatus(s){states.push(s);}});
+const third=sentSockets[2];
+assert.equal(timeouts.size,1);
+for(const fn of Array.from(timeouts.values()))fn();
+assert.equal(hung.connected(),false);
+assert.equal(third.readyState,3,'silent handshake timeout closes the socket');
+assert.equal(states.at(-1),'network error');
+assert.equal(timeouts.size,0);
+const unresponsive=relay.connect(topic,{onStatus(s){states.push(s);}});
+const fourth=sentSockets[3];
+fourth.open();
+fourth.receive([0x20,0x02,0,0]);
+fourth.receive([0x90,0x03,0,1,1]);
+assert.equal(unresponsive.connected(),true);
+for(const fn of Array.from(timers.values()))fn();
+assert.equal(fourth.sent.at(-1).toString('hex'),'c000');
+assert.equal(timeouts.size,1);
+const sentCount=fourth.sent.length;
+for(const fn of Array.from(timers.values()))fn();
+assert.equal(fourth.sent.length,sentCount,
+ 'a missing PINGRESP must not create a second outstanding ping');
+for(const fn of Array.from(timeouts.values()))fn();
+assert.equal(unresponsive.connected(),false);
+assert.equal(fourth.readyState,3,'missing PINGRESP forcibly retires stale socket');
+assert.equal(states.at(-1),'network error');
+assert.equal(timers.size,0,'failure cancels keepalive interval');
+assert.equal(timeouts.size,0,'failure cancels ping watchdog');
+console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
