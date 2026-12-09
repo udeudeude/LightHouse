@@ -1181,10 +1181,15 @@ async function run(name,engine,origin){
       document.getElementById('undo').click();
       const panUndo=state().ox===beforePan.ox&&state().oy===beforePan.oy;
       const beforeHide=state();
+      const beforePhysical=window.DilapidatedRemoteBoard.exportState();
       const right=pos(1);
       fire('touchstart',[[right[0],right[1]]]);
       fire('touchmove',[[right[0]+27,right[1]+12]]);
-      const movedBeforeHide=Math.abs(window.s[1].x-beforeHide.shapes[1].x)>1;
+      // The app runs in an isolated ES5 closure; inspect its public board
+      // export instead of assuming mutable pieces are globals.
+      const movedBeforeHide=Math.abs(
+        window.DilapidatedRemoteBoard.exportState().elements[1].position.xMm-
+        beforePhysical.elements[1].position.xMm)>1;
       window.dispatchEvent(new Event('pagehide'));
       const pagehideRollsBack=movedBeforeHide&&
         state().shapes[1].x===beforeHide.shapes[1].x&&
