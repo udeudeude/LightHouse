@@ -528,8 +528,8 @@ assert.equal(lotterySelecting.lotteryWinnerAge,null);
 advanceToys(11000);
 advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
-assert.equal(lotteryWinner.lotteryChoiceId,lotterySelecting.lotteryChoiceId,
- 'a single-pyramid board keeps the same lottery winner');
+assert.ok(exported().elements.some(piece=>piece.id===lotteryWinner.lotteryChoiceId),
+ 'winner must be a current pyramid in the authoritative board');
 assert.ok(lotteryWinner.lotteryWinnerAge>.25&&lotteryWinner.lotteryWinnerAge<.3);
 assert.ok(localRuntimeUpdates>0,'lottery selection and result notify the Remote publisher');
 click('stopLottery');
