@@ -359,7 +359,18 @@ async function run(name,engine,origin){
       };
       window.__resumeRead=function(index){
         const selected=window.__pendingFileReads.splice(index,1)[0];
-        window.__nativeReadAsText.call(selected.reader,selected.file);
+        return new Promise((resolve,reject)=>{
+          const originalLoad=selected.reader.onload;
+          const originalError=selected.reader.onerror;
+          selected.reader.onload=function(event){
+            try{originalLoad.call(this,event);resolve();}catch(error){reject(error);}
+          };
+          selected.reader.onerror=function(event){
+            if(originalError)originalError.call(this,event);
+            reject(Error('Postponed FileReader unexpectedly failed'));
+          };
+          window.__nativeReadAsText.call(selected.reader,selected.file);
+        });
       };
     });
     const lateFile={...imported,title:'Late Safari read'};
@@ -394,9 +405,7 @@ async function run(name,engine,origin){
       JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title==='File B should win',
       null,{timeout:5000});
     await page.evaluate(()=>window.__resumeRead(0));
-    await page.waitForFunction(()=>window.__pendingFileReads.length===0);
-    // The old FileReader still runs, but must not replace either board or status.
-    await page.waitForTimeout(150);
+    // The old FileReader completed, but must not replace board or status.
     const importOrder=await page.evaluate(()=>({
       title:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
       status:document.getElementById('importStatus').textContent
