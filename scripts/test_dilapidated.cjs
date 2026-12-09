@@ -1370,6 +1370,21 @@ assert.equal(remoteBoard.controlState().displayInteractionsEnabled,false);
 // Remote runtime frames are visual-only: no snapshots, Undo or toy tickers
 // may be created by receiving an external timer or sweep frame.
 const beforeRemoteToy=JSON.stringify(exported());
+const remoteDieView={frame:null,clears:0};
+window.DilapidatedDiceBubble={
+ localRuntimeState(){return {kinds:['d20'],results:[19]};},
+ validateRemote(value){
+  if(!value||!Array.isArray(value.kinds)||!Array.isArray(value.results)||
+     value.kinds.length!==1||value.kinds[0]!=='d20'||
+     !Number.isInteger(value.results[0])||value.results[0]<0||
+     value.results[0]>=20)return false;
+  return {kinds:['d20'],results:[value.results[0]]};
+ },
+ applyRemote(value){remoteDieView.frame=JSON.stringify(value);return true;},
+ clearRemote(){remoteDieView.frame=null;remoteDieView.clears++;}
+};
+assert.equal(remoteBoard.localRuntimeState().diceFaces.results[0],19,
+ 'local lightweight dice results are available as transient Remote state');
 const beforeToyIntervalCount=toyIntervals.size;
 assert.equal(remoteBoard.applyRuntime({
  origin:'modern-controller',activeToys:['turnTimer','redSweep'],
@@ -1395,6 +1410,23 @@ assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery','turnTimer'],
  'modern Lottery without lightweight fields must not suppress supported timer visuals');
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.6);
 assert.equal(remoteBoard.remoteRuntimeState().lotteryActive,false);
+assert.equal(remoteBoard.applyRuntime({activeToys:['diceBubble','turnTimer'],
+ diceFaces:{kinds:['d20'],results:[19]},turnTimerProgress:.4}),true);
+assert.equal(remoteBoard.remoteRuntimeState().diceActive,true);
+assert.equal(JSON.parse(remoteDieView.frame).results[0],19);
+assert.equal(remoteBoard.applyRuntime({activeToys:['diceBubble','turnTimer'],
+ diceFaces:{kinds:['d20'],results:[999]},turnTimerProgress:.8}),false);
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.4,
+ 'invalid dice must not partially replace the previous timer projection');
+assert.equal(JSON.parse(remoteDieView.frame).results[0],19);
+assert.equal(remoteBoard.applyRuntime({activeToys:['diceBubble','redSweep'],
+ redSweepY:.7}),true,
+ 'modern Dice Bubble without lightweight face fields must not suppress other toys');
+assert.equal(remoteBoard.remoteRuntimeState().diceActive,false);
+assert.equal(remoteDieView.frame,null,'unsupported modern dice frames clear a stale remote die');
+assert.equal(remoteBoard.applyRuntime({activeToys:['diceBubble'],
+ diceFaces:{kinds:['d20'],results:[3]}}),true);
+assert.equal(remoteBoard.remoteRuntimeState().diceFaces.results[0],3);
 assert.equal(remoteBoard.applyRuntime({activeToys:['turnTimer','redSweep'],
  turnTimerProgress:.5,redSweepY:.3}),true);
 assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
@@ -1411,6 +1443,7 @@ assert.equal(remoteBoard.applyRuntime({activeToys:['redSweep'],redSweepY:.75}),t
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,null);
 remoteBoard.clearRemoteRuntime();
 assert.equal(remoteBoard.remoteRuntimeState(),null);
+assert.equal(remoteDieView.frame,null,'remote disconnect must clear the read-only dice');
 assert.equal(localRuntimeUpdates,updatesBeforeReceive,
  'received toy visuals must never trigger a local runtime broadcast');
 assert.doesNotMatch(ui.toyStatus.innerHTML,/Remote Turn Timer/);
