@@ -349,6 +349,66 @@ async function run(name,engine,origin){
     data=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
     if(JSON.stringify(data)!==beforeBadImport)
       throw Error('Invalid JSON file damaged the existing board');
+    // Exercise real Chromium/WebKit FileReader onload callbacks with explicitly
+    // delayed read starts. Older Safari may finish the reads in either order.
+    await page.evaluate(()=>{
+      window.__nativeReadAsText=FileReader.prototype.readAsText;
+      window.__pendingFileReads=[];
+      FileReader.prototype.readAsText=function(file){
+        window.__pendingFileReads.push({reader:this,file});
+      };
+      window.__resumeRead=function(index){
+        const selected=window.__pendingFileReads.splice(index,1)[0];
+        window.__nativeReadAsText.call(selected.reader,selected.file);
+      };
+    });
+    const lateFile={...imported,title:'Late Safari read'};
+    await page.locator('#importFile').setInputFiles({
+      name:'late.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(lateFile))
+    });
+    await page.evaluate(()=>document.getElementById('add').click());
+    const afterInterveningEdit=await page.evaluate(()=>
+      localStorage.getItem('dilapidated-lighthouse-v1'));
+    await page.evaluate(()=>window.__resumeRead(0));
+    await page.waitForFunction(()=>document.getElementById('importStatus')
+      .textContent.includes('Board or Remote session changed'),null,{timeout:5000});
+    if(await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'))!==
+       afterInterveningEdit)
+      throw Error('Delayed FileReader overwrote a board edited during the read');
+    await page.locator('#undo').click();
+    const earlierFile={...imported,title:'File A should be stale'};
+    const latestFile={...imported,title:'File B should win'};
+    await page.locator('#importFile').setInputFiles({
+      name:'earlier.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(earlierFile))
+    });
+    await page.locator('#importFile').setInputFiles({
+      name:'latest.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify(latestFile))
+    });
+    if(await page.evaluate(()=>window.__pendingFileReads.length)!==2)
+      throw Error('Browser did not initiate both postponed FileReader operations');
+    await page.evaluate(()=>window.__resumeRead(1));
+    await page.waitForFunction(()=>localStorage.getItem('dilapidated-lighthouse-v1')&&
+      JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title==='File B should win',
+      null,{timeout:5000});
+    await page.evaluate(()=>window.__resumeRead(0));
+    await page.waitForFunction(()=>window.__pendingFileReads.length===0);
+    // The old FileReader still runs, but must not replace either board or status.
+    await page.waitForTimeout(150);
+    const importOrder=await page.evaluate(()=>({
+      title:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+      status:document.getElementById('importStatus').textContent
+    }));
+    if(importOrder.title!=='File B should win'||!/Opened latest\.json/.test(importOrder.status))
+      throw Error('Out-of-order FileReader completion replaced a newer selection');
+    await page.evaluate(()=>{
+      FileReader.prototype.readAsText=window.__nativeReadAsText;
+      delete window.__nativeReadAsText;
+      delete window.__pendingFileReads;
+      delete window.__resumeRead;
+    });
     // Physical calibration changes the display, not the physical board.
     const calibrationBaseline=await page.evaluate(()=>{
       let state=window.DilapidatedRemoteBoard.exportState();
