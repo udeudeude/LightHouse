@@ -1,3 +1,14 @@
+## List 1 active session: imported piece identity and backup fidelity, December 9, 2026 (17:15 Eastern)
+
+- [x] **Step 1 integration confirmed from GitHub:** [#81](https://github.com/udeudeude/LightHouse/pull/81) is merged. [#82](https://github.com/udeudeude/LightHouse/pull/82) was closed without merge after its replacement [#83](https://github.com/udeudeude/LightHouse/pull/83) merged; do not reopen or duplicate it.
+- [x] **Steps 5, 8, 10 code written in this branch:** The local snapshot reader now reserves all explicit piece identities before assigning deterministic IDs to old ID-less pieces. Modern `lighthouse-board` imports likewise reserve explicit element and structure IDs before filling gaps; a collision no longer spuriously rejects a valid mixed-age board or creates duplicate identifiers during recovery. Malformed local kind, face, flat/standing and wall/full illumination metadata is rejected before mutating a board, rather than silently reinterpreting a physical pyramid. Added deterministic import, Undo and lossless-identity regression fixtures in `scripts/test_dilapidated.cjs`.
+- [ ] **Latest-head gates for the new branch:** Tests, pull request approval/merge, and public publishing verification are **not** proven until workflows return success. Modern Lighthouse and Abandoned Lighthouse remain unmodified by this branch.
+- [x] **[#145](https://github.com/udeudeude/LightHouse/pull/145) merged:** Exact-head [Chromium/WebKit browser run 48409879311](https://github.com/udeudeude/LightHouse/actions/runs/48409879311), CI, Android and iOS passed; merged at `2a8b9e569` on December 9. Its new public deployment remains pending, distinct from staged tests.
+- [ ] **[#146](https://github.com/udeudeude/LightHouse/pull/146) pending:** Latest JavaScript, Android and iOS gates passed; [staged browser run 48410749224](https://github.com/udeudeude/LightHouse/actions/runs/48410749224) had not concluded. New older-Safari Dice Bubble styling is not yet merged.
+- [ ] **Still feasible:** physically faithful pyramids and underlays, cross-role Remote authority/modern-to-lightweight interoperability, gesture parity, older-Safari memory/performance, and comprehensive browser checks. Do not claim List 1 complete, create List 2, or pause the hourly work.
+- [ ] **Physical acceptance, not claimable here:** on a genuine older iPad import a mixed explicit/omitted-ID board, export it twice and verify stable distinct identifiers, stacking, selection and Remote targeting; confirm malformed outline/flat metadata refuses without altering saved board or Undo. Also measure illumination, ruler calibration, gesture cancellation and ten-minute stability.
+
+---
 ## Two-finger browser failure localized, December 9, 2026 (later checkpoint)
 
 - [x] **Exact-head JavaScript gate passed:** [CI 48408795877](https://github.com/udeudeude/LightHouse/actions/runs/48408795877) passed the ES5 board regressions after the Safari interruption test was repaired.
