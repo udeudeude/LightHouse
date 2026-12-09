@@ -925,6 +925,35 @@ click('undo');
 assert.ok(Math.abs(board().shapes[1].x-23)<1e-8,
   'a broad-phase-optimized push remains one undoable action');
 click('collision');
+// A wall-only upright pyramid must not paint an opaque BLACK hole over a
+// previously drawn solid pyramid. The modern renderer paints an even-odd
+// white ring, so the interior must leave earlier pixels undisturbed.
+const wallFixture=JSON.stringify({shapes:[
+  {id:'solid-underneath',x:0,y:0,size:2,angle:0,outline:false,flat:false,kind:'pyramid'},
+  {id:'wall-above',x:0,y:0,size:0,angle:0,outline:true,flat:false,kind:'pyramid'}
+],grid:'none',snap:false,ox:0,oy:0,title:'Transparent wall compositing'});
+const wallFills=[],oldFillRect=canvasContext.fillRect;
+canvasContext.fillRect=function(x,y,w,h){
+  wallFills.push({x,y,w,h,color:this.fillStyle});
+  oldFillRect.call(this,x,y,w,h);
+};
+ui.importFile.files=[{size:wallFixture.length,contents:wallFixture}];
+ui.importFile.onchange();
+canvasContext.fillRect=oldFillRect;
+const blackCutouts=wallFills.filter(p=>p.color==='#000'&&
+  (p.w<canvas.width||p.h<canvas.height));
+assert.equal(blackCutouts.length,0,
+  'wall-only pyramid must not erase previously drawn solid light with black');
+const whiteFills=wallFills.filter(p=>p.color==='white');
+assert.equal(whiteFills.length,5,
+  'the solid base must remain and four disjoint luminous wall bands must be painted');
+const wallPpm=Number(ui.ppm.value);
+const ringArea=14.2875*14.2875-(14.2875-2*3.175)*(14.2875-2*3.175);
+const paintedWallArea=whiteFills.slice(1).reduce((sum,p)=>sum+p.w*p.h,0);
+assert.ok(Math.abs(paintedWallArea-ringArea*wallPpm*wallPpm)<.0001,
+  'the hollow wall has the physical 3.175 mm band area, with no double-painted corners');
+assert.equal(board().shapes[1].outline,true,
+  'the appearance correction must not change imported illumination data');
 // Viewport culling must skip far-offscreen pieces without altering their saved data.
 const farFixture=JSON.stringify({shapes:[
   {id:'visible',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
