@@ -1,3 +1,24 @@
+## List 1 integration checkpoint, December 9, 2026 (late evening)
+
+- [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after all required tests; public [Pages run 48471031821](https://github.com/udeudeude/LightHouse/actions/runs/48471031821) subsequently completed successfully, including published playable-board HTTP checks. This does not establish historical iPad compatibility.
+- [x] **[#155](https://github.com/udeudeude/LightHouse/pull/155) merged** as `49a32f23` after JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS checks passed. Public Pages revision attestation for its main merge must be checked in its separate deployment run; staged success alone is insufficient.
+- [x] **Integrated #155 publication attestation into #156 keyboard/toolbar gesture fix** while preserving both development/acceptance instructions. Updated exact-head checks are required before merging #156.
+- [ ] **#156 integration and production verification:** After refreshed JavaScript, Chromium/WebKit, Android and iOS checks pass, merge and confirm public deployment. [#157](https://github.com/udeudeude/LightHouse/pull/157) is stacked on #156 and will require later integration. No physical old-Safari proof yet.
+- [ ] **Substantial List 1 remaining:** physical geometry/illumination calibration, broad underlay/toy/Remote parity, memory/performance and historical devices; do not create List 2 or pause hourly work.
+
+---
+
+## List 1 step 4: keyboard and toolbar transforms of offset structures (December 9, 2026)
+
+- [x] **Found another unaligned-group transform path:** After the gesture fix in merged [#153](https://github.com/udeudeude/LightHouse/pull/153), keyboard arrow nudges, bracket rotations and the Rotate Left/Right buttons still transformed all members of a physically offset imported group. This moved or rotated an untouched member as far as 80 mm away.
+- [x] **Implemented in this branch:** Use the same begin-transform alignment validation before keyboard translation, keyboard rotation, and toolbar rotation. Detach only at a real command, with the existing checkpoint captured first so a single Undo restores original grouping, coordinates and headings. Aligned upright groups still move and rotate rigidly. No changes to modern Lighthouse or Abandoned Lighthouse source.
+- [x] **Added targeted regressions:** The JavaScript harness imports an offset two-member stack, applies an arrow, bracket rotation and toolbar rotation in separate scenarios, verifies only the selected member changes, and verifies one-step full Undo. Existing aligned-group tests remain. Physical device acceptance is documented separately.
+- [ ] **Integration evidence pending:** Require exact-head JavaScript, Chromium/WebKit, Android, iOS and publishing checks before merge. The separate [#155](https://github.com/udeudeude/LightHouse/pull/155) revision-attestation PR is being integrated independently; after it merges, preserve its checklist and merge content when reconciling this branch.
+- [ ] **List 1 remains:** physical geometry, illumination, snapping/pushing, underlay and toy fidelity, Remote interoperability, historical Safari memory/performance. List 2 and hourly pause are not yet appropriate.
+
+---
+
+
 ## List 1 checkpoint, December 9, 2026 (23:18 Eastern session)
 
 - [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after its exact-head JavaScript, Chromium/WebKit, Android and iOS checks passed. Main-branch public deployment of this merge still requires separate verification; real historical iPads remain untested.

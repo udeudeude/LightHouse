@@ -634,10 +634,15 @@ function canUseRemoteButton(id){
 function bind(id,fn){E(id).onclick=function(){
  if(!canUseRemoteButton(id))return;
  fn();update();
-};}function edit(fn){
+};}function edit(fn,transform){
  if(sel<0)return;
  var piece=s[sel],group=piece.group,oldAngle=piece.angle,oldFlat=piece.flat;
- checkpoint();fn(piece);
+ checkpoint();
+ // The rotation buttons are transforms, not ordinary element replacements.
+ // An offset imported structure cannot be rigidly rotated without moving
+ // untouched members. Match beginTransform before changing the anchor angle.
+ if(transform)detachMisalignedTransform(sel);
+ fn(piece);
  // Match modern BoardController: element size, kind and illumination edits
  // preserve membership, including intentionally unconventional nests.
  // Pose changes detach their member, unlike ordinary element edits.
@@ -681,12 +686,15 @@ function keyboardEvent(e){
  else if(keyName==='ArrowDown'||keyCode===40)dy=step;
  if(dx||dy){
   if(e.preventDefault)e.preventDefault();checkpoint();
+  // Keyboard movement is a real transform, subject to the same alignment
+  // rule as touch dragging and Shift-mouse movement.
+  detachMisalignedTransform(sel);
   var group=s[sel].group;
   for(var i=0;i<s.length;i++)if(i===sel||(group&&s[i].group===group)){s[i].x+=dx;s[i].y+=dy;}
   pushNeighbors(sel);snapWallOverlaps(sel);update();return;
  }
  var direction=keyName==='['||keyCode===219?-1:keyName===']'||keyCode===221?1:0;
- if(direction){if(e.preventDefault)e.preventDefault();checkpoint();var turn=direction*(rotationSnap||15),id=s[sel].group;
+ if(direction){if(e.preventDefault)e.preventDefault();checkpoint();detachMisalignedTransform(sel);var turn=direction*(rotationSnap||15),id=s[sel].group;
   for(var k=0;k<s.length;k++)if(k===sel||(id&&s[k].group===id))s[k].angle=normalizeHeading(s[k].angle+turn);
   update();return;
  }
@@ -694,7 +702,7 @@ function keyboardEvent(e){
 }
 window.addEventListener('keydown',keyboardEvent);bind('add',function(){add({x:0,y:0});});bind('clear',function(){if(confirm('Clear board?')){resetToys();checkpoint();s=[];sel=-1;tableData={};title='Untitled Table';checkerUnderlays=false;unrenderedUnderlay='';}});bind('renameBoard',function(){var next=prompt('Board title:',title);if(next&&next.length<=120&&next!==title){checkpoint();title=next;}});bind('size',function(){edit(function(a){a.size=(a.size+1)%3;});});bind('kind',function(){edit(function(a){a.kind=a.kind==='pyramid'?'wedge':a.kind==='wedge'?'block':'pyramid';});});bind('face',function(){edit(function(a){a.face=a.face==='triangle'?'rectangle':'triangle';});});bind('checkerUnderlays',function(){checkpoint();checkerUnderlays=!checkerUnderlays;});bind('light',function(){// Modern Lighthouse changes illumination only for upright pieces.
  if(sel>=0&&!s[sel].flat)edit(function(a){a.outline=!a.outline;});
-});bind('flat',function(){edit(function(a){a.flat=!a.flat;});});bind('gestureMode',function(){tipMode=!tipMode;E('gestureMode').innerHTML=tipMode?'One-finger: tip / stand':'One-finger: move';});bind('left',function(){edit(function(a){a.angle-=45;});});bind('right',function(){edit(function(a){a.angle+=45;});});bind('collision',function(){collision=!collision;E('collision').innerHTML=collision?'Pushing: on':'Pushing: off';});bind('snap',function(){checkpoint();snap=!snap;});bind('rotateMode',function(){rotateMode=(rotateMode+1)%3;E('rotateMode').innerHTML=rotateMode===0?'Two-finger: pan':rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';try{localStorage.setItem('dilapidated-gesture-mode-v1',String(rotateMode));}catch(e){}});try{var storedGestureMode=Number(localStorage.getItem('dilapidated-gesture-mode-v1'));if(storedGestureMode===1||storedGestureMode===2){rotateMode=storedGestureMode;E('rotateMode').innerHTML=rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';}}catch(e){}E('rotationSnap').onchange=function(){var value=Number(this.value);if(value===0||value===15||value===30||value===45||value===90){rotationSnap=value;try{localStorage.setItem('dilapidated-rotation-snap-v1',String(rotationSnap));}catch(e){}}this.value=String(rotationSnap);};try{var savedRotation=Number(localStorage.getItem('dilapidated-rotation-snap-v1'));if(savedRotation===15||savedRotation===30||savedRotation===45||savedRotation===90)rotationSnap=savedRotation;}catch(e){}E('rotationSnap').value=String(rotationSnap);// Manual structures must not turn solid pyramids, wedges or duplicate sizes
+});bind('flat',function(){edit(function(a){a.flat=!a.flat;});});bind('gestureMode',function(){tipMode=!tipMode;E('gestureMode').innerHTML=tipMode?'One-finger: tip / stand':'One-finger: move';});bind('left',function(){edit(function(a){a.angle-=45;},true);});bind('right',function(){edit(function(a){a.angle+=45;},true);});bind('collision',function(){collision=!collision;E('collision').innerHTML=collision?'Pushing: on':'Pushing: off';});bind('snap',function(){checkpoint();snap=!snap;});bind('rotateMode',function(){rotateMode=(rotateMode+1)%3;E('rotateMode').innerHTML=rotateMode===0?'Two-finger: pan':rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';try{localStorage.setItem('dilapidated-gesture-mode-v1',String(rotateMode));}catch(e){}});try{var storedGestureMode=Number(localStorage.getItem('dilapidated-gesture-mode-v1'));if(storedGestureMode===1||storedGestureMode===2){rotateMode=storedGestureMode;E('rotateMode').innerHTML=rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';}}catch(e){}E('rotationSnap').onchange=function(){var value=Number(this.value);if(value===0||value===15||value===30||value===45||value===90){rotationSnap=value;try{localStorage.setItem('dilapidated-rotation-snap-v1',String(rotationSnap));}catch(e){}}this.value=String(rotationSnap);};try{var savedRotation=Number(localStorage.getItem('dilapidated-rotation-snap-v1'));if(savedRotation===15||savedRotation===30||savedRotation===45||savedRotation===90)rotationSnap=savedRotation;}catch(e){}E('rotationSnap').value=String(rotationSnap);// Manual structures must not turn solid pyramids, wedges or duplicate sizes
 // into impossible nests. Whole existing groups move together when regrouped.
 function structureMembers(piece){
  var members=[],i;

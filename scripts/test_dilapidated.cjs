@@ -2316,3 +2316,38 @@ window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
 assert.equal(JSON.stringify(board()),identicalBeforeTap,
  'byte-identical import must still clear the prior double-tap window');
 console.log('Dilapidated Lighthouse: both changed and identical imports expire old double-taps.');
+
+
+// Keyboard arrows, bracket rotation and toolbar rotations must not move or
+// rotate untouched, displaced members of an imported structure. This is the
+// same beginTransform alignment rule as one/two-finger drag and Shift-rotate.
+initialOffset=offsetTransformFixture();
+assert.equal(pressKey('ArrowRight'),true,'keyboard arrow is handled');
+transformed=board().shapes;
+assert.equal(transformed[0].x,1,'arrow nudges the selected imported member');
+assert.equal(transformed[1].x,80,'arrow must leave the offset member untouched');
+assert.equal(exported().structures.length,0,'arrow splits the unaligned structure');
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'one Undo restores the imported group and its exact positions after keyboard nudge');
+
+initialOffset=offsetTransformFixture();
+assert.equal(pressKey(']'),true,'bracket rotation is handled');
+transformed=board().shapes;
+assert.notEqual(transformed[0].angle,0,'keyboard rotates the selected member');
+assert.equal(transformed[1].angle,45,'keyboard must not rotate distant member');
+assert.equal(exported().structures.length,0,'keyboard rotation splits unaligned structure');
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'one Undo restores the whole imported group after keyboard rotation');
+
+initialOffset=offsetTransformFixture();
+click('right');
+transformed=board().shapes;
+assert.equal(transformed[0].angle,45,'right button rotates selected piece 45 degrees');
+assert.equal(transformed[1].angle,45,'right button leaves distant member unchanged');
+assert.equal(exported().structures.length,0,'toolbar rotation splits unaligned structure');
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'one Undo restores group membership and orientation after toolbar rotation');
+console.log('Dilapidated Lighthouse: keyboard and toolbar transforms detach offset imported structures atomically.');
