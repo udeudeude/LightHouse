@@ -1,3 +1,15 @@
+## December 10, 2026: Constellation Draw and current integration (feature branch)
+
+- [x] Verified Ghost Paths production [publishing run 48651095957](https://github.com/udeudeude/LightHouse/actions/runs/48651095957): build, staged browser tests, deployed playable board and public Pages check passed.
+- [x] [#174 Random Event Zone](https://github.com/udeudeude/LightHouse/pull/174) merged as `65b2ac2537f85948df9309cb40d427086a7a869b` after exact-head JavaScript, Chromium/WebKit, Android and iOS checks all passed. Subsequent public [publishing run 48660265596](https://github.com/udeudeude/LightHouse/actions/runs/48660265596) was still running at inspection.
+- [x] Rebased [#175 Hot Potato](https://github.com/udeudeude/LightHouse/pull/175) onto current main without changing its content, as `544e53e4a3e7cd38c74ba80a748d61b4ac4f348d`, resolving squash-merge ancestry. Its new current-head checks must pass before merge.
+- [x] Ported modern Lighthouse's **Constellation Draw** to the separate feature branch: 2–5 unique live pieces selected by shuffle, connected by 1.2 px translucent white paths and 3.1 px nodes in live board coordinates. Cosmetic only: no save or Undo modification, no additional interval. Stale IDs are pruned after board replacement and deletion.
+- [x] Added bounded, atomic, read-only lightweight Remote projection with strict 2–5 identity validation; hiding the Display's shapes also hides the lines. Added deterministic Node tests, actual Chromium/WebKit Canvas pixel assertions, outbound Remote relay regression and physical acceptance instructions. The new checks are not yet verified.
+- [ ] Integration: finish #175 exact-head checks and merge; retarget/rebase this feature branch, run all exact-head JavaScript, browser, Android and iOS checks, merge and verify exact production revision.
+- [ ] Physical older-iPad geometry, illumination, input calibration, complete Remote interoperability, projectile toys, underlay fidelity, Safari endurance and broader List 1 tasks remain substantive. Keep hourly work enabled; no List 2 yet.
+
+---
+
 ## December 10, 2026: List 1 step 7, Hot Potato (feature branch)
 
 - [x] Compared modern `lib/ui/board_screen.dart` Hot Potato implementation: 30 hops, up to two nearest eligible neighbors while avoiding the last four selections, intervals falling from 390 to a minimum of 80 milliseconds, and a 1350-millisecond final hold. Ported bounded time-driven stepping to Dilapidated Lighthouse without adding board-file or Undo mutations.

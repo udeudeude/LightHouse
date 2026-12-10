@@ -1,3 +1,12 @@
+## Constellation Draw: real older-iPad acceptance (not yet performed)
+
+1. Record model, Safari and operating-system version, displayed commit and measured pixels per millimeter. Lay out six separated pieces, including a wedge and a group. Toggle **Constellation Draw**: a thin translucent chain joins two to five *different* real centers with small outlined dots; ordinary piece illumination stays unchanged. Toggle off: connections immediately disappear.
+2. Drag and rotate a connected piece, pan with two fingers, rotate the device and recalibrate. Connections must track physical pyramid centers without ghost endpoints. Delete a connected piece and import a single-piece board: stale connections and identifiers must be pruned.
+3. Compare autosave, Undo, named boards and export before and after cosmetic toggling. Verify no animation timer for a static chain, then repeat 100 toggles and twenty minutes of gameplay while noting memory, repaint delays and Safari reloads.
+4. Pair two Dilapidated devices. Remote connects the same IDs in the same order. Hide the Display's pyramids: all connectors disappear; reveal them: connectors return. Reject duplicate and missing identifiers without disturbing a previous frame. Check modern Lighthouse separately, as the compact Remote field protocol is not yet known to interoperate.
+
+---
+
 ## Hot Potato: older-iPad physical acceptance (not yet performed)
 
 1. Record physical iPad model, operating system, Safari version, calibrated pixels per millimeter and deployed revision. Set out at least six physical pyramids at unequal distances, with no two overlapping.

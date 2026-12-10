@@ -176,6 +176,15 @@ async function main(){
  assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
   'Remote Random Event Zone must not change the authoritative board');
 
+ // Static Constellation Draw needs the ordered IDs, not just an activity bit.
+ localToyFrame={activeToys:['constellationDraw'],
+  constellationElementIds:['pyramid-1','pyramid-2']};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.constellationElementIds)),
+  ['pyramid-1','pyramid-2']);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'Constellation Draw Remote frames must not edit authoritative state');
  localToyFrame={activeToys:['hotPotato'],hotPotatoChoiceId:'pyramid-1',
   hotPotatoPreviousId:null};
  localToyChanged();await fireTimers();
