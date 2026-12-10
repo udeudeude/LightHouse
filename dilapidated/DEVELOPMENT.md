@@ -1,13 +1,15 @@
-## List 1, structure-import integrity, December 9, 2026 (evening session)
+## List 1, structure-import integrity and parity, December 9, 2026 (evening session)
 
-- [x] **Implemented on branch `fix/dilapidated-import-structure-integrity-20261209` (not yet merged):** Import now checks that each local or modern structure has at least two members and one consistent kind; nested members must be upright, wall-illuminated pyramids of distinct physical sizes. Explicit stacks retain their permissive piece types and sizes. Historic missing group kinds still mean nests; older slightly misaligned coordinates remain loadable. Invalid data is rejected before altering board state, including Remote seed/state proposals.
-- [x] **Added deterministic regression coverage** in `scripts/test_dilapidated.cjs` for valid local/modern nests, invalid local singleton or mixed-kind groups, duplicate-size/opaque/flat/wedge nests, malformed modern nests and invalid Remote proposals. CI/browser/platform results must be checked separately before merge.
-- [ ] **Current-head checks and merge:** The branch needs its JavaScript/Chromium/WebKit, Android and iOS gates, then a merge and public deployed verification. Do not count proposed code or passing staged builds as deployed.
-- [x] **Earlier step 9 integration:** [#146](https://github.com/udeudeude/LightHouse/pull/146) is merged into main at `feabee668a` (December 9, 2026). Historical Safari dice layout now uses explicit margins instead of unsupported flex-gap. Hardware compatibility remains unverified.
-- [ ] **Concurrent Remote work:** [#148](https://github.com/udeudeude/LightHouse/pull/148) is open with required checks queued; ordered encrypted Blob processing is not yet merged. This structure patch deliberately does not touch its Remote transport files.
-- [ ] **Still feasible List 1:** actual modern peer protocol parity, underlays, gestures, toys, Safari performance, staged and public publishing verification, plus outstanding usability issues. Older-iPad timing, calibration, illumination and live-device pairing remain physical tests. Do not declare List 1 finished or prepare List 2.
+- [x] **Implemented on branch `fix/dilapidated-import-structure-integrity-20261209` (not yet merged):** Legacy imports and autosave backups now check that each named group has at least two members, one consistent nest/stack kind and a valid identifier. Orphaned or contradictory group metadata is rejected before changing board state or Undo history.
+- [x] **Corrected the acceptance rule against current modern Lighthouse source:** `BoardController.toggleStructureKind` can relabel a stack as a nest without filtering solidity, size or pose. Therefore Dilapidated **must preserve those modern exports**, even if they are unusual physical arrangements, rather than reject them as 'impossible'. Both legacy and modern arbitrary-shape groups now import and round-trip unchanged. This does not modify modern Lighthouse or Abandoned Lighthouse.
+- [x] **Added tests** for orphan/mixed legacy groups, valid historical nesting, unusual but modern-legal nest structures, malformed Remote data and real Chromium/WebKit import-menu rejection. Latest-head CI/browser/platform workflows must pass before claiming verification.
+- [ ] **Current-head checks and merge:** The branch needs JavaScript, Chromium/WebKit, Android and iOS gates, then a merge and public deployed verification. Do not count proposed code or staged tests as a deployment.
+- [x] **Earlier step 9 integration:** [#146](https://github.com/udeudeude/LightHouse/pull/146) merged at `feabee668a` (December 9, 2026). Its historical Safari dice layout uses explicit spacing instead of flex-gap. Hardware compatibility remains unverified.
+- [ ] **Concurrent Remote work:** [#148](https://github.com/udeudeude/LightHouse/pull/148) is open with required checks queued; encrypted Blob delivery order is not yet merged. This PR does not touch its Remote relay code.
+- [ ] **Still feasible List 1:** modern peer protocol parity, underlays, gestures, toys, Safari performance and live publishing verification. Older-iPad timing, calibration, illumination and actual peer pairing remain physical tests. Do not mark List 1 finished or create List 2.
 
 ---
+
 
 ## List 1 active session: imported piece identity and backup fidelity, December 9, 2026 (17:15 Eastern)
 
