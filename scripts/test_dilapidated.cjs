@@ -1613,7 +1613,9 @@ document.hidden=false;
 events['document:visibilitychange']();
 assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/,
   'backgrounding must not silently select a winner');
-advanceToys(10001);
+// The randomized chase can last 10,120 ms before its final blackout;
+// advance beyond that deadline to avoid a spurious random failure.
+advanceToys(10600);
 assert.match(ui.toyStatus.innerHTML,/Lottery: winner selected/);
 click('stopLottery');
 assert.equal(toyIntervals.size,0);
@@ -2948,12 +2950,12 @@ assert.notEqual(JSON.stringify(remoteBridge.exportState().elements),resizeInitia
  'fixture must actually drag an unsaved piece');
 window.innerWidth=370;window.innerHeight=520;
 events['window:resize']();
-assert.equal(JSON.stringify(exported().elements),resizeInitial,
+assert.equal(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'a live drag cannot survive Safari viewport changes');
 assert.deepEqual(resizeAnnouncements,[resizeInitial],
  'Remote must receive only the rolled-back physical board after resize');
 window.onmouseup({clientX:resizeAt.x+35,clientY:resizeAt.y+10});
-assert.equal(JSON.stringify(exported().elements),resizeInitial,
+assert.equal(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'a late mouseup cannot reapply the old drag after resize');
 assert.equal(resizeAnnouncements.length,1,'late mouseup must not republish');
 const panTouches=(x,y)=>({preventDefault(){},touches:[
@@ -2964,11 +2966,11 @@ assert.notEqual(JSON.stringify(remoteBridge.exportState().elements),resizeInitia
  'fixture must actually pan before rotating device');
 window.innerWidth=320;window.innerHeight=480;
 events['window:resize']();
-assert.equal(JSON.stringify(exported().elements),resizeInitial,
+assert.equal(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'two-finger pan canceled by resize must preserve physical coordinates');
 events.touchend({preventDefault(){},touches:[],changedTouches:[
  {clientX:95,clientY:65}]});
-assert.equal(JSON.stringify(exported().elements),resizeInitial,
+assert.equal(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'stale two-finger touchend cannot commit a canceled pan');
 assert.deepEqual(resizeAnnouncements,[resizeInitial,resizeInitial],
  'only coherent committed physical coordinates may be published on each resize');
