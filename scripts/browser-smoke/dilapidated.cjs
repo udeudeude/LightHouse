@@ -82,25 +82,28 @@ async function run(name,engine,origin){
     const invalidLegacyGroup=await page.evaluate(()=>{
       const adapter=window.DilapidatedRemoteBoard;
       const before=JSON.stringify(adapter.exportState());
-      const savedBefore=localStorage.getItem('dilapidated-lighthouse-v1');
       const invalid={shapes:[{id:'orphan-member',x:0,y:0,size:0,
         kind:'pyramid',outline:true,flat:false,group:'orphan',
         groupKind:'nest'}],grid:'none',snap:false,ox:0,oy:0};
       const originalPrompt=window.prompt,originalAlert=window.alert;
       try{
-        window.prompt=()=>JSON.stringify(invalid);
         window.alert=()=>{};
+        // A fresh profile may not have autosaved its initial empty board.
+        // Establish a persisted baseline before testing failed imports.
+        document.getElementById('save').click();
+        const savedBefore=localStorage.getItem('dilapidated-lighthouse-v1');
+        window.prompt=()=>JSON.stringify(invalid);
         document.getElementById('import').click();
+        return {
+          rejected:/Import failed: Invalid saved structure membership/.test(
+            document.getElementById('importStatus').textContent),
+          boardUnchanged:JSON.stringify(adapter.exportState())===before,
+          autosaveUnchanged:localStorage.getItem('dilapidated-lighthouse-v1')===savedBefore
+        };
       }finally{
         window.prompt=originalPrompt;
         window.alert=originalAlert;
       }
-      return {
-        rejected:/Import failed: Invalid saved structure membership/.test(
-          document.getElementById('importStatus').textContent),
-        boardUnchanged:JSON.stringify(adapter.exportState())===before,
-        autosaveUnchanged:localStorage.getItem('dilapidated-lighthouse-v1')===savedBefore
-      };
     });
     if(Object.values(invalidLegacyGroup).some(value=>!value))
       throw Error('Browser orphaned-group import damaged the working board: '+
