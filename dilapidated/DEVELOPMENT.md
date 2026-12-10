@@ -1,3 +1,12 @@
+## December 10, 2026: Ghost Paths pan parity correction and verification
+
+- [x] Reproduced by source inspection: the original Ghost Paths implementation sampled screen-derived positions `(canvas/2 + pan)/pixelsPerMm + piecePosition` and rendered those samples without applying the current board offset. Two-finger panning therefore left trails behind the pyramids and created fake movement samples. **This contradicted the physical-board acceptance requirement.**
+- [x] Commit the correction: store board-local millimeter coordinates only, project trails with the same canvas origin and calibration used by pyramids, and preserve the 84-sample-per-piece and 128-piece limits. New deterministic Canvas regression tests exercise a 25-pixel two-finger pan and verify trails translate exactly without acquiring samples. Existing Chromium/WebKit pixel and persistence tests retained. Older-iPad panning acceptance updated in [ACCEPTANCE.md](ACCEPTANCE.md).
+- [ ] Fresh checks, integration and exact production publication for [#172](https://github.com/udeudeude/LightHouse/pull/172) and [#173](https://github.com/udeudeude/LightHouse/pull/173) must be reverified; a cancelled mobile check is not a pass. [ ] Actual iOS 9–12 Safari touch/pan, performance and Remote interoperability remain unverified. The Ghost Paths activity flag is not yet trail synchronization.
+- [ ] Continue remaining List 1 parity (including real Remote, Random Event Zone, ricochet and full calibrated physical interaction parity). Do not start List 2 or pause hourly work while feasible substantial work remains.
+
+---
+
 ## December 10, 2026: List 1 step 7 Ghost Paths follow-up (proposed)
 
 - [x] **Compared modern source:** `board_screen.dart` samples element movement at a minimum 2.4 mm physical displacement, retains at most 84 points per element, and `toy_overlay.dart` renders a 1.25-pixel translucent white trail (opacity 0.26) with 1.6-pixel markers every five samples.
