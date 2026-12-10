@@ -3193,4 +3193,18 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1]);
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(toyIntervals.size,0,'disconnecting Remote must stop idle repaint intervals');
+// A peer may omit optional angle data on subsequent runtime frames.
+// Its Timer changes must not accelerate the existing Radar phase.
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:['radar']}),true);
+drawing.lightAlphas=[];
+advanceToys(800);
+const unframedRadarAngle=drawing.lightAlphas.slice(-2);
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['radar','turnTimer'],turnTimerProgress:.75
+}),true);
+assert.ok(drawing.lightAlphas.slice(-2).every((v,i)=>Math.abs(v-unframedRadarAngle[i])<1e-9),
+ 'unrelated Remote Timer updates must not double-count Radar elapsed time');
+window.DilapidatedRemoteBoard.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: Radar and Heartbeat light equations, suspension and guarded Remote regressions.');
