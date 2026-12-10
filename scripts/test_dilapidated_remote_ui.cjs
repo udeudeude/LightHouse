@@ -176,6 +176,14 @@ async function main(){
  assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
   'Remote Random Event Zone must not change the authoritative board');
 
+ localToyFrame={activeToys:['hotPotato'],hotPotatoChoiceId:'pyramid-1',
+  hotPotatoPreviousId:null};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.equal(messages.at(-1).payload.hotPotatoChoiceId,'pyramid-1');
+ assert.equal(messages.at(-1).payload.hotPotatoPreviousId,null);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'Hot Potato Remote frames cannot change the saved document');
  localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
   'Display stopping toys must explicitly clear remote projections');

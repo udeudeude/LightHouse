@@ -1,3 +1,13 @@
+## December 10, 2026: List 1 step 7, Hot Potato (feature branch)
+
+- [x] Compared modern `lib/ui/board_screen.dart` Hot Potato implementation: 30 hops, up to two nearest eligible neighbors while avoiding the last four selections, intervals falling from 390 to a minimum of 80 milliseconds, and a 1350-millisecond final hold. Ported bounded time-driven stepping to Dilapidated Lighthouse without adding board-file or Undo mutations.
+- [x] Added separate Start/Stop menu controls, 1.0 / 0.28 / 0.035 current / previous / unlit illumination, 30-step termination and Safari visibility suspension. Included small validated Hot Potato identifiers in lightweight Remote frames; complete modern Remote parity is not claimed.
+- [x] Committed Node tests for clock progression, hidden Safari pauses, terminal cleanup, unchanged saved boards, Remote validation and outbound projection. Committed Chromium/WebKit tests sampling actual Canvas pixels of three physical pyramids. **These test sources are not proof that checks passed** until current-head workflow results are reviewed.
+- [ ] Require exact current-head JavaScript, HTML compatibility, Chromium/WebKit, Android and iOS checks; merge [stacked branch](https://github.com/udeudeude/LightHouse/tree/feat/dilapidated-hot-potato) only after #173 and #174 integration. Verify the public exact Pages revision separately.
+- [ ] Physical iPad tests and cross-version Remote visual comparison remain outstanding. List 1 steps 3–10 retain substantive gaps; do not stop hourly development or create List 2.
+
+---
+
 ## December 10, 2026: List 1 step 7 Random Event Zone (feature branch)
 
 - [x] Implemented modern Lighthouse's randomized on-table event zone: 12-second countdown, 12–30 mm randomized radius capped at 24% of the shorter board edge (minimum 6 mm), four fixed radial markers, fixed-width 22.5-degree counterclockwise black gap, translucent fill and 650 ms contraction/fade. The effect stays in physical table coordinates during board panning. It is transient; no board-file or Undo mutation.

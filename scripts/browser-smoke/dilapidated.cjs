@@ -2156,6 +2156,56 @@ async function run(name,engine,origin){
     if(Object.values(ghostPixels).some(value=>!value))
       throw Error('Chromium/WebKit Ghost Paths canvas regression: '+
         JSON.stringify(ghostPixels));
+    // Hot Potato must really dim and light Canvas pixels, not only update a
+    // menu label. All three upright pyramids remain saved and unaltered.
+    const potatoPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ctx=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const y=canvas.height/ppm/2;
+      const xs=[.23,.5,.77].map(f=>canvas.width/ppm*f);
+      const elements=xs.map((x,i)=>({
+        id:'potato-browser-'+i,kind:'pyramid',size:'small',pose:'upright',
+        illumination:'full',headingDegrees:0,position:{xMm:x,yMm:y}
+      }));
+      board.setRemotePaired(false);
+      if(!board.applyProposal({format:'lighthouse-board',version:4,title:'Hot Potato browser',
+        underlay:'none',elements,structures:[]},'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const baseline=JSON.stringify(board.exportState());
+      const brightness=id=>{
+        const e=elements.find(element=>element.id===id);
+        return ctx.getImageData(Math.round(e.position.xMm*ppm),
+          Math.round(e.position.yMm*ppm),1,1).data[0];
+      };
+      const previousRandom=Math.random;
+      const button=document.getElementById('hotPotato');
+      try{
+        Math.random=()=>0;
+        button.click();
+        const frame=board.localRuntimeState();
+        const losers=elements.filter(e=>e.id!==frame.hotPotatoChoiceId&&
+          e.id!==frame.hotPotatoPreviousId);
+        const hot=brightness(frame.hotPotatoChoiceId);
+        const previous=brightness(frame.hotPotatoPreviousId);
+        const cold=losers.length?brightness(losers[0].id):255;
+        document.getElementById('stopPotato').click();
+        const restored=elements.every(e=>brightness(e.id)>170);
+        return {seeded:true,active:frame.activeToys.includes('hotPotato'),
+          hotBright:hot>170,previousDim:previous>30&&previous<130,
+          coldDark:cold<25,restored,stopped:!
+            board.localRuntimeState().activeToys.includes('hotPotato'),
+          unchanged:baseline===JSON.stringify(board.exportState())};
+      }finally{
+        Math.random=previousRandom;
+        if(board.localRuntimeState().activeToys.includes('hotPotato'))
+          document.getElementById('stopPotato').click();
+      }
+    });
+    if(Object.values(potatoPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Hot Potato Canvas regression: '+
+        JSON.stringify(potatoPixels));
     // Real Canvas verification of the Random Event Zone, not only a toy flag.
     // Deterministic random positions keep the ring away from test pyramids.
     const eventPixels=await page.evaluate(()=>{
