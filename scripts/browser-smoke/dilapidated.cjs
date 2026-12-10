@@ -1457,6 +1457,83 @@ async function run(name,engine,origin){
     if(Object.values(offsetCommands).some(value=>!value))
       throw Error('Offset imported structure keyboard/toolbar browser regression: '+
         JSON.stringify(offsetCommands));
+    // In actual Chromium and WebKit, nearby taps on two different pieces
+    // must select the second, not turn into a false double-tap resize.
+    const targetAwareTaps=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm;
+      board.setRemotePaired(false);
+      const centerX=c.width/(2*ppm),centerY=c.height/(2*ppm);
+      const element=(id,x)=>({id,size:'small',pose:'upright',
+        position:{xMm:centerX+x,yMm:centerY},headingDegrees:0,
+        illumination:'full',kind:'pyramid'});
+      const seed={format:'lighthouse-board',version:4,title:'Adjacent target check',
+        underlay:'none',elements:[element('tap-left',-7.5),element('tap-right',7.5)],
+        structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const tap=(xMm,yMm=0)=>{
+        const options={bubbles:true,clientX:c.width/2+xMm*ppm,
+          clientY:c.height/2+yMm*ppm};
+        c.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      tap(-2);
+      const before=JSON.stringify(board.exportState());
+      tap(2);
+      const distinct=JSON.stringify(board.exportState())===before &&
+        board.selectedId()==='tap-right';
+      tap(2);
+      const after=board.exportState();
+      const doubleTap=after.elements[0].size==='small'&&
+        after.elements[1].size==='medium';
+      document.getElementById('undo').click();
+      const undo=JSON.stringify(board.exportState())===before;
+      tap(7.5,10); // outside the small footprint and hit tolerance
+      const beforeSwitch=JSON.stringify(board.exportState());
+      tap(7.5,5); // nearby interior point, less than 35px away
+      const blankToPiece=JSON.stringify(board.exportState())===beforeSwitch &&
+        board.selectedId()==='tap-right';
+      return {seeded:true,distinct,doubleTap,undo,blankToPiece};
+    });
+    if(Object.values(targetAwareTaps).some(value=>!value))
+      throw Error('Chromium/WebKit neighboring double-tap target regression: '+
+        JSON.stringify(targetAwareTaps));
+
+    const repeatedGroupActions=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm,
+        cx=c.width/(2*ppm),cy=c.height/(2*ppm);
+      const element=(id,size,x)=>({id,size,pose:'upright',
+        position:{xMm:cx+x,yMm:cy},headingDegrees:0,
+        illumination:'wall',kind:'pyramid'});
+      const tap=(x)=>{
+        const options={bubbles:true,clientX:c.width/2+x*ppm,clientY:c.height/2};
+        c.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      const nestSeed={format:'lighthouse-board',version:4,title:'Preserved nest',
+        underlay:'none',elements:[element('nest-large','large',0),
+          element('nest-small','small',0)],structures:[{id:'original-nest',kind:'nest',
+          memberIds:['nest-large','nest-small']}]};
+      if(!board.applyProposal(nestSeed,'seed'))return {nestSeeded:false};
+      tap(0);
+      const beforeNest=JSON.stringify(board.exportState());
+      document.getElementById('stack').click();
+      const nest=JSON.stringify(board.exportState())===beforeNest;
+      const stackSeed={format:'lighthouse-board',version:4,title:'Preserved offset stack',
+        underlay:'none',elements:[element('stack-large','large',0),
+          element('stack-small','small',8)],structures:[{id:'original-stack',kind:'stack',
+          memberIds:['stack-large','stack-small']}]};
+      if(!board.applyProposal(stackSeed,'seed'))return {nestSeeded:true,nest,stackSeeded:false};
+      tap(0);
+      const beforeStack=JSON.stringify(board.exportState());
+      document.getElementById('stackSolid').click();
+      const stack=JSON.stringify(board.exportState())===beforeStack;
+      return {nestSeeded:true,nest,stackSeeded:true,stack};
+    });
+    if(Object.values(repeatedGroupActions).some(value=>!value))
+      throw Error('Chromium/WebKit repeated-group no-op regression: '+
+        JSON.stringify(repeatedGroupActions));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
