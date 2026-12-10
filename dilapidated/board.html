@@ -29,10 +29,12 @@ function syncRemoteOverlayInput(){
 }
 function setRemotePaired(value,role,interactive){
  var was=remotePaired,wasInteractive=remoteInteractionsEnabled;
+ // Switching Remote authority during a drag must roll it back on either
+ // connect OR disconnect; subsequent mouseup/touchend cannot commit it.
+ if(was!==!!value)cancelGesture();
  remotePaired=!!value;
  if(was!==remotePaired){
   if(remotePaired){
-   cancelGesture();
    // Destructive toy deadlines are local-only, not synchronized by Remote.
    // A pending Entropy Delete must not mutate an authoritative paired board.
    if(toyEntropy||toyFade){
@@ -422,6 +424,10 @@ if(d.ppm!==undefined&&(!finiteBoardNumber(d.ppm)||Number(d.ppm)<1||Number(d.ppm)
    d.ox!==undefined&&!finiteBoardNumber(d.ox)||d.oy!==undefined&&!finiteBoardNumber(d.oy))
  throw Error('Invalid saved board calibration or pan. Original board unchanged.');
 if(!validBoardStructures(d.shapes))throw Error('Invalid saved structure membership. Original board unchanged.');
+// A validated board replacement ends any mouse/touch gesture begun on the
+// old board. Without this reset, its saved piece index can move, rotate,
+// resize or delete a completely unrelated piece after Undo or Remote seed.
+start=null;pan=null;last=0;
 s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id==='string'?a.id:unusedImportId('dilapidated-recovered-',i,localIds),x:+a.x,y:+a.y,size:Math.max(0,Math.min(2,Math.round(a.size))),angle:+a.angle||0,outline:!!a.outline,flat:!!a.flat,group:a.group||null,kind:/^(pyramid|wedge|block)$/.test(a.kind)?a.kind:'pyramid',face:a.face==='rectangle'?'rectangle':'triangle',groupKind:a.groupKind==='stack'?'stack':'nest'});}var storedPpm=isFinite(d.ppm)?Math.max(1,Math.min(30,+d.ppm)):ppm;ppm=devicePpm()||storedPpm;grid=/^(none|square|checker|martian|martianHalf|infiniteHex|grid3x3|grid3x4|grid4x4|grid5x5|grid5x6|chess8x8|lunarInvaders1|lunarInvaders2|petalBattle|launchpad23|twinWin|looneyLudo1|looneyLudo4|volcano|wheel|sandships|martianBackgammon|worldWar5)$/.test(d.grid)?d.grid:'none';ox=+d.ox||0;oy=+d.oy||0;// Preserve the old physical origin when restoring a board whose
  // viewport differs. During startup the canvas is still 0 by 0, so
  // defer the adjustment until the first resize() call.
@@ -624,7 +630,7 @@ var remoteSafeButtons={
  diagnostics:1,copyDiagnostics:1,menu:1,close:1,
  copyNamedData:1,export:1,
  legacyExport:1,ref:1,gestureMode:1,
- rotateMode:1,collision:1,snap:1,stopLottery:1,stopTurnTimer:1,
+ rotateMode:1,collision:1,stopLottery:1,stopTurnTimer:1,
  // Non-destructive local toy clocks are safe on a remotely locked table:
  // they never edit the authoritative board or Undo history. Entropy Delete
  // remains forbidden even if a Controller has permission to edit pyramids.
@@ -704,7 +710,7 @@ function keyboardEvent(e){
  }
  if(keyName==='Delete'||keyName==='Backspace'||keyCode===46||keyCode===8){if(e.preventDefault)e.preventDefault();E('del').onclick();}
 }
-window.addEventListener('keydown',keyboardEvent);bind('add',function(){add({x:0,y:0});});bind('clear',function(){if(confirm('Clear board?')){resetToys();checkpoint();s=[];sel=-1;last=0;tableData={};title='Untitled Table';checkerUnderlays=false;unrenderedUnderlay='';}});bind('renameBoard',function(){var next=prompt('Board title:',title);if(next&&next.length<=120&&next!==title){checkpoint();title=next;}});bind('size',function(){edit(function(a){a.size=(a.size+1)%3;});});bind('kind',function(){edit(function(a){a.kind=a.kind==='pyramid'?'wedge':a.kind==='wedge'?'block':'pyramid';});});bind('face',function(){edit(function(a){a.face=a.face==='triangle'?'rectangle':'triangle';});});bind('checkerUnderlays',function(){checkpoint();checkerUnderlays=!checkerUnderlays;});bind('light',function(){// Modern Lighthouse changes illumination only for upright pieces.
+window.addEventListener('keydown',keyboardEvent);bind('add',function(){add({x:0,y:0});});bind('clear',function(){if(confirm('Clear board?')){if(start||pan)cancelGesture();resetToys();checkpoint();s=[];sel=-1;last=0;tableData={};title='Untitled Table';checkerUnderlays=false;unrenderedUnderlay='';}});bind('renameBoard',function(){var next=prompt('Board title:',title);if(next&&next.length<=120&&next!==title){checkpoint();title=next;}});bind('size',function(){edit(function(a){a.size=(a.size+1)%3;});});bind('kind',function(){edit(function(a){a.kind=a.kind==='pyramid'?'wedge':a.kind==='wedge'?'block':'pyramid';});});bind('face',function(){edit(function(a){a.face=a.face==='triangle'?'rectangle':'triangle';});});bind('checkerUnderlays',function(){checkpoint();checkerUnderlays=!checkerUnderlays;});bind('light',function(){// Modern Lighthouse changes illumination only for upright pieces.
  if(sel>=0&&!s[sel].flat)edit(function(a){a.outline=!a.outline;});
 });bind('flat',function(){edit(function(a){a.flat=!a.flat;});});bind('gestureMode',function(){tipMode=!tipMode;E('gestureMode').innerHTML=tipMode?'One-finger: tip / stand':'One-finger: move';});bind('left',function(){edit(function(a){a.angle-=45;},true);});bind('right',function(){edit(function(a){a.angle+=45;},true);});bind('collision',function(){collision=!collision;E('collision').innerHTML=collision?'Pushing: on':'Pushing: off';});bind('snap',function(){checkpoint();snap=!snap;});bind('rotateMode',function(){rotateMode=(rotateMode+1)%3;E('rotateMode').innerHTML=rotateMode===0?'Two-finger: pan':rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';try{localStorage.setItem('dilapidated-gesture-mode-v1',String(rotateMode));}catch(e){}});try{var storedGestureMode=Number(localStorage.getItem('dilapidated-gesture-mode-v1'));if(storedGestureMode===1||storedGestureMode===2){rotateMode=storedGestureMode;E('rotateMode').innerHTML=rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';}}catch(e){}E('rotationSnap').onchange=function(){var value=Number(this.value);if(value===0||value===15||value===30||value===45||value===90){rotationSnap=value;try{localStorage.setItem('dilapidated-rotation-snap-v1',String(rotationSnap));}catch(e){}}this.value=String(rotationSnap);};try{var savedRotation=Number(localStorage.getItem('dilapidated-rotation-snap-v1'));if(savedRotation===15||savedRotation===30||savedRotation===45||savedRotation===90)rotationSnap=savedRotation;}catch(e){}E('rotationSnap').value=String(rotationSnap);// Manual structures must not turn solid pyramids, wedges or duplicate sizes
 // into impossible nests. Whole existing groups move together when regrouped.
