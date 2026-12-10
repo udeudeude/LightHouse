@@ -4,6 +4,14 @@ On a real iPad with physical keyboard support, import an explicit two-member sta
 
 ---
 
+
+## Public deployment identity check (no physical hardware required)
+
+The active GitHub Pages deployment publishes `/LightHouse/dilapidated/revision.txt` with the full Git commit hash. The deployment workflow must fetch this exact file after uploading and reject a mismatch to the workflow's commit, even if the board HTML and JavaScript files are present from a previous release. This verifies static publication identity only; it does not establish playable interaction on a historical iPad.
+
+---
+
+
 ## Imported-board tap isolation (physical Safari hardware pending)
 
 On a genuine older iPad, tap a small pyramid once, then immediately import a different board containing a small pyramid at the same screen location. Tap the new pyramid once within 400 milliseconds of the old tap. Its size and exported piece data must not change; it should only be selected. Repeat by re-importing the identical board and tapping once immediately; the piece must still not resize or disappear. Undo must not acquire an invisible piece edit. Record the device model, operating system, Safari version and exported boards. The Node and current Chromium/WebKit checks do not prove this on historical hardware.

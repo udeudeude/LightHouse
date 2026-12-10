@@ -98,6 +98,11 @@ jobs:
           test -s build/web/dilapidated/remote-wire.js
           test -s build/web/dilapidated/remote-relay.js
           test -s build/web/dilapidated/remote-session.js
+          # Attest the exact revision staged for this deployment. A fixed
+          # content probe alone can succeed against a stale Pages deployment.
+          printf '%s\n' "$GITHUB_SHA" > build/web/dilapidated/revision.txt
+          test -s build/web/dilapidated/revision.txt
+          grep -Fxq "$GITHUB_SHA" build/web/dilapidated/revision.txt
           test -s build/web/dilapidated/remote-ui.js
           grep -Fq 'src="remote-ui.js"' build/web/dilapidated/board.html
           grep -Fq 'href="board.html"' build/web/dilapidated/index.html
@@ -183,6 +188,9 @@ jobs:
           url="${{ steps.deployment.outputs.page_url }}"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/" | grep -Fq 'href="board.html"'
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/board.html" | grep -Fq 'id="c"'
+          # Query parameter bypasses stale edge caches; compare the exact
+          # published commit with the revision that this workflow staged.
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/revision.txt?commit=${{ github.sha }}" | tr -d '\r' | grep -Fxq "${{ github.sha }}"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/dice-bubble.js" | grep -Fq "Lightweight ES5 Dice Bubble"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/zendo-stones.js" | grep -Fq "Zendo marking stones for older Safari"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/zendo-rules.js" | grep -Fq "Zendo secret-rule picker for older Safari"
