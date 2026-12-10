@@ -1065,5 +1065,14 @@ var startupText=null;try{startupText=localStorage.getItem(key);if(startupText!==
   }finally{remoteApplying=false;}
  }
 };
-resize();window.addEventListener('resize',function(){resize();if(remoteBoardChange)remoteBoardChange();},false);})();
+resize();window.addEventListener('resize',function(){
+ // Safari may resize its viewport while a touch drag, two-finger pan or
+ // rotation is unfinished. Roll it back before broadcasting the resized
+ // board to Remote, otherwise an uncommitted pose leaks to paired devices
+ // and a late touchend can commit movement after the layout changes.
+ if((start||pan)&&(window.innerWidth!==c.width||window.innerHeight!==c.height))
+  cancelGesture();
+ resize();
+ if(remoteBoardChange)remoteBoardChange();
+},false);})();
 </script><script src="remote-wire.js"></script><script src="remote-relay.js"></script><script src="remote-session.js"></script><script src="remote-ui.js"></script><script src="dice-bubble.js"></script><script src="zendo-stones.js"></script><script src="zendo-rules.js"></script></body></html>
