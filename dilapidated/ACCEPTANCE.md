@@ -1,3 +1,9 @@
+## Repeated New and intervening physical keyboard actions (older-iPad acceptance pending)
+
+On an actual older Safari iPad, export a one-piece board, choose New/Clear, then choose New/Clear again. Undo exactly once: the original pyramid, coordinates, title and persisted options must return without a second empty Undo step. Repeat while the board has a nondefault title or an underlay, and confirm New still records the genuine metadata change. With a physical keyboard, tap a small pyramid once, press Right Arrow to nudge, then tap the same piece within 400 milliseconds. It must only select, not resize or delete. Repeat with `]` rotation. Confirm a real double-tap still resizes and that one Undo undoes each intentional action. Record exported JSON, device model, iOS/Safari version and any keyboard-induced page movement. Current Chromium/WebKit automation cannot certify historical Safari hardware.
+
+---
+
 ## Adjacent tap identity and repeated structure actions (older-Safari physical acceptance pending)
 
 Use an actual older iPad, not a desktop WebKit emulation. On the Dilapidated board, make two small upright pyramids adjacent without overlapping, separated by roughly 15 mm center to center. Tap near the right edge of the left pyramid, then within 400 milliseconds tap near the left edge of the right pyramid, keeping tap positions within 35 logical screen pixels. The second pyramid **must select without changing size**. Tap the right pyramid again quickly; only that pyramid must enlarge, and one Undo must restore its original size. Repeat first tapping blank canvas just outside the footprint, then a nearby spot inside a pyramid; the nearby piece must select, not resize or disappear. Confirm a true double-tap on empty canvas still creates a piece.

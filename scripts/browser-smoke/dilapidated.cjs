@@ -1513,6 +1513,44 @@ async function run(name,engine,origin){
       throw Error('Chromium/WebKit neighboring double-tap target regression: '+
         JSON.stringify(targetAwareTaps));
 
+    const keyboardAndClear=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm,
+        centerX=c.width/(2*ppm),centerY=c.height/(2*ppm),
+        seed={format:'lighthouse-board',version:4,title:'Clear and keyboard',
+          underlay:'none',elements:[{id:'key-clear-piece',size:'small',
+            pose:'upright',position:{xMm:centerX,yMm:centerY},
+            headingDegrees:0,illumination:'full',kind:'pyramid'}],structures:[]};
+      const tap=(x=0)=>{
+        const options={bubbles:true,clientX:c.width/2+x*ppm,
+          clientY:c.height/2};
+        c.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      const sendKey=(key)=>window.dispatchEvent(new KeyboardEvent('keydown',
+        {key,bubbles:true,cancelable:true}));
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('clear').click();
+      document.getElementById('clear').click();
+      document.getElementById('undo').click();
+      const clearedUndo=board.exportState().elements.length===1&&
+        board.exportState().elements[0].id==='key-clear-piece';
+      if(!board.applyProposal(seed,'seed'))return {seeded:true,clearedUndo,seedAgain:false};
+      tap();
+      sendKey('ArrowRight');
+      const afterArrow=JSON.stringify(board.exportState());
+      tap(1);
+      const arrowTap=JSON.stringify(board.exportState())===afterArrow;
+      sendKey(']');
+      const afterTurn=JSON.stringify(board.exportState());
+      tap(1);
+      const bracketTap=JSON.stringify(board.exportState())===afterTurn;
+      return {seeded:true,clearedUndo,seedAgain:true,arrowTap,bracketTap};
+    });
+    if(Object.values(keyboardAndClear).some(value=>!value))
+      throw Error('Chromium/WebKit repeated New / keyboard-tap regression: '+
+        JSON.stringify(keyboardAndClear));
+
     const repeatedGroupActions=await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
         ppm=board.dimensions().pixelsPerMm,
