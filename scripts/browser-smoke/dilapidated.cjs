@@ -2008,7 +2008,7 @@ async function run(name,engine,origin){
         ppm=board.dimensions().pixelsPerMm,
         x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
       const element=(id,kind,pose,light,xMm)=>({
-        id,size:'large',kind,pose,position:{xMm,yMm:0},
+        id,size:'large',kind,pose,position:{xMm:x/ppm+xMm,yMm:y/ppm},
         headingDegrees:0,illumination:light});
       const seed=elements=>{
         const accepted=board.applyProposal({
