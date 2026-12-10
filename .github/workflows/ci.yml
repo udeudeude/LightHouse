@@ -18,6 +18,7 @@ jobs:
           node scripts/test_dilapidated_remote_relay.cjs
           node scripts/test_dilapidated_remote_session.cjs
           node scripts/test_dilapidated_remote_ui.cjs
+          node scripts/test_dilapidated_dice_layout.cjs
           node scripts/test_dice_bubble.cjs
           node scripts/test_zendo_stones.cjs
           node scripts/test_zendo_rules.cjs
