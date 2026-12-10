@@ -1,3 +1,22 @@
+# List 1: authoritative live checklist (updated December 10, 2026)
+
+**Source of truth for the remaining scope:** A checked box below represents the cited submilestone, not completion of an entire parity category. Older dated entries below are a historical development journal; their pending checkboxes may have been superseded. Do not declare List 1 finished, create List 2, or pause hourly work until all feasible software parity and deployment tasks are checked and physical tests are explicitly separated.
+
+1. [x] **Integrate #81/#82 lineage:** [#81](https://github.com/udeudeude/LightHouse/pull/81) merged as `3137f40d`; [#82](https://github.com/udeudeude/LightHouse/pull/82) closed unmerged and superseded by merged [#83](https://github.com/udeudeude/LightHouse/pull/83), `1250d69a`.
+2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed the public playable-board/exact-revision probe. [ ] Reverify the latest main revision after #161 and #162 ([#161](https://github.com/udeudeude/LightHouse/pull/161) and [#162](https://github.com/udeudeude/LightHouse/pull/162) now merged), and after the next integration.
+3. [ ] **Geometry, illumination, orientation, ruler calibration:** Upright/flat pyramids and wedges, full/wall illumination and calibration exist with software regressions; physical ruler, lighting edge cases, orientation and genuine old-iPad comparison are unverified.
+4. [ ] **Interactions:** Move, rotate, tip, size, nesting, stacking, snapping, pushing and gesture cancellation have baseline automated coverage. Offset-member, stale-tap and structure-ID corrections are merged through #162. [#163](https://github.com/udeudeude/LightHouse/pull/163) proposes transactional cancellation when controls interrupt gestures. Pushing chains, mixed poses and old touch-controller parity remain.
+5. [ ] **Persistence and board management:** New, Undo/Redo, autosave, damaged-save recovery, named boards and file import/export exist and have deterministic regressions. Verify real device storage failures and cross-version roundtrips; ensure #163's interrupted-import tests pass.
+6. [ ] **Underlays, lighting, menus, layout:** Many game grids and legacy underlays are drawn; unsupported imported underlay names are preserved rather than invented. Finish visual comparisons, responsive controls and older-Safari rendering tests.
+7. [ ] **Toys:** Light Lottery, Dice Bubble, Turn Timer, Red Sweep and Zendo implementations exist, but full modern toy behavior and timing/visual parity remain unverified, especially on real hardware.
+8. [ ] **Settings, help, Remote and modern features:** Contextual controls, help and experimental encrypted Remote exist; modern protocol/interoperability and physical multi-peer behavior remain unverified.
+9. [ ] **Historical Safari and performance:** ES5 static checks, browser regressions, memory bounds and diagnostics exist. Genuine older iPad and prolonged-session memory/performance/visibility tests remain outstanding.
+10. [ ] **Comprehensive testing, deployment and documentation:** Node, Chromium, modern WebKit, Flutter, Android/iOS builds and Pages exact-revision checks are configured. Finish full acceptance matrix and continue verifying each post-merge deployment. Automated WebKit does not certify older Safari.
+
+**Current integration:** #161 merged at `8f8d8c7d`; #162 merged at `37abe6d2`. #163 source, tests and acceptance steps are committed on a pull-request branch; its latest checks must pass before merging. Modern Lighthouse and Abandoned Lighthouse source must remain untouched.
+
+---
+
 ## List 1 steps 4-5: atomic control boundaries and integration (December 10, 2026)
 
 - [x] **Integrated [#161](https://github.com/udeudeude/LightHouse/pull/161)** as [`8f8d8c7d`](https://github.com/udeudeude/LightHouse/commit/8f8d8c7dfc718dec4219f07a69b95cd05ff2d591). Exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks were successful before merging.
