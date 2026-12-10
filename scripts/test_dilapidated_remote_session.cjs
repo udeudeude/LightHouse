@@ -197,6 +197,8 @@ async function main(){
  assert.equal(sockets.length,beforeRetry+1);
  const newSendSocket=sockets.at(-1);
  newSendSocket.start();await pump();
+ assert.deepEqual(newSendSocket.sent.map(m=>m.kind),['presence','join'],
+  'new presence and join must not wait for a hung old encrypt operation');
  releaseSeal();await delayedSend;await pump();
  assert.equal(newSendSocket.sent.some(m=>m.kind==='app'&&
   m.payload.kind==='delayedProposal'),false,
@@ -241,6 +243,9 @@ async function main(){
  const newReadSocket=sockets.at(-1);
  newReadSocket.start();await pump();
  newReadSocket.receive({sender:'transport-b',sequence:1,kind:'presence',payload:{role:'display'}});
+ await pump();
+ assert.equal(readSession.connected(),true,
+  'new peer pairing must not wait for a hung old decrypt operation');
  releaseOpen();await pump();
  assert.equal(receivedAfterRetry.length,0,
   'late decrypt from retired socket must not deliver an old Display seed');
