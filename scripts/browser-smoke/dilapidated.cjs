@@ -2000,6 +2000,81 @@ async function run(name,engine,origin){
     if(Object.values(directionalLighting).some(value=>!value))
       throw Error('Chromium/WebKit Radar and Heartbeat Canvas regression: '+
         JSON.stringify(directionalLighting));
+    // Real Canvas pixels: the triangle light band must be clipped, while
+    // the chasing square traces its wall perimeter without dimming solids.
+    const geometricLighting=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),g=canvas.getContext('2d'),
+        ppm=board.dimensions().pixelsPerMm,
+        x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const element=(id,kind,pose,light,xMm)=>({
+        id,size:'large',kind,pose,position:{xMm,yMm:0},
+        headingDegrees:0,illumination:light});
+      const seed=elements=>board.applyProposal({
+        format:'lighthouse-board',version:4,title:'Clipped lighting',
+        underlay:'none',elements,structures:[]},'seed');
+      const pixel=(px,py)=>g.getImageData(Math.round(px),Math.round(py),1,1).data[0];
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,190));
+      const active=()=>board.localRuntimeState().activeToys;
+      const originalNow=Date.now;
+      let now=originalNow();
+      try{
+        board.setRemotePaired(false);
+        if(!seed([element('triangle', 'pyramid','flat','full',0),
+                  element('wedge','wedge','flat','full',30)]))
+          return {seeded:false};
+        const baseline=JSON.stringify(board.exportState());
+        Date.now=()=>now;
+        document.getElementById('triangleBounce').click();
+        await wait();
+        const dark=pixel(x,y)<60;
+        const wedgeStaysLit=pixel(x+30*ppm,y)>180;
+        now+=556;await wait();
+        const bright=pixel(x,y)>150;
+        now+=557;await wait();
+        const darkAgain=pixel(x,y)<60;
+        document.getElementById('triangleBounce').click();
+        const restored=pixel(x,y)>180;
+        const unchanged=baseline===JSON.stringify(board.exportState());
+        if(!seed([element('hollow','pyramid','upright','wall',0),
+                  element('solid','pyramid','upright','full',-30)]))
+          return {seeded:false};
+        const squareBaseline=JSON.stringify(board.exportState());
+        const half=25.4*ppm/2,band=3.175*ppm,radius=half-band/2;
+        const sample=()=>{
+          const values=[];
+          for(let i=0;i<16;i++){
+            const delta=-radius+radius*2*(i+.5)/16;
+            values.push(pixel(x+delta,y-radius),pixel(x+delta,y+radius),
+                        pixel(x-radius,y+delta),pixel(x+radius,y+delta));
+          }
+          return values;
+        };
+        document.getElementById('squareChase').click();
+        now+=120;await wait();
+        const first=sample();
+        const chaseHasLitBand=first.some(v=>v>150);
+        const chaseDimsOtherWalls=first.some(v=>v<55);
+        const solidStaysLit=pixel(x-30*ppm,y)>180;
+        now+=1120;await wait();
+        const next=sample();
+        const chaseMoves=first.some((v,i)=>Math.abs(v-next[i])>100);
+        document.getElementById('squareChase').click();
+        const stopped=sample().every(v=>v>150);
+        const squareUnchanged=squareBaseline===JSON.stringify(board.exportState());
+        return {seeded:true,dark,wedgeStaysLit,bright,darkAgain,restored,
+          unchanged,chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,
+          chaseMoves,stopped,squareUnchanged};
+      }finally{
+        Date.now=originalNow;
+        if(active().includes('triangleBounce'))document.getElementById('triangleBounce').click();
+        if(active().includes('squareChase'))document.getElementById('squareChase').click();
+        board.setRemotePaired(false);
+      }
+    });
+    if(Object.values(geometricLighting).some(value=>!value))
+      throw Error('Chromium/WebKit Triangle Bounce and Square Chase pixel regression: '+
+        JSON.stringify(geometricLighting));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
