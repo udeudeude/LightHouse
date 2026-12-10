@@ -551,10 +551,32 @@ async function run(name,engine,origin){
     if(!(await page.locator('#toyStatus').innerText()).includes('Turn Timer'))
       throw Error('Turn Timer did not start');
     await page.locator('#stopTurnTimer').click();
-    await page.locator('#redSweep').click();
-    if(!(await page.locator('#toyStatus').innerText()).includes('Red Sweep'))
-      throw Error('Red Sweep did not start');
-    await page.locator('#redSweep').click();
+    const redSweepMotion=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const now=Date.now, epoch=now(), button=document.getElementById('redSweep');
+      const seconds=document.getElementById('sweepSeconds');
+      seconds.value='2';
+      seconds.onchange();
+      const samples=[];
+      try{
+        Date.now=()=>epoch;
+        button.click();
+        for(const offset of [0,500,1000,1500,2000,2500]){
+          Date.now=()=>epoch+offset;
+          samples.push(board.localRuntimeState().redSweepY);
+        }
+        return {started:document.getElementById('toyStatus').innerText.includes('Red Sweep'),
+          samples};
+      }finally{
+        button.click(); // Remove the ticker even when an assertion later fails.
+        Date.now=now;
+      }
+    });
+    if(!redSweepMotion.started||
+        redSweepMotion.samples.some((value,i)=>
+          Math.abs(value-[0,.5,1,.5,0,.5][i])>.002))
+      throw Error('Browser Red Sweep must move down and back without a jump: '+
+        JSON.stringify(redSweepMotion));
     await page.locator('#rotationSnap').selectOption('30');
     if(await page.evaluate(()=>localStorage.getItem('dilapidated-rotation-snap-v1'))!=='30')
       throw Error('Rotation snapping preference did not persist');
