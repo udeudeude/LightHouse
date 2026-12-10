@@ -8,6 +8,17 @@
 
 ---
 
+
+## List 1 integration checkpoint, December 9, 2026 (late evening)
+
+- [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after all required tests; public [Pages run 48471031821](https://github.com/udeudeude/LightHouse/actions/runs/48471031821) subsequently completed successfully, including published playable-board HTTP checks. This does not establish historical iPad compatibility.
+- [x] **[#155](https://github.com/udeudeude/LightHouse/pull/155) merged** as `49a32f23` after JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS checks passed. Public Pages revision attestation for its main merge must be checked in its separate deployment run; staged success alone is insufficient.
+- [x] **Integrated #155 publication attestation into #156 keyboard/toolbar gesture fix** while preserving both development/acceptance instructions. Updated exact-head checks are required before merging #156.
+- [ ] **#156 integration and production verification:** After refreshed JavaScript, Chromium/WebKit, Android and iOS checks pass, merge and confirm public deployment. [#157](https://github.com/udeudeude/LightHouse/pull/157) is stacked on #156 and will require later integration. No physical old-Safari proof yet.
+- [ ] **Substantial List 1 remaining:** physical geometry/illumination calibration, broad underlay/toy/Remote parity, memory/performance and historical devices; do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 step 4: keyboard and toolbar transforms of offset structures (December 9, 2026)
 
 - [x] **Found another unaligned-group transform path:** After the gesture fix in merged [#153](https://github.com/udeudeude/LightHouse/pull/153), keyboard arrow nudges, bracket rotations and the Rotate Left/Right buttons still transformed all members of a physically offset imported group. This moved or rotated an untouched member as far as 80 mm away.
@@ -17,6 +28,26 @@
 - [ ] **List 1 remains:** physical geometry, illumination, snapping/pushing, underlay and toy fidelity, Remote interoperability, historical Safari memory/performance. List 2 and hourly pause are not yet appropriate.
 
 ---
+
+
+## List 1 checkpoint, December 9, 2026 (23:18 Eastern session)
+
+- [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after its exact-head JavaScript, Chromium/WebKit, Android and iOS checks passed. Main-branch public deployment of this merge still requires separate verification; real historical iPads remain untested.
+- [x] **Reconciled #155 publication-attestation PR against merged #153:** Kept both sets of development and hardware-acceptance instructions, and adopted the exact-commit Pages revision probe without modifying modern or Abandoned Lighthouse source.
+- [ ] **#155 integration and published revision:** Require all exact-head checks after reconciliation, merge, then inspect the main Pages run and public `dilapidated/revision.txt` content. A successful HTTP probe alone does not establish historical Safari compatibility.
+- [ ] **List 1 still outstanding:** visual geometry/illumination parity, underlay fidelity, toys, Remote interoperability, long-play Safari reliability, physical ruler and touch testing. Do not create List 2 or pause hourly work.
+
+---
+
+## List 1 step 2 / step 10: deployed revision attestation (December 9, 2026)
+
+- [x] **Identified a publication verification gap:** The existing Pages probe only asserted stable board HTML and script markers, so an older, successfully cached deploy would pass even when the current commit had not arrived.
+- [x] **Implemented on this proposed branch:** Stage a plain-text `dilapidated/revision.txt` carrying the exact workflow commit and require the public Pages URL to serve precisely that commit after deployment, using a cache-busting query parameter and existing network retry policy. This compares the *deployed revision*, rather than merely static asset existence. No edits to modern Lighthouse or Abandoned Lighthouse.
+- [ ] **Integration gates:** Run the changed Pages workflow's staged Chromium/WebKit and publication checks, plus existing CI and platform workflows; merge only when required checks pass. Following the main push, inspect the actual Pages deployment result and its revision proof. This remains HTTP publication evidence, not physical older-Safari testing.
+- [ ] **Remaining List 1:** hardware geometry/illumination, actual Remote peers, comprehensive feature parity, historical Safari memory/performance and other autonomous source work. No List 2 or pause.
+
+---
+
 
 ## List 1 integration checkpoint, December 9, 2026 (22:15 Eastern session)
 

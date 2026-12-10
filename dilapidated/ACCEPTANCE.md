@@ -4,11 +4,20 @@ On a genuine older iPad with the lightweight board, create a small pyramid, enla
 
 ---
 
+
 ## Imported offset stack: keyboard and rotation-control test (hardware pending)
 
 On a real iPad with physical keyboard support, import an explicit two-member stack containing one small upright block at the center and another 80 mm to its right at a 45-degree heading. Select the centered block. Press the right-arrow key once. Only the centered block should move by 1 mm; the group must dissolve, with the distant member unchanged. Undo once: the exact group identifier, both positions and both headings must return. Repeat with the right bracket (`]`) rotation key and with the visible Rotate Right button; the distant block must not rotate. On an aligned pair, the same actions must preserve the group and transform both members. Record the device, Safari and operating system versions, and before/after exports. These steps have not been physically verified.
 
 ---
+
+
+## Public deployment identity check (no physical hardware required)
+
+The active GitHub Pages deployment publishes `/LightHouse/dilapidated/revision.txt` with the full Git commit hash. The deployment workflow must fetch this exact file after uploading and reject a mismatch to the workflow's commit, even if the board HTML and JavaScript files are present from a previous release. This verifies static publication identity only; it does not establish playable interaction on a historical iPad.
+
+---
+
 
 ## Imported-board tap isolation (physical Safari hardware pending)
 
