@@ -499,8 +499,8 @@ for(const [label,mutate] of [
   assert.equal(JSON.stringify(board()),beforeInvalid,
     label+' must leave the existing board unchanged');
 }
-// Import validation must reject physically impossible structures *before*
-// replacing the board, including via Remote's authoritative applyProposal.
+// Older local snapshots can carry group membership that disagrees about
+// stack/nest semantics or references only one piece. Reject these atomically.
 const legacyNest=JSON.parse(JSON.stringify(board()));
 const legacyPiece=legacyNest.shapes[0];
 legacyNest.shapes=[
@@ -515,41 +515,51 @@ click('undo');
 assert.equal(JSON.stringify(board()),beforeInvalid,'valid legacy nest import remains undoable');
 for(const [label,mutate] of [
   ['orphaned group',d=>{d.shapes.pop();}],
-  ['mixed group semantics',d=>{d.shapes[1].groupKind='stack';}],
-  ['duplicate nest size',d=>{d.shapes[1].size=0;}],
-  ['solid nest member',d=>{d.shapes[0].outline=false;}],
-  ['flat nest member',d=>{d.shapes[0].flat=true;}],
-  ['wedge nested',d=>{d.shapes[0].kind='wedge';}]
+  ['mixed group semantics',d=>{d.shapes[1].groupKind='stack';}]
 ]){
   const invalid=JSON.parse(JSON.stringify(legacyNest));mutate(invalid);
   prompts.push(JSON.stringify(invalid));
   assert.throws(()=>click('import'),/Invalid saved structure membership/,
-    label+' must reject a physically impossible legacy structure');
+    label+' must reject inconsistent local group metadata');
   assert.equal(JSON.stringify(board()),beforeInvalid,
     label+' must not change the board or create a new Undo entry');
 }
-for(const [label,mutate] of [
-  ['duplicate modern nest size',d=>{d.elements[1].size='small';}],
-  ['opaque modern nest',d=>{d.elements[0].illumination='full';}],
-  ['flat modern nest',d=>{d.elements[1].pose='flat';}],
-  ['wedge modern nest',d=>{d.elements[1].kind='wedge';}]
-]){
-  const invalid=JSON.parse(JSON.stringify(structured));mutate(invalid);
-  prompts.push(JSON.stringify(invalid));
-  assert.throws(()=>click('import'),/Invalid saved structure membership/,
-    label+' must reject an invalid Lighthouse nest');
-  assert.equal(JSON.stringify(board()),beforeInvalid,
-    label+' must preserve the original board');
-}
-const invalidRemoteNest=JSON.parse(JSON.stringify(structured));
-invalidRemoteNest.elements[0].illumination='full';
-assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemoteNest,'seed'),false,
-  'Remote seed must reject a physically impossible nest');
-assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemoteNest,'state'),false,
-  'authoritative Remote updates must reject the same invalid structure');
+// Crucial modern parity: Lighthouse permits manually changing arbitrary
+// stacks into nests, including solids and same-size pieces. Never reject
+// those exported files or misclassify their recorded kind.
+const permissiveLegacy=JSON.parse(JSON.stringify(legacyNest));
+permissiveLegacy.shapes[0].outline=false;
+permissiveLegacy.shapes[0].kind='wedge';
+permissiveLegacy.shapes[1].size=0;
+permissiveLegacy.shapes[1].flat=true;
+prompts.push(JSON.stringify(permissiveLegacy));click('import');
+let unconventional=exported();
+assert.equal(unconventional.structures[0].kind,'nest');
+assert.equal(unconventional.elements[0].kind,'wedge');
+assert.equal(unconventional.elements[0].illumination,'full');
+assert.equal(unconventional.elements[1].pose,'flat');
+click('undo');assert.equal(JSON.stringify(board()),beforeInvalid);
+const permissiveModern=JSON.parse(JSON.stringify(structured));
+permissiveModern.elements[0].kind='wedge';
+permissiveModern.elements[0].illumination='full';
+permissiveModern.elements[1].size='small';
+permissiveModern.elements[1].pose='flat';
+prompts.push(JSON.stringify(permissiveModern));click('import');
+unconventional=exported();
+assert.equal(unconventional.structures[0].kind,'nest');
+assert.equal(unconventional.elements[0].kind,'wedge');
+assert.equal(unconventional.elements[1].pose,'flat');
+assert.equal(unconventional.elements[1].size,'small');
+click('undo');assert.equal(JSON.stringify(board()),beforeInvalid);
+const invalidRemote=JSON.parse(JSON.stringify(structured));
+invalidRemote.structures[0].memberIds[1]='missing';
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemote,'seed'),false,
+  'Remote seed with missing group member must be rejected');
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemote,'state'),false,
+  'authoritative Remote state must reject the same malformed structure');
 assert.equal(JSON.stringify(board()),beforeInvalid,
   'bad Remote seeds and states must not alter the board or Undo history');
-console.log('Dilapidated Lighthouse: physically impossible local, modern and Remote structures rejected atomically.');
+console.log('Dilapidated Lighthouse: orphan/mixed groups rejected; modern stack-to-nest files preserved.');
 
 drawing.strokes=0;
 ui.grid.value='martianHalf';
