@@ -152,6 +152,7 @@ async function run(name,engine,origin){
     // A real canvas gesture must not move a distant member of an imported,
     // non-colocated stack. Verify the live board and a rollback in both engines.
     const unalignedGesture=await page.evaluate(()=>{
+      // Undo/cancel must restore everything, not just physical positions.
       // Restoring a local snapshot can round-trip viewport/calibration
       // coordinates through floating-point arithmetic. Compare the board's
       // complete semantic state, not a byte-identical serialized float.
@@ -180,6 +181,7 @@ async function run(name,engine,origin){
         c.onmousedown({clientX:x,clientY:y});
         window.onmouseup({clientX:x,clientY:y});
         const selected=adapter.selectedId()==='split-near';
+        const selectionUnchanged=sameBoard(adapter.exportState(),before);
         c.onmousedown({clientX:x,clientY:y});
         window.onmousemove({clientX:x+30,clientY:y+12});
         window.onmouseup({clientX:x+30,clientY:y+12});
@@ -202,7 +204,7 @@ async function run(name,engine,origin){
         const canceled=sameBoard(afterCancel,before);
         const autosaveUnchanged=localStorage.getItem('dilapidated-lighthouse-v1')===
           savedBefore;
-        return {selected,movedNear,keptFar,split,undoRestores,canceled,
+        return {selected,selectionUnchanged,movedNear,keptFar,split,undoRestores,canceled,
           autosaveUnchanged,
           ...(undoRestores&&canceled?{}:{debugBefore:before,
             debugUndo:afterUndo,debugCancel:afterCancel})};
