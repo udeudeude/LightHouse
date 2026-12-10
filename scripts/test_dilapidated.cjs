@@ -28,13 +28,13 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0,ghostFirstPoints:[]};
 const alphaStack=[];
 const canvasContext = {
   globalAlpha:1,
   fillRect(x,y,w,h){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;if(this._clipped)drawing.bounceRects.push({x,y,w,h});}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
   moveTo(x,y){drawing.lines++;this._firstPoint=[x,y];}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)')drawing.ghostStrokes++;},clip(){this._clipped=true;},
+  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
   save(){alphaStack.push([this.globalAlpha,!!this._clipped]);}, restore(){const state=alphaStack.pop();this.globalAlpha=state[0];this._clipped=state[1];},
   translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
@@ -3383,10 +3383,9 @@ assert.equal(ghostSeed.trails['ghost-track'].length,1,
 assert.equal(JSON.stringify(exported()),ghostBefore,
  'enabling a cosmetic movement overlay must not dirty saved board state');
 const ghostOrigin=ghostSeed.trails['ghost-track'][0];
-const ghostExpected=exported().elements[0].position;
-assert.ok(Math.abs(ghostOrigin.xMm-ghostExpected.xMm)<1e-8&&
- Math.abs(ghostOrigin.yMm-ghostExpected.yMm)<1e-8,
- 'Ghost Paths points must use exported physical millimeter coordinates');
+assert.ok(Math.abs(ghostOrigin.xMm)<1e-8&&
+ Math.abs(ghostOrigin.yMm)<1e-8,
+ 'Ghost Paths must store board-local millimeters, not an initial screen origin');
 const ghostStart=gesturePosition('ghost-track');
 drawing.ghostStrokes=0;
 canvas.onmousedown({clientX:ghostStart.x,clientY:ghostStart.y});
@@ -3405,18 +3404,36 @@ assert.ok(ghostTrail.every((p,i)=>i===0||
  'Ghost Paths must sample no more densely than every 2.4 millimeters');
 const ghostCommitted=JSON.stringify(exported());
 const ghostTrace=JSON.stringify(ghostTrail);
+const ghostFirstBeforePan=drawing.ghostFirstPoints[drawing.ghostFirstPoints.length-1];
+function ghostTouch(x,y){return {clientX:x,clientY:y};}
+function ghostTouchEvent(touches,changed){
+ return {touches:touches,changedTouches:changed||touches,preventDefault(){}};
+}
+// Pan the board 25 pixels with two fingers, without touching a piece.
+// A trail must translate with the board, not remain painted on the screen,
+// and panning must not create phantom ghost samples.
+events['touchstart'](ghostTouchEvent([ghostTouch(6,6),ghostTouch(28,6)]));
+events['touchmove'](ghostTouchEvent([ghostTouch(31,6),ghostTouch(53,6)]));
+events['touchend'](ghostTouchEvent([],[ghostTouch(31,6)]));
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.ghostTrailState().trails['ghost-track']),ghostTrace,
+ 'Pan must not create Ghost Paths movement samples');
+const ghostFirstAfterPan=drawing.ghostFirstPoints[drawing.ghostFirstPoints.length-1];
+assert.ok(Math.abs(ghostFirstAfterPan[0]-ghostFirstBeforePan[0]-25)<.00001&&
+ Math.abs(ghostFirstAfterPan[1]-ghostFirstBeforePan[1])<.00001,
+ 'Ghost Paths canvas stroke must follow the 25-pixel pan with the pyramid');
+const ghostCommittedAfterPan=JSON.stringify(exported());
 window.innerWidth=370;window.innerHeight=520;
 events['window:resize']();
 assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.ghostTrailState().trails['ghost-track']),
  ghostTrace,'Safari viewport rotation must not change physical trail coordinates');
-assert.equal(JSON.stringify(exported()),ghostCommitted,
+assert.equal(JSON.stringify(exported()),ghostCommittedAfterPan,
  'Safari viewport rotation must not move physical pyramids or alter persistence');
 click('ghostPaths');
 const ghostStopped=window.DilapidatedRemoteBoard.ghostTrailState();
 assert.equal(ghostStopped.active,false);
 assert.deepEqual(Object.keys(ghostStopped.trails),[],
  'turning Ghost Paths off clears retained trail memory');
-assert.equal(JSON.stringify(exported()),ghostCommitted,
+assert.equal(JSON.stringify(exported()),ghostCommittedAfterPan,
  'turning Ghost Paths off must not change the saved board');
 assert.ok(!window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('ghostPaths'));
 console.log('Dilapidated Lighthouse: Ghost Paths samples in physical millimeters, stays bounded and restores cleanly.');
