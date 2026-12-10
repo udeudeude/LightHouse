@@ -2716,3 +2716,69 @@ click('undo');
 assert.equal(JSON.stringify(board()),beforeNonstandardNest,
  'a no-op on an imported nonstandard nest adds no Undo snapshot');
 console.log('Dilapidated Lighthouse: structure expansion preserves identities and nonstandard relabeled nests.');
+
+
+// Tool commands are atomic boundaries for unfinished one- and two-finger
+// gestures. No stale mouseup/touchend may reapply transient transforms after
+// a button, option change, Zendo edit, or file import.
+manualFixture([manualPiece('atomic-tool',0)]);
+const atomicBeforeSize=JSON.stringify(board());
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:190,clientY:240});
+click('size');
+window.onmouseup({clientX:190,clientY:240});
+assert.equal(board().shapes[0].size,1,
+ 'Size still acts on the selected pyramid after canceling a drag');
+assert.equal(board().shapes[0].x,0,
+ 'Size must not accidentally commit the half-dragged position');
+click('undo');
+assert.equal(JSON.stringify(board()),atomicBeforeSize,
+ 'one Undo must restore the whole pre-command board');
+click('redo');
+assert.equal(board().shapes[0].size,1);
+assert.equal(board().shapes[0].x,0);
+
+const beforeAtomicGrid=JSON.stringify(board());
+const touchPair=(x,y)=>({preventDefault(){},
+ touches:[{clientX:x,clientY:y},{clientX:x+30,clientY:y}],
+ changedTouches:[{clientX:x,clientY:y}]});
+events.touchstart(touchPair(35,45));
+events.touchmove(touchPair(85,75));
+ui.grid.value='grid3x3';ui.grid.onchange();
+events.touchend({preventDefault(){},touches:[],
+ changedTouches:[{clientX:85,clientY:75}]});
+assert.equal(board().grid,'grid3x3');
+assert.equal(board().ox,JSON.parse(beforeAtomicGrid).ox,
+ 'underlay change must cancel the unfinished two-finger pan');
+assert.equal(board().oy,JSON.parse(beforeAtomicGrid).oy);
+click('undo');
+assert.equal(JSON.stringify(board()),beforeAtomicGrid,
+ 'one Undo must restore underlay and pre-pan origin');
+
+const beforeAtomicZendo=JSON.stringify(board());
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:188,clientY:240});
+window.dilapidatedZendoBridge.patch({zendoVisible:true});
+window.onmouseup({clientX:188,clientY:240});
+assert.equal(board().shapes[0].x,0,
+ 'a Zendo panel edit cannot commit an unfinished pyramid drag');
+assert.equal(board().tableData.zendoVisible,true);
+click('undo');
+assert.equal(JSON.stringify(board()),beforeAtomicZendo,
+ 'Zendo changes must have one coherent Undo entry');
+
+const beforeAtomicImport=JSON.stringify(board());
+const importedAtomic={shapes:[manualPiece('atomic-file-replaced',1)],
+ grid:'none',snap:false,ox:0,oy:0,title:'Imported atomic board'};
+const importedText=JSON.stringify(importedAtomic);
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:187,clientY:240});
+ui.importFile.files=[{name:'atomic.json',size:importedText.length,
+ contents:importedText}];
+ui.importFile.onchange();
+window.onmouseup({clientX:187,clientY:240});
+assert.equal(board().shapes[0].id,'atomic-file-replaced');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeAtomicImport,
+ 'one Undo of import must restore the coherent pre-drag board');
+console.log('Dilapidated Lighthouse: commands, underlays, Zendo and file imports are atomic gesture boundaries.');
