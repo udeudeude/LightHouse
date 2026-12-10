@@ -93,7 +93,8 @@ var toyLottery=null,toyEntropy=false,toyFade=null,toyEntropyAt=0,toyTimer=null,t
 // Remote runtime is an ephemeral visual projection, never board-file data.
 // Turn Timer, Red Sweep, Lottery and read-only lightweight dice are projected.
 var remoteRuntime=null,localToyRuntimeChanged=null;
-// Ghost Paths uses physical millimeter coordinates, never board-file state.
+// Ghost Paths stores board-local millimeters, never viewport pixels or board-file state.
+ // Trails must pan with their pyramids without recording phantom movement.
 // Limit trails to 84 samples per element and track at most 128 elements so
 // an older Safari tab cannot accumulate an unbounded movement history.
 var ghostPathsActive=false,ghostPaths=Object.create(null);
@@ -107,13 +108,12 @@ function ghostPathsCopy(){
 }
 function observeGhostPaths(){
  if(!ghostPathsActive)return;
- var live=Object.create(null),originX=(c.width/2+ox)/ppm,
-  originY=(c.height/2+oy)/ppm,tracked=0,i,id,a,points,latest,x,y;
+ var live=Object.create(null),tracked=0,i,id,a,points,latest,x,y;
  for(i=0;i<s.length&&tracked<128;i++){
   a=s[i];id=a.id;if(typeof id!=='string'||!id)continue;
   live[id]=true;tracked++;
   points=ghostPaths[id];if(!points)points=ghostPaths[id]=[];
-  x=originX+a.x;y=originY+a.y;latest=points[points.length-1];
+  x=a.x;y=a.y;latest=points[points.length-1];
   if(!latest||Math.pow(x-latest.xMm,2)+Math.pow(y-latest.yMm,2)>=5.76){
    points.push({xMm:x,yMm:y});
    if(points.length>84)points.shift();
@@ -122,18 +122,18 @@ function observeGhostPaths(){
  for(id in ghostPaths)if(Object.prototype.hasOwnProperty.call(ghostPaths,id)&&!live[id])
   delete ghostPaths[id];
 }
-function drawGhostPaths(){
+function drawGhostPaths(cx,cy){
  if(!ghostPathsActive)return;
  var id,points,i,p;
  g.save();g.strokeStyle='rgba(255,255,255,.26)';
  g.fillStyle='rgba(255,255,255,.26)';g.lineWidth=1.25;g.lineCap='round';
  for(id in ghostPaths)if(Object.prototype.hasOwnProperty.call(ghostPaths,id)){
   points=ghostPaths[id];if(points.length<2)continue;
-  g.beginPath();g.moveTo(points[0].xMm*ppm,points[0].yMm*ppm);
-  for(i=1;i<points.length;i++)g.lineTo(points[i].xMm*ppm,points[i].yMm*ppm);
+  g.beginPath();g.moveTo(cx+points[0].xMm*ppm,cy+points[0].yMm*ppm);
+  for(i=1;i<points.length;i++)g.lineTo(cx+points[i].xMm*ppm,cy+points[i].yMm*ppm);
   g.stroke();
   for(i=0;i<points.length;i+=5){
-   p=points[i];g.beginPath();g.arc(p.xMm*ppm,p.yMm*ppm,1.6,0,Math.PI*2);g.fill();
+   p=points[i];g.beginPath();g.arc(cx+p.xMm*ppm,cy+p.yMm*ppm,1.6,0,Math.PI*2);g.fill();
   }
  }
  g.restore();
@@ -790,7 +790,7 @@ if(nestCycleAt)for(i=0;i<s.length;i++){
 }
 var sweepLineY=lotteryActive?null:(toySweepAt?c.height*redSweepPosition(now):
  projectedSweep!==null?c.height*projectedSweep:null);
-observeGhostPaths();drawGrid(cx,cy);drawGhostPaths();if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
+observeGhostPaths();drawGrid(cx,cy);drawGhostPaths(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
 visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
 // The sweep illuminates only pieces intersected by its horizontal line,
