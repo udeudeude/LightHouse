@@ -2096,7 +2096,7 @@ async function run(name,engine,origin){
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
       document.getElementById('resetView').click();
       const before=JSON.stringify(board.exportState());
-      const sample=()=>context.getImageData(Math.round(x+10),
+      const sampleAt=(dx)=>context.getImageData(Math.round(x+dx),
         Math.round(y),1,1).data[0];
       const ghostButton=document.getElementById('ghostPaths');
       let active=false;
@@ -2108,13 +2108,31 @@ async function run(name,engine,origin){
         canvas.onmousedown({clientX:x,clientY:y});
         window.onmousemove({clientX:x+90,clientY:y});
         window.onmouseup({clientX:x+90,clientY:y});
-        const lineBright=sample()>22;
+        const lineBright=sampleAt(10)>22;
         const traced=board.ghostTrailState().trails['ghost-browser'];
         const sampled=traced&&traced.length>=2;
         const committed=JSON.stringify(board.exportState());
+        const trailBeforePan=JSON.stringify(traced);
+        const firePan=(type,points)=>{
+          const event=new Event(type,{bubbles:true,cancelable:true});
+          const contacts=points.map(([px,py],id)=>({
+            identifier:id+1,clientX:px,clientY:py
+          }));
+          Object.defineProperty(event,'touches',{value:contacts});
+          Object.defineProperty(event,'changedTouches',{value:contacts.length?
+            contacts:[{identifier:1,clientX:33,clientY:8}]});
+          canvas.dispatchEvent(event);
+        };
+        firePan('touchstart',[[8,8],[28,8]]);
+        firePan('touchmove',[[33,8],[53,8]]);
+        firePan('touchend',[]);
+        const pannedTrail=JSON.stringify(board.ghostTrailState().trails['ghost-browser']);
+        const noPhantomSamples=pannedTrail===trailBeforePan;
+        const panFollowsPiece=sampleAt(35)>22&&sampleAt(10)<12;
         ghostButton.click();active=false;
-        const cleared=sample()<12;
+        const cleared=sampleAt(35)<12;
         return {seeded:true,stationary,lineBright,sampled,cleared,
+          noPhantomSamples,panFollowsPiece,
           originalWasUnchanged:stationary&&before!==committed,
           togglingDoesNotEdit:committed===JSON.stringify(board.exportState()),
           releasedMemory:Object.keys(board.ghostTrailState().trails).length===0};
