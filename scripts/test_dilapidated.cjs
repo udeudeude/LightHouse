@@ -2398,3 +2398,88 @@ tapAt({x:canvas.width/2,y:canvas.height/2});
 assert.equal(board().shapes.length,0,
  'first blank tap after New/Clear must not add a piece from the old double-tap');
 console.log('Dilapidated Lighthouse: Undo, Redo, Remote seed and New/Clear expire prior double-tap state.');
+
+
+// Replacing a board must invalidate the gesture's OLD piece index. Otherwise
+// mouseup after a Remote seed could move or mutate a different new pyramid.
+manualFixture([manualPiece('drag-old',0,false)]);
+advanceToys(500);
+let stalePointer=gesturePosition('drag-old');
+canvas.onmousedown({clientX:stalePointer.x,clientY:stalePointer.y});
+window.onmousemove({clientX:stalePointer.x+26,clientY:stalePointer.y+6});
+const replacementMidDrag=exported();
+replacementMidDrag.elements[0].id='drag-replacement';
+replacementMidDrag.elements[0].position.xMm+=60;
+assert.equal(remoteBoard.applyProposal(replacementMidDrag,'seed'),true,
+ 'Remote authoritative seed replaces the board during a local drag');
+const afterRemoteReplacement=JSON.stringify(exported());
+window.onmousemove({clientX:stalePointer.x+70,clientY:stalePointer.y+6});
+window.onmouseup({clientX:stalePointer.x+70,clientY:stalePointer.y+6});
+assert.equal(JSON.stringify(exported()),afterRemoteReplacement,
+ 'late mouse move/up cannot mutate a different piece on the replaced board');
+assert.equal(exported().elements[0].id,'drag-replacement');
+
+manualFixture([manualPiece('clear-in-progress',0,false)]);
+const beforeClearInProgress=JSON.stringify(board());
+advanceToys(500);
+stalePointer=gesturePosition('clear-in-progress');
+canvas.onmousedown({clientX:stalePointer.x,clientY:stalePointer.y});
+window.onmousemove({clientX:stalePointer.x+28,clientY:stalePointer.y+7});
+click('clear');
+assert.equal(board().shapes.length,0);
+window.onmousemove({clientX:stalePointer.x+60,clientY:stalePointer.y+7});
+window.onmouseup({clientX:stalePointer.x+60,clientY:stalePointer.y+7});
+assert.equal(board().shapes.length,0,
+ 'late mouseup following Clear cannot index or resurrect a removed pyramid');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeClearInProgress,
+ 'one Undo restores the coherent pre-drag board, not a half-moved piece');
+
+manualFixture([manualPiece('disconnect-in-progress',0,false)]);
+remoteBoard.setRemotePaired(true,'controller',true);
+const beforeDisconnectDrag=JSON.stringify(exported());
+advanceToys(500);
+stalePointer=gesturePosition('disconnect-in-progress');
+canvas.onmousedown({clientX:stalePointer.x,clientY:stalePointer.y});
+window.onmousemove({clientX:stalePointer.x+25,clientY:stalePointer.y});
+remoteBoard.setRemotePaired(false);
+window.onmouseup({clientX:stalePointer.x+25,clientY:stalePointer.y});
+assert.equal(JSON.stringify(exported()),beforeDisconnectDrag,
+ 'disconnect during an active gesture rolls back rather than committing stale input');
+
+// Snap is persisted board state, not a harmless local display preference.
+// A pre-seed Controller or input-locked Display must not change it.
+const beforeLockedSnap=JSON.stringify(board());
+remoteBoard.setRemotePaired(true,'controller',false);
+click('snap');
+assert.equal(JSON.stringify(board()),beforeLockedSnap,
+ 'Remote edit lock blocks Snap and preserves the saved board and Undo history');
+remoteBoard.setRemotePaired(true,'controller',true);
+click('snap');
+assert.notEqual(JSON.stringify(board()),beforeLockedSnap,
+ 'the authorized Controller may still change board Snap');
+remoteBoard.setRemotePaired(false);
+console.log('Dilapidated Lighthouse: replacement, Clear, Remote disconnect, and locked Snap isolate in-flight gestures.');
+
+
+// Importing over an unfinished drag must record the previous committed pose
+// for Undo, never the transient coordinates rendered during pointer movement.
+manualFixture([manualPiece('before-mid-drag-import',0,false)]);
+const stableBeforeMidDrag=JSON.stringify(board());
+advanceToys(500);
+stalePointer=gesturePosition('before-mid-drag-import');
+canvas.onmousedown({clientX:stalePointer.x,clientY:stalePointer.y});
+window.onmousemove({clientX:stalePointer.x+30,clientY:stalePointer.y+6});
+const midDragImport=JSON.stringify({
+ shapes:[manualPiece('after-mid-drag-import',0,false)],
+ grid:'none',snap:false,ox:0,oy:0,title:'Import ends old gesture'
+});
+ui.importFile.files=[{name:'mid-drag-import.json',size:midDragImport.length,
+ contents:midDragImport}];
+ui.importFile.onchange();
+window.onmouseup({clientX:stalePointer.x+30,clientY:stalePointer.y+6});
+assert.equal(board().shapes[0].id,'after-mid-drag-import');
+click('undo');
+assert.equal(JSON.stringify(board()),stableBeforeMidDrag,
+ 'Undo after importing mid-drag restores the coherent original position');
+console.log('Dilapidated Lighthouse: file import Undo excludes unfinished movement.');
