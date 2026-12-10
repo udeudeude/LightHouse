@@ -46,4 +46,6 @@ jobs:
       - name: Test web publishing and fallback integrity
         run: python3 -m unittest discover -s scripts -p 'test_web_publishing.py'
       - run: flutter analyze
+      - name: Legacy browser regression checks
+        run: node legacy/test.cjs
       - run: flutter test
