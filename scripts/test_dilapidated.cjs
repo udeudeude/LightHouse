@@ -2581,7 +2581,7 @@ assert.equal(JSON.stringify(board()),afterSizeButton,
 
 manualFixture([]);
 advanceToys(500);
-const blankNearToolbar={x:canvas.width/2-50,y:canvas.height/2};
+const blankNearToolbar={x:canvas.width/2-75,y:canvas.height/2};
 tapAt(blankNearToolbar);
 click('add'); // Adds one piece at the center, away from both blank taps.
 const afterAddButton=JSON.stringify(board());
