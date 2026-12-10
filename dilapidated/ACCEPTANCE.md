@@ -2,6 +2,8 @@
 
 Use an iPad 2 with Safari on iOS 9.3.5, then an iPad mini 2 with iOS 12; record model, browser version, network and orientation. Pair each in turn as a Dilapidated Controller to a second device acting as Table Display. Add three pyramids and perform, in rapid succession, a piece movement, rotation, Undo and Redo. Confirm the Display receives the *final intended board* in order, not a stale intermediate pose. Reverse the roles and repeat with the real modern Lighthouse Remote peer. This exercises actual encrypted message transport and Safari's WebSocket/Blob behavior, unlike Node's deferred-FileReader test.
 
+While the older iPad is receiving rapid Remote updates, briefly background and restore Safari, then repeat several piece moves. Confirm the Table catches up, the Controller has not silently retained a stale paired state after any network or reader failure, and a fresh authoritative seed precedes renewed Controller edits. This physical scenario may or may not trigger FileReader aborts: record observable diagnostics rather than claiming to have generated an abort.
+
 With two devices still paired, rapidly toggle Table input lock, pyramid visibility and selected-piece ripple controls; verify the last command wins and no earlier command reappears. Turn Wi-Fi off for 30 seconds while sending changes; restore Wi-Fi, confirm automatic reconnection and authoritative board reseeding, and confirm no duplicate or stale edits are replayed. Use Diagnostics before/after at least 10 minutes of activity to record memory, paint times and runtime errors. Explicitly note any failed cross-edition pairing: CI and desktop WebKit are *not* substitutes for this hardware protocol.
 
 ## Backgrounded Safari gesture rollback (not physically tested)
