@@ -2148,6 +2148,109 @@ console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan,
 
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
 
+
+// Modern BoardController.beginTransform drops imported structures whose members
+// have different positions/headings or are flat. A lightweight gesture must
+// never teleport the untouched members of such a record.
+function offsetTransformFixture(){
+ manualFixture([
+  Object.assign(manualPiece('gesture-left',0,true,'gesture-offset','pyramid','stack'),
+   {x:0,y:0,angle:0}),
+  Object.assign(manualPiece('gesture-right',0,true,'gesture-offset','pyramid','stack'),
+   {x:80,y:0,angle:45})
+ ]);
+ assert.equal(exported().structures.length,1,'offset structure imports intact');
+ return JSON.stringify(board());
+}
+function gesturePosition(id){
+ const state=board(),p=state.shapes.find(x=>x.id===id);
+ assert.ok(p,'fixture piece '+id);
+ return {x:canvas.width/2+state.ox+p.x*state.ppm,
+   y:canvas.height/2+state.oy+p.y*state.ppm};
+}
+let initialOffset=offsetTransformFixture();
+let origin=gesturePosition('gesture-left');
+advanceToys(500);
+canvas.onmousedown({clientX:origin.x,clientY:origin.y});
+window.onmouseup({clientX:origin.x,clientY:origin.y});
+assert.equal(exported().structures.length,1,'selection alone preserves unusual stack');
+canvas.onmousedown({clientX:origin.x,clientY:origin.y});
+window.onmousemove({clientX:origin.x+28,clientY:origin.y+12});
+window.onmouseup({clientX:origin.x+28,clientY:origin.y+12});
+let transformed=board().shapes;
+assert.ok(transformed[0].x>3&&Math.abs(transformed[1].x-80)<.001,
+ 'dragging an offset stack moves only the actual touched pyramid');
+assert.ok(transformed.every(x=>!x.group),
+ 'actual drag dissolves the entire unaligned structure');
+assert.equal(exported().structures.length,0);
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'one Undo restores the entire structure and original coordinates');
+click('redo');
+assert.equal(exported().structures.length,0,'Redo reapplies the separated drag');
+click('undo');
+origin=gesturePosition('gesture-left');
+canvas.onmousedown({clientX:origin.x,clientY:origin.y});
+window.onmousemove({clientX:origin.x+22,clientY:origin.y+10});
+assert.equal(window.DilapidatedRemoteBoard.exportState().structures.length,0,
+ 'unfinished drag actually removes the unaligned structure in live state');
+events['window:blur']();
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'canceled drag must restore the original unaligned structure');
+assert.equal(window.DilapidatedRemoteBoard.exportState().structures.length,1,
+ 'canceled drag restores structure to live export as well');
+
+// A Shift-mouse rotation must detach only when a nonzero transform occurs.
+initialOffset=offsetTransformFixture();
+origin=gesturePosition('gesture-left');
+canvas.onmousedown({clientX:origin.x+5,clientY:origin.y,shiftKey:true});
+window.onmouseup({clientX:origin.x+5,clientY:origin.y});
+assert.equal(exported().structures.length,1,
+ 'stationary Shift selection must preserve imported grouping');
+canvas.onmousedown({clientX:origin.x+5,clientY:origin.y,shiftKey:true});
+window.onmousemove({clientX:origin.x,clientY:origin.y+25});
+window.onmouseup({clientX:origin.x,clientY:origin.y+25});
+transformed=board().shapes;
+assert.ok(transformed[0].angle>10&&transformed[1].angle===45,
+ 'Shift rotation affects only touched member of nonaligned group');
+assert.equal(exported().structures.length,0);
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'Shift rotation Undo recovers original unaligned structure');
+
+// Two-finger rotation has the same semantics, without moving other members.
+initialOffset=offsetTransformFixture();
+origin=gesturePosition('gesture-left');
+for(let n=0;n<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';n++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: rotate');
+events.touchstart(touchTargets([[origin.x-8,origin.y]]));
+events.touchstart(touchTargets([[origin.x-8,origin.y],[origin.x+8,origin.y]]));
+events.touchmove(touchTargets([[origin.x+8,origin.y-8],[origin.x+8,origin.y+8]]));
+endTargetTouch();
+transformed=board().shapes;
+assert.ok(Math.abs(transformed[0].angle)>45&&transformed[1].angle===45,
+ 'two-finger rotation must not rotate the distant grouped element');
+assert.equal(exported().structures.length,0);
+click('undo');
+assert.equal(JSON.stringify(board()),initialOffset,
+ 'two-finger Undo restores the structure and both member headings');
+
+// Co-located, identically headed upright pieces do remain rigid.
+manualFixture([
+ manualPiece('aligned-big',2,true,'aligned-transform'),
+ manualPiece('aligned-small',0,true,'aligned-transform')
+]);
+origin=gesturePosition('aligned-small');
+canvas.onmousedown({clientX:origin.x,clientY:origin.y});
+window.onmousemove({clientX:origin.x+28,clientY:origin.y+12});
+window.onmouseup({clientX:origin.x+28,clientY:origin.y+12});
+transformed=board().shapes;
+assert.ok(Math.abs(transformed[0].x-transformed[1].x)<.001&&transformed[0].x>3,
+ 'aligned nest must translate rigidly');
+assert.equal(exported().structures.length,1,
+ 'aligned nest remains grouped after drag');
+console.log('Dilapidated Lighthouse: offset structures detach on drag and rotation; Undo, cancellation and aligned rigid gestures passed.');
+
 // Modern BoardController.toggleIllumination refuses a flat piece. A no-op
 // must also avoid creating an invisible Undo step or rewriting the board.
 const beforeFlatLightImport=JSON.stringify(board());
@@ -2172,3 +2275,44 @@ click('undo');
 assert.equal(exported().elements[0].illumination,'wall',
  'upright illumination toggle must remain undoable');
 console.log('Dilapidated Lighthouse: flat illumination is a non-mutating action; upright illumination remains undoable.');
+
+
+// Import is a gesture boundary: a double-tap started on the outgoing board
+// must not resize a new pyramid at the same physical screen coordinates.
+manualFixture([manualPiece('outgoing-tap',0,false)]);
+advanceToys(500);
+let transitionTap=gesturePosition('outgoing-tap');
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+const newTapFixture=JSON.stringify({
+  shapes:[manualPiece('incoming-tap',0,false)],grid:'none',snap:false,
+  ox:0,oy:0,title:'Freshly imported'
+});
+ui.importFile.files=[{name:'incoming-tap.json',size:newTapFixture.length,
+  contents:newTapFixture}];
+ui.importFile.onchange();
+transitionTap=gesturePosition('incoming-tap');
+const beforeNewSelection=JSON.stringify(board());
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+assert.equal(JSON.stringify(board()),beforeNewSelection,
+ 'import must clear the previous board double-tap window before selection');
+assert.equal(exported().elements[0].size,'small',
+ 'selecting new board immediately after import must never resize its piece');
+
+// Re-importing a byte-identical board must also close the old tap window;
+// it creates no Undo entry but is still a new user interaction boundary.
+advanceToys(500);
+transitionTap=gesturePosition('incoming-tap');
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+const identicalImport=JSON.stringify(board());
+ui.importFile.files=[{name:'same-board.json',size:identicalImport.length,
+  contents:identicalImport}];
+ui.importFile.onchange();
+const identicalBeforeTap=JSON.stringify(board());
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+assert.equal(JSON.stringify(board()),identicalBeforeTap,
+ 'byte-identical import must still clear the prior double-tap window');
+console.log('Dilapidated Lighthouse: both changed and identical imports expire old double-taps.');

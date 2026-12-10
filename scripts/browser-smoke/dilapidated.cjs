@@ -149,6 +149,73 @@ async function run(name,engine,origin){
     if(Object.values(structureParity).some(value=>!value))
       throw Error('Browser structure relabel/edit parity failed: '+
         JSON.stringify(structureParity));
+    // A real canvas gesture must not move a distant member of an imported,
+    // non-colocated stack. Verify the live board and a rollback in both engines.
+    const unalignedGesture=await page.evaluate(()=>{
+      // Undo/cancel must restore everything, not just physical positions.
+      // Restoring a local snapshot can round-trip viewport/calibration
+      // coordinates through floating-point arithmetic. Compare the board's
+      // complete semantic state, not a byte-identical serialized float.
+      const sameBoard=(a,b)=>{
+        if(a===b)return true;
+        if(typeof a==='number'&&typeof b==='number')
+          return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-7;
+        if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+        const keysA=Object.keys(a),keysB=Object.keys(b);
+        return keysA.length===keysB.length&&keysA.every(k=>
+          Object.prototype.hasOwnProperty.call(b,k)&&sameBoard(a[k],b[k]));
+      };
+      const adapter=window.DilapidatedRemoteBoard;
+      const group='browser-split-group';
+      const piece=(id,x,angle)=>({id,x,y:0,size:0,angle,outline:false,
+        flat:false,group,groupKind:'stack',kind:'block',face:'triangle'});
+      const fixture={shapes:[piece('split-near',0,0),
+        piece('split-far',80,45)],grid:'none',snap:false,ox:0,oy:0};
+      const originalPrompt=window.prompt,originalAlert=window.alert;
+      try{
+        window.prompt=()=>JSON.stringify(fixture);
+        window.alert=()=>{};
+        document.getElementById('import').click();
+        const before=adapter.exportState();
+        const c=document.getElementById('c'),x=c.width/2,y=c.height/2;
+        c.onmousedown({clientX:x,clientY:y});
+        window.onmouseup({clientX:x,clientY:y});
+        const selected=adapter.selectedId()==='split-near';
+        const selectionUnchanged=sameBoard(adapter.exportState(),before);
+        c.onmousedown({clientX:x,clientY:y});
+        window.onmousemove({clientX:x+30,clientY:y+12});
+        window.onmouseup({clientX:x+30,clientY:y+12});
+        const after=adapter.exportState();
+        const movedNear=after.elements[0].position.xMm>
+          before.elements[0].position.xMm+3;
+        const keptFar=after.elements[1].position.xMm===
+          before.elements[1].position.xMm&&
+          after.elements[1].headingDegrees===45;
+        const split=after.structures.length===0;
+        document.getElementById('undo').click();
+        const afterUndo=adapter.exportState();
+        const undoRestores=sameBoard(afterUndo,before);
+        const savedBefore=localStorage.getItem('dilapidated-lighthouse-v1');
+        c.onmousedown({clientX:x,clientY:y});
+        window.onmousemove({clientX:x+30,clientY:y+12});
+        window.dispatchEvent(new Event('blur'));
+        window.onmouseup({clientX:x+30,clientY:y+12});
+        const afterCancel=adapter.exportState();
+        const canceled=sameBoard(afterCancel,before);
+        const autosaveUnchanged=localStorage.getItem('dilapidated-lighthouse-v1')===
+          savedBefore;
+        return {selected,selectionUnchanged,movedNear,keptFar,split,undoRestores,canceled,
+          autosaveUnchanged,
+          ...(undoRestores&&canceled?{}:{debugBefore:before,
+            debugUndo:afterUndo,debugCancel:afterCancel})};
+      }finally{
+        window.prompt=originalPrompt;
+        window.alert=originalAlert;
+      }
+    });
+    if(Object.values(unalignedGesture).some(value=>!value))
+      throw Error('Browser unaligned-structure drag/Undo/cancel regression: '+
+        JSON.stringify(unalignedGesture));
     const panelBounds=await page.locator('#panel').boundingBox();
     if(!panelBounds||panelBounds.x<0||panelBounds.x+panelBounds.width>320||
         panelBounds.y+panelBounds.height>568||panelBounds.y<narrow[0].bottom)
