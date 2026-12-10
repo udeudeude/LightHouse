@@ -44,7 +44,13 @@
   node('zendoRuleReveal').textContent=visible?'Hide secret rule':'Reveal secret rule';
  }
  function commit(patch){
-  if(bridge&&bridge.patch)bridge.patch(patch);
+  if(bridge&&bridge.patch){
+   bridge.patch(patch);
+   // The board may reject edits while a Remote peer owns authority.
+   // Always reflect the actual board metadata rather than an uncommitted
+   // local checkbox or secret-rule selection.
+   if(bridge.metadata){load(bridge.metadata());return;}
+  }
   sync();
  }
  function load(meta){
