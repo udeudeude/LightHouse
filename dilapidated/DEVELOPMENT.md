@@ -1,3 +1,13 @@
+## List 1 integration checkpoint, December 9, 2026 (21:30 Eastern onward)
+
+- [x] **[#150](https://github.com/udeudeude/LightHouse/pull/150) merged** as `edc07aef` after exact-head JavaScript CI, Chromium/WebKit, Android and iOS success. Its [public Pages publishing run 48455712569](https://github.com/udeudeude/LightHouse/actions/runs/48455712569) subsequently passed, including the deployed playable-board URL probe. This proves publication and staged browser checks, not actual older-iPad Remote connectivity.
+- [x] **[#151](https://github.com/udeudeude/LightHouse/pull/151) merged** as `eac8bb09` after fixing a browser test's preexisting imported fixture and integrating #150. Refreshed exact-head JavaScript CI [48456225514](https://github.com/udeudeude/LightHouse/actions/runs/48456225514), [Chromium/WebKit 48456225374](https://github.com/udeudeude/LightHouse/actions/runs/48456225374), [Android 48456225426](https://github.com/udeudeude/LightHouse/actions/runs/48456225426), [iOS 48456225376](https://github.com/udeudeude/LightHouse/actions/runs/48456225376) passed. Main Pages publication for #151 must be checked independently.
+- [x] **Offset-structure gesture fix now on [#153](https://github.com/udeudeude/LightHouse/pull/153):** #152's four-file patch and passed previous-head checks were reapplied over merged #151 without discarding any upstream source or checklist. The old #152 was closed as superseded because its ref could not be advanced. This is one implementation, not two different fixes.
+- [ ] **#153 latest-head gate and main publication:** Require new JavaScript CI, staged Chromium/WebKit, Android, iOS success before merging #153. Then confirm its main Pages deployment, browser tests and public URL probe. Do not infer physical old-iPad reliability.
+- [ ] **Remaining substantial List 1:** older Safari physical geometry/light, fidelity of underlays/gestures/Remote and toys, actual older Safari performance and memory, live pairing, further software parity and tests. Continue; do not prepare List 2 or disable hourly work.
+
+---
+
 ## List 1 step 4: misaligned imported structure gesture parity, December 9, 2026 (night run)
 
 - [x] **Inspected live repository and open work:** No standalone open issues. #81 merged; #82's intended behavior was superseded by merged #83. #150's final-head CI, staged Chromium/WebKit, Android and iOS passed and [#150](https://github.com/udeudeude/LightHouse/pull/150) merged as `edc07ae`. Main publishing for that merge was running at inspection, so production verification is separately pending.
