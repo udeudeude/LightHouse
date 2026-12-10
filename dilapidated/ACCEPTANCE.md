@@ -1,3 +1,9 @@
+## Stack-to-nest relabel and edit acceptance on physical devices (pending)
+
+On an actual older Safari iPad, import a modern Lighthouse board containing two solid blocks of the same size explicitly grouped into a stack. Select a block and switch the group to a nest; verify both pieces retain their positions and headings, the export retains the same member identifiers with `kind: "nest"`, and Undo restores `stack` without movement. Repeat with an imported stack whose member positions and headings differ, and compare all coordinates before and after the toggle. Change one member's size and illumination and verify both remain in the explicitly named group; Undo each change. Finally tip one member; only the tipped element should detach and a remaining singleton group must be removed. Undo must restore the original group. Record actual model, operating system and browser versions, export files and any unexpected page reloads.
+
+---
+
 ## Legacy group integrity and modern structure parity (not yet tested on hardware)
 
 On an actual Safari 9/12 iPad, export a working board and named-board catalogue first. Import a historical local backup with two members of the same group and compatible nest kinds, then export to modern `lighthouse-board` JSON and verify member identifiers and Undo. Next import two deliberately malformed local backups: one with an orphaned single-member group, one with members sharing a group identifier but disagreeing about `nest` versus `stack`. Both must refuse without changing the working board, Undo history or saved-board catalogue.
