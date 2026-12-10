@@ -28,11 +28,14 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0};
+const alphaStack=[];
 const canvasContext = {
-  fillRect(){}, strokeRect(){drawing.strokes++;}, beginPath(){},
+  globalAlpha:1,
+  fillRect(){if(this.globalAlpha<.1)drawing.dimmedFills++;}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){}, stroke(){}, save(){}, restore(){},
+  closePath(){}, fill(){if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){},
+  save(){alphaStack.push(this.globalAlpha);}, restore(){this.globalAlpha=alphaStack.pop();},
   translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
   bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
@@ -741,9 +744,33 @@ assert.match(ui.toyStatus.innerHTML,/Red Sweep active/);
 const sweepStart=localRuntimeBoard.localRuntimeState();
 assert.deepEqual(Array.from(sweepStart.activeToys),['redSweep']);
 assert.equal(sweepStart.redSweepY,0);
-advanceToys(1200);
-assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.6)<.001,
- 'Red Sweep uses the same normalized time as its on-screen line');
+// Modern Red Sweep makes a continuous down-and-back traversal in one period,
+// and lights only pyramids that intersect its actual horizontal scanline.
+const dimmedBefore=drawing.dimmedFills;
+advanceToys(100);
+assert.ok(drawing.dimmedFills>dimmedBefore,
+ 'Red Sweep must dim out-of-beam pyramid fills, not merely draw a red line');
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.1)<.001);
+advanceToys(900);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-1)<.001,
+ 'Red Sweep reaches the bottom at half the configured period');
+advanceToys(200);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.8)<.001,
+ 'Red Sweep reverses rather than jumping from bottom to top');
+advanceToys(300);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.5)<.001);
+ui.sweepSeconds.value='4';
+ui.sweepSeconds.onchange();
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.5)<.001,
+ 'Changing the cycle period must preserve the current sweep phase');
+advanceToys(500);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.25)<.001);
+advanceToys(500);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY)<.001,
+ 'Red Sweep returns to the top continuously at the end of the cycle');
+advanceToys(500);
+assert.ok(Math.abs(localRuntimeBoard.localRuntimeState().redSweepY-.25)<.001,
+ 'The next cycle must start moving down, including in Remote frames');
 click('redSweep');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],

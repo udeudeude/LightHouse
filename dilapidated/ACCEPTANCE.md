@@ -1,3 +1,16 @@
+## Red Sweep return stroke and pyramid lighting (actual older Safari; pending)
+
+On a real older iPad, identify the exact hardware, operating system and Safari version. Export a board containing at least three separated pyramids at different vertical positions, including a rotated flat triangle and an upright pyramid, then run **Red Sweep** with a two-second cycle.
+
+1. Observe the red line travel top to bottom during the first second and **bottom to top during the second**, continuously reversing at the bottom and beginning a new descent at the top. There must be no sudden teleport from bottom to top.
+2. Check that a pyramid glows normally whenever its **rotated footprint intersects** the red line and is barely luminous (approximately 3.5% opacity) otherwise. The selected piece's outline must remain visible. Compare a rotated flat triangular tip and an upright piece at the same screen height; selection and Undo must remain usable.
+3. Change the cycle from two to four seconds while it is returning upward. The line must retain its current position and direction without jumping. Hide Safari, leave it hidden at least 20 seconds, then return: the toy should resume its phase instead of consuming the hidden interval.
+4. If a real modern Lighthouse Remote peer is available, check the transmitted sweep line moves in the same direction as the local line and does not edit the peer's board. Stop Red Sweep and verify normal lighting returns and no pyramid geometry/history has changed.
+
+Record a short clip of the turning point and lighting, the device's versions, and exports before and after. Desktop Chromium/WebKit automated tests are **not** evidence of historical iPad compatibility.
+
+---
+
 ## Empty Zendo difficulty selection (actual older Safari; pending)
 
 1. On a genuine older iPad, export the current board, turn on Zendo Stones, open Rule cards and select a rule with Easy enabled. Uncheck **Easy** and leave all five difficulty boxes empty. Confirm the eligible count is zero, Next is disabled and the secret rule is cleared. Export: `tableData.zendoDifficulties` must be exactly `[]`, `zendoRuleIndex` must be `-1`, and `zendoRuleVisible` must be `false`.
