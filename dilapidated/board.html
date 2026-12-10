@@ -318,12 +318,12 @@ function drawToyOverlay(){
  // arrays or objects to zero. That would silently move or resize real pieces.
  function finiteBoardNumber(v){return typeof v==='number'&&isFinite(v)||
   typeof v==='string'&&/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$/.test(v)&&isFinite(Number(v));}
- // A restored structure must have one consistent physical meaning. A
- // legacy board may omit groupKind; historical groups were hollow nests.
- // Do not require exact positions: older backups can retain imperfect
- // alignment, and stacks legitimately preserve element coordinates.
+ // Imported structures must never have orphaned identifiers or members
+ // disagreeing on nest/stack semantics. Modern Lighthouse also permits
+ // relabeling arbitrary stacks as nests; do NOT reject these documents for
+ // duplicate sizes, solidity or pose. Preserve their data losslessly.
  function validBoardStructures(pieces){
-  var groups=Object.create(null),p,id,kind,g,size;
+  var groups=Object.create(null),p,id,kind,g;
   for(var i=0;i<pieces.length;i++){
    p=pieces[i];id=p.group;
    if(id===undefined||id===null)continue;
@@ -331,15 +331,9 @@ function drawToyOverlay(){
    kind=p.groupKind===undefined||p.groupKind===null?'nest':p.groupKind;
    if(kind!=='nest'&&kind!=='stack')return false;
    g=groups[id];
-   if(!g){g={kind:kind,count:0,sizes:Object.create(null)};groups[id]=g;}
+   if(!g){g={kind:kind,count:0};groups[id]=g;}
    if(g.kind!==kind)return false;
    g.count++;
-   if(kind==='nest'){
-    size=Number(p.size);
-    if((p.kind&&p.kind!=='pyramid')||p.flat===true||p.outline!==true||
-       g.sizes[size])return false;
-    g.sizes[size]=true;
-   }
   }
   for(id in groups)if(Object.prototype.hasOwnProperty.call(groups,id)&&groups[id].count<2)return false;
   return true;
