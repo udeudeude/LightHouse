@@ -125,7 +125,7 @@ function clearRemoteRuntime(){
  var hadRuntime=remoteRuntime!==null;
  remoteRuntime=null;
  if(window.DilapidatedDiceBubble)window.DilapidatedDiceBubble.clearRemote();
- if(hadRuntime){refreshToys();draw();}
+ if(hadRuntime){if(!hasToyAnimation())stopToyTicker();refreshToys();draw();}
 }
 function applyRemoteRuntime(payload){
  if(!remotePaired||!payload||Object.prototype.toString.call(payload)!=='[object Object]'||
@@ -193,6 +193,9 @@ function applyRemoteRuntime(payload){
     previous.lotteryActive!==lottery||(previous.lotteryWinnerAge===null)!==(winnerAge===null)||
     previous.diceKey!==diceKey||previous.breathingActive!==breathing||
     previous.nestCycleActive!==nestCycle)refreshToys();
+ // Projected breathing/nesting clocks must keep painting even when the
+ // sender's compact runtime frame does not change every 100 ms.
+ if(breathing||nestCycle)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  draw();return true;
 }
 function remoteRuntimeState(){
@@ -218,7 +221,8 @@ function breathingOpacity(a,now,start){
 }
 function hasToyAnimation(){
  return !!(toyLottery||toyTimer||toySweepAt||toyBreathingAt||
-  toyNestCycleAt||toyEntropy||toyFade);
+  toyNestCycleAt||toyEntropy||toyFade||remoteRuntime&&
+  (remoteRuntime.breathingActive||remoteRuntime.nestCycleActive));
 }
 // Match modern Lighthouse: a complete Red Sweep cycle descends and returns.
 // One period contains both traversals, with no discontinuous jump at the edge.
