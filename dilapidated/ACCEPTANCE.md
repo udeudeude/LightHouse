@@ -1,3 +1,13 @@
+## Hot Potato: older-iPad physical acceptance (not yet performed)
+
+1. Record physical iPad model, operating system, Safari version, calibrated pixels per millimeter and deployed revision. Set out at least six physical pyramids at unequal distances, with no two overlapping.
+2. Start Hot Potato: the bright selection should jump preferentially to one of the two nearest pyramids not recently visited. Its previously lit pyramid remains 28% bright; all others are about 3.5% bright. Verify 30 hops with intervals accelerating from 390 to a minimum of 80 milliseconds, followed by a 1.35-second hold and full illumination restoration.
+3. Repeat with one pyramid and with an empty board, then interrupt with Stop, Light Lottery, New, an orientation change, and Safari backgrounding for 20 seconds. Check no stale dimming or running clocks remain and that backgrounding pauses the hop sequence.
+4. Pair two Dilapidated devices and a current Lighthouse controller in turn. Check whether selected and previously lit pyramids match and note modern-protocol mismatches rather than assuming parity. Compare board exports, Undo/Redo and named saves before and after; the toy must not edit geometry.
+5. Repeat for ten minutes on an older iPad, watching for stutter, touch failures, Safari reloads and memory pressure. Chromium/WebKit checks on desktop are not physical Safari certification.
+
+---
+
 ## Random Event Zone: real older-iPad acceptance (not yet performed)
 
 1. Record physical iPad model, Safari version, production revision and ruler-calibrated pixels per millimeter. On a blank black table, trigger Random Event Zone at least ten times; verify that each random circle fits the physical screen, has radius 12–30 mm capped at 24% of the shorter edge (with a 6 mm lower bound), a faint fill and four radial markers.

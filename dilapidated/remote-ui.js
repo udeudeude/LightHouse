@@ -224,6 +224,8 @@
   if(frame.redSweepY!==undefined)payload.redSweepY=frame.redSweepY;
   if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
   if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
+  if(frame.hotPotatoChoiceId!==undefined)payload.hotPotatoChoiceId=frame.hotPotatoChoiceId;
+  if(frame.hotPotatoPreviousId!==undefined)payload.hotPotatoPreviousId=frame.hotPotatoPreviousId;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
   if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;

@@ -3510,3 +3510,52 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(JSON.stringify(exported()),eventBaseline);
 console.log('Dilapidated Lighthouse: Random Event Zone painting, suspended timing, Remote validation and persistence.');
+
+
+// Hot Potato must follow modern Lighthouse's 30-hop accelerating clock.
+// It is entirely transient: no save, Undo or structural mutation.
+const potatoBaseline=JSON.stringify(exported());
+assert.ok(exported().elements.length>0,'Hot Potato test requires a pyramid');
+const potatoBeforeAlpha=drawing.lightAlphas.length;
+click('hotPotato');
+let potatoFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(potatoFrame.activeToys.includes('hotPotato'));
+assert.ok(exported().elements.some(e=>e.id===potatoFrame.hotPotatoChoiceId));
+assert.ok(drawing.lightAlphas.length>potatoBeforeAlpha,
+ 'Hot Potato repaints real pyramid illumination');
+assert.equal(JSON.stringify(exported()),potatoBaseline);
+const potatoStepBefore=Number(ui.toyStatus.innerHTML.match(/Hot Potato: (\d+)\/30/)[1]);
+advanceToys(390);
+const potatoStepAfter=Number(ui.toyStatus.innerHTML.match(/Hot Potato: (\d+)\/30/)[1]);
+assert.ok(potatoStepAfter>potatoStepBefore,'Hot Potato advances its hop clock');
+document.hidden=true;events['document:visibilitychange']();
+const pausedPotato=JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState());
+advanceToys(25000);
+document.hidden=false;events['document:visibilitychange']();
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState()),pausedPotato,
+ 'Safari suspension must not skip Hot Potato hops');
+advanceToys(30000);
+assert.ok(!window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('hotPotato'),
+ '30 hops and the 1350 ms hold should complete without lingering');
+assert.equal(toyIntervals.size,0,'Hot Potato must release its interval');
+assert.equal(JSON.stringify(exported()),potatoBaseline);
+click('hotPotato');click('stopPotato');
+assert.ok(!window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('hotPotato'));
+assert.equal(toyIntervals.size,0);
+assert.equal(JSON.stringify(exported()),potatoBaseline);
+const potatoId=exported().elements[0].id;
+window.DilapidatedRemoteBoard.setRemotePaired(true,'display');
+const potatoProjection={activeToys:['hotPotato'],hotPotatoChoiceId:potatoId,
+ hotPotatoPreviousId:null};
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime(potatoProjection),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().hotPotatoChoiceId,potatoId);
+const beforeBadPotato=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['hotPotato'],hotPotatoChoiceId:'unknown-piece',
+ hotPotatoPreviousId:potatoId}),false);
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),beforeBadPotato,
+ 'a malformed Remote hop cannot replace a valid illuminated frame');
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(JSON.stringify(exported()),potatoBaseline);
+console.log('Dilapidated Lighthouse: Hot Potato pacing, suspension, Remote validation and persistence.');
