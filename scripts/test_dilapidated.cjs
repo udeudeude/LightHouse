@@ -2483,3 +2483,109 @@ click('undo');
 assert.equal(JSON.stringify(board()),stableBeforeMidDrag,
  'Undo after importing mid-drag restores the coherent original position');
 console.log('Dilapidated Lighthouse: file import Undo excludes unfinished movement.');
+
+
+// Two adjacent footprints can be tapped fewer than 35 CSS pixels apart,
+// without the taps addressing the same element. Selection must not turn
+// into an accidental resize/delete merely because taps are close in time.
+manualFixture([
+ Object.assign(manualPiece('tap-neighbor-left',0,false),{x:-7.5}),
+ Object.assign(manualPiece('tap-neighbor-right',0,false),{x:7.5})
+]);
+advanceToys(500);
+const nearby=board(),tapOriginX=canvas.width/2+nearby.ox,
+ tapOriginY=canvas.height/2+nearby.oy;
+const leftEdgeTap={x:tapOriginX-2*nearby.ppm,y:tapOriginY};
+const rightEdgeTap={x:tapOriginX+2*nearby.ppm,y:tapOriginY};
+assert.ok(rightEdgeTap.x-leftEdgeTap.x<35,'edge taps satisfy old timing+distance test');
+tapAt(leftEdgeTap);
+const beforeNeighborTap=JSON.stringify(board());
+tapAt(rightEdgeTap);
+assert.equal(JSON.stringify(board()),beforeNeighborTap,
+ 'rapidly selecting a neighboring pyramid must not resize or delete it');
+assert.equal(remoteBoard.selectedId(),'tap-neighbor-right',
+ 'second neighboring tap must select its actual target');
+tapAt(rightEdgeTap);
+assert.equal(board().shapes[0].size,0,
+ 'double tap on the right must not resize the left pyramid');
+assert.equal(board().shapes[1].size,1,
+ 'two consecutive taps on the same right pyramid still resize it');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeNeighborTap,
+ 'a real double-tap resize remains a single Undo operation');
+
+// A nearby blank-to-piece transition must similarly select the piece, not
+// double-tap it. Use a point beyond the hit tolerance near the lower edge.
+advanceToys(500);
+const justOutside={x:tapOriginX+7.5*nearby.ppm,y:tapOriginY+10*nearby.ppm};
+const justInside={x:justOutside.x,y:tapOriginY+5*nearby.ppm};
+tapAt(justOutside);
+const beforeBlankToPiece=JSON.stringify(board());
+tapAt(justInside);
+assert.equal(JSON.stringify(board()),beforeBlankToPiece,
+ 'blank then nearby pyramid must be selection, not a double-tap mutation');
+assert.equal(remoteBoard.selectedId(),'tap-neighbor-right');
+console.log('Dilapidated Lighthouse: double taps require one stable piece identity (or two blank taps).');
+
+// Repeating Nest or Stack on an already matching group, without acquiring
+// another overlapping piece, cannot silently alter group IDs, physical poses
+// or the Undo history of imported structures.
+const beforeExistingNest=JSON.stringify(board());
+manualFixture([
+ manualPiece('no-op-nest-large',2,true,'stable-nest'),
+ Object.assign(manualPiece('no-op-nest-small',0,true,'stable-nest'),{x:8})
+]);
+const existingNest=JSON.stringify(board());
+click('stack');
+assert.equal(JSON.stringify(board()),existingNest,
+ 'repeating Nest must preserve the existing group identity and physical poses');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeExistingNest,
+ 'repeating Nest must not add a phantom Undo entry');
+
+const beforeExistingStack=JSON.stringify(board());
+manualFixture([
+ Object.assign(manualPiece('no-op-stack-large',2,false,'stable-stack','pyramid','stack'),{x:0}),
+ Object.assign(manualPiece('no-op-stack-small',0,false,'stable-stack','pyramid','stack'),{x:8})
+]);
+const existingStack=JSON.stringify(board());
+click('stackSolid');
+assert.equal(JSON.stringify(board()),existingStack,
+ 'repeating Stack must not recenter offset imported members');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeExistingStack,
+ 'repeating Stack must not add a phantom Undo entry');
+
+// Acquiring a genuinely additional overlapping member must still regroup.
+manualFixture([
+ manualPiece('expand-stack-large',2,false,'extend-stack','pyramid','stack'),
+ manualPiece('expand-stack-medium',1,false,'extend-stack','pyramid','stack'),
+ Object.assign(manualPiece('expand-stack-extra',0,false),{x:12})
+]);
+click('stackSolid');
+assert.equal(exported().structures.length,1);
+assert.equal(exported().structures[0].memberIds.length,3,
+ 'Stack must still acquire a new physically overlapping pyramid');
+console.log('Dilapidated Lighthouse: repeated structure actions are non-mutating; genuine expansion still works.');
+
+// A tap interrupted by a tool/menu action is no longer half of a future
+// double tap, even if the next tap is nearby and only milliseconds later.
+manualFixture([manualPiece('tap-then-button',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-then-button'));
+click('size'); // small -> medium
+const afterSizeButton=JSON.stringify(board());
+tapAt(gesturePosition('tap-then-button'));
+assert.equal(JSON.stringify(board()),afterSizeButton,
+ 'tap, Size button, tap must not count as an unintended double-tap resize');
+
+manualFixture([]);
+advanceToys(500);
+const blankNearToolbar={x:canvas.width/2-75,y:canvas.height/2};
+tapAt(blankNearToolbar);
+click('add'); // Adds one piece at the center, away from both blank taps.
+const afterAddButton=JSON.stringify(board());
+tapAt({x:blankNearToolbar.x+6,y:blankNearToolbar.y});
+assert.equal(JSON.stringify(board()),afterAddButton,
+ 'tap on blank, Add button, tap on blank must not create a second piece');
+console.log('Dilapidated Lighthouse: intervening tool commands expire pending double-taps.');
