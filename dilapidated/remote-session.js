@@ -145,6 +145,9 @@
        // Invalidate pending seal/decrypt completions immediately, not just
        // when the retry timer eventually opens a replacement connection.
        transportGeneration++;
+       // A suspended Safari Web Crypto operation may never settle. Fresh
+       // traffic must not wait behind an abandoned send/decrypt promise.
+       sending=Promise.resolve();receiving=Promise.resolve();
        clearTimer();emit(status);
        if(transport){var old=transport;transport=null;old.close();}
        scheduleRetry();
