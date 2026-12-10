@@ -28,13 +28,13 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[]};
 const alphaStack=[];
 const canvasContext = {
   globalAlpha:1,
-  fillRect(){if(this.globalAlpha<.1)drawing.dimmedFills++;}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
+  fillRect(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
   moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){},
+  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){},
   save(){alphaStack.push(this.globalAlpha);}, restore(){this.globalAlpha=alphaStack.pop();},
   translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
@@ -713,7 +713,7 @@ advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
 assert.ok(exported().elements.some(piece=>piece.id===lotteryWinner.lotteryChoiceId),
  'winner must be a current pyramid in the authoritative board');
-assert.ok(lotteryWinner.lotteryWinnerAge>.25&&lotteryWinner.lotteryWinnerAge<.3);
+assert.ok(lotteryWinner.lotteryWinnerAge>.32&&lotteryWinner.lotteryWinnerAge<.34);
 assert.ok(localRuntimeUpdates>0,'lottery selection and result notify the Remote publisher');
 click('stopLottery');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
@@ -2828,3 +2828,52 @@ window.onmouseup({clientX:181,clientY:240});
 assert.equal(saved['dilapidated-rotation-snap-v1'],'30',
  'rotation preference must keep the chosen value through a gesture cancellation');
 console.log('Dilapidated Lighthouse: physical calibration and rotation preferences preserve requested values across cancellation.');
+
+
+// Modern Lighthouse's Lottery blacks out all lights for 240 ms before
+// selecting the winner, expands the winner ring for 840 ms, then restores
+// other lights over 1296 ms. Test actual Canvas alpha, not just status text.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+click('clear');click('add');click('add');
+const lotteryBaseline=JSON.stringify(exported().elements);
+assert.equal(exported().elements.length,2);
+click('lightLottery');
+assert.equal(typeof window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
+ 'string', 'the lottery must light a contestant when it starts');
+let lotteryBlackout=false;
+for(let lotteryStep=0;lotteryStep<96;lotteryStep++){
+ drawing.lightAlphas=[];
+ advanceToys(120);
+ const frame=window.DilapidatedRemoteBoard.localRuntimeState();
+ if(frame.activeToys.includes('lightLottery')&&
+    frame.lotteryChoiceId===null&&frame.lotteryWinnerAge===null){
+  lotteryBlackout=true;
+  assert.ok(drawing.lightAlphas.length>=2,
+   'both contestant pyramids should have been painted in the blackout');
+  assert.ok(drawing.lightAlphas.every(alpha=>alpha===0),
+   'the pre-winner pause must darken all physical pyramids');
+  break;
+ }
+}
+assert.ok(lotteryBlackout,'the final 240 ms blackout must occur on a 120 ms tick');
+for(let lotteryStep=0;lotteryStep<5;lotteryStep++){
+ if(window.DilapidatedRemoteBoard.localRuntimeState().lotteryWinnerAge!==null)break;
+ advanceToys(120);
+}
+const chosen=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(chosen.lotteryWinnerAge!==null&&chosen.lotteryChoiceId,
+ 'the blackout must transition to a real winner');
+drawing.lightAlphas=[];
+advanceToys(480);
+assert.ok(drawing.lightAlphas.includes(0),
+ 'during the 840 ms burst, losing pyramids must remain dark');
+drawing.lightAlphas=[];
+advanceToys(480);
+assert.ok(drawing.lightAlphas.some(alpha=>alpha>0&&alpha<1),
+ 'after the burst, losing pyramids must fade back in gradually');
+advanceToys(1300);
+assert.deepEqual(Array.from(window.DilapidatedRemoteBoard.localRuntimeState().activeToys),[],
+ 'the lottery should end after the modern 840+1296 ms reveal');
+assert.equal(JSON.stringify(exported().elements),lotteryBaseline,
+ 'Light Lottery animation must not mutate the saved pyramid board');
+console.log('Dilapidated Lighthouse: Lottery blackout, burst and gradual restoration match modern light timing.');
