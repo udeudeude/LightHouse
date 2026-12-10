@@ -2589,3 +2589,38 @@ tapAt({x:blankNearToolbar.x+6,y:blankNearToolbar.y});
 assert.equal(JSON.stringify(board()),afterAddButton,
  'tap on blank, Add button, tap on blank must not create a second piece');
 console.log('Dilapidated Lighthouse: intervening tool commands expire pending double-taps.');
+
+
+// An already empty/new table has no new persisted state to clear. Repeating
+// New must not place an empty phantom snapshot ahead of the real Undo target.
+manualFixture([manualPiece('clear-once',0,false)]);
+const beforeRepeatedClear=JSON.stringify(board());
+click('clear');
+assert.equal(board().shapes.length,0);
+click('clear');
+assert.equal(board().shapes.length,0);
+click('undo');
+assert.equal(JSON.stringify(board()),beforeRepeatedClear,
+ 'Undo after repeated New must restore the one real cleared board');
+console.log('Dilapidated Lighthouse: repeated New does not consume a phantom Undo.');
+
+// Keyboard nudges and rotations interrupt the tap sequence just as toolbar
+// buttons do: first tap, key action, tap is NOT a same-target double tap.
+manualFixture([manualPiece('tap-arrow',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-arrow'));
+assert.equal(pressKey('ArrowRight'),true);
+const afterKeyboardNudge=JSON.stringify(board());
+tapAt(gesturePosition('tap-arrow'));
+assert.equal(JSON.stringify(board()),afterKeyboardNudge,
+ 'first tap after keyboard nudge selects without resizing the piece');
+
+manualFixture([manualPiece('tap-bracket',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-bracket'));
+assert.equal(pressKey(']'),true);
+const afterKeyboardTurn=JSON.stringify(board());
+tapAt(gesturePosition('tap-bracket'));
+assert.equal(JSON.stringify(board()),afterKeyboardTurn,
+ 'first tap after bracket rotation selects without resizing the piece');
+console.log('Dilapidated Lighthouse: keyboard transforms end stale double-tap sequences.');
