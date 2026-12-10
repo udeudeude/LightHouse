@@ -318,6 +318,26 @@ function drawToyOverlay(){
  // arrays or objects to zero. That would silently move or resize real pieces.
  function finiteBoardNumber(v){return typeof v==='number'&&isFinite(v)||
   typeof v==='string'&&/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$/.test(v)&&isFinite(Number(v));}
+ // Imported structures must never have orphaned identifiers or members
+ // disagreeing on nest/stack semantics. Modern Lighthouse also permits
+ // relabeling arbitrary stacks as nests; do NOT reject these documents for
+ // duplicate sizes, solidity or pose. Preserve their data losslessly.
+ function validBoardStructures(pieces){
+  var groups=Object.create(null),p,id,kind,g;
+  for(var i=0;i<pieces.length;i++){
+   p=pieces[i];id=p.group;
+   if(id===undefined||id===null)continue;
+   if(typeof id!=='string'||!id||id.length>128)return false;
+   kind=p.groupKind===undefined||p.groupKind===null?'nest':p.groupKind;
+   if(kind!=='nest'&&kind!=='stack')return false;
+   g=groups[id];
+   if(!g){g={kind:kind,count:0};groups[id]=g;}
+   if(g.kind!==kind)return false;
+   g.count++;
+  }
+  for(id in groups)if(Object.prototype.hasOwnProperty.call(groups,id)&&groups[id].count<2)return false;
+  return true;
+ }
  function validLocalBoard(t){
   try{
    var b=JSON.parse(t),i,a,size,ids=Object.create(null);
@@ -341,7 +361,7 @@ function drawToyOverlay(){
      return false;
     if(typeof a.id==='string'){if(ids[a.id])return false;ids[a.id]=true;}
    }
-   return true;
+   return validBoardStructures(b.shapes);
   }catch(e){return false;}
  }function save(){if(startupRecoveryBlocked)return false;var next=snapshot(),backupOk=true;try{var old=localStorage.getItem(key);if(old===next){if(!backupWarningPending)showSaveWarning('');return true;}if(!skipBackupAfterRecovery&&old!==null&&validLocalBoard(old)){try{localStorage.setItem(previousKey,old);backupWarningPending=false;}catch(backupError){backupOk=false;backupWarningPending=true;}}localStorage.setItem(key,next);skipBackupAfterRecovery=false;showSaveWarning(backupOk&&!backupWarningPending?'':'Autosave succeeded, but the previous-board backup could not be updated. Export a separate copy.');return true;}catch(e){showSaveWarning('Autosave failed. Your changes are only in this tab. Export the board before closing or reloading it.');return false;}}// Reserve supplied identifiers before filling gaps. A backup may mix explicit
 // IDs and omitted IDs; deterministic fallback names must never steal another
@@ -401,6 +421,7 @@ for(var q=0;q<d.shapes.length;q++){
 if(d.ppm!==undefined&&(!finiteBoardNumber(d.ppm)||Number(d.ppm)<1||Number(d.ppm)>30)||
    d.ox!==undefined&&!finiteBoardNumber(d.ox)||d.oy!==undefined&&!finiteBoardNumber(d.oy))
  throw Error('Invalid saved board calibration or pan. Original board unchanged.');
+if(!validBoardStructures(d.shapes))throw Error('Invalid saved structure membership. Original board unchanged.');
 s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id==='string'?a.id:unusedImportId('dilapidated-recovered-',i,localIds),x:+a.x,y:+a.y,size:Math.max(0,Math.min(2,Math.round(a.size))),angle:+a.angle||0,outline:!!a.outline,flat:!!a.flat,group:a.group||null,kind:/^(pyramid|wedge|block)$/.test(a.kind)?a.kind:'pyramid',face:a.face==='rectangle'?'rectangle':'triangle',groupKind:a.groupKind==='stack'?'stack':'nest'});}var storedPpm=isFinite(d.ppm)?Math.max(1,Math.min(30,+d.ppm)):ppm;ppm=devicePpm()||storedPpm;grid=/^(none|square|checker|martian|martianHalf|infiniteHex|grid3x3|grid3x4|grid4x4|grid5x5|grid5x6|chess8x8|lunarInvaders1|lunarInvaders2|petalBattle|launchpad23|twinWin|looneyLudo1|looneyLudo4|volcano|wheel|sandships|martianBackgammon|worldWar5)$/.test(d.grid)?d.grid:'none';ox=+d.ox||0;oy=+d.oy||0;// Preserve the old physical origin when restoring a board whose
  // viewport differs. During startup the canvas is still 0 by 0, so
  // defer the adjustment until the first resize() call.
