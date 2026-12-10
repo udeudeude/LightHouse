@@ -2275,3 +2275,28 @@ click('undo');
 assert.equal(exported().elements[0].illumination,'wall',
  'upright illumination toggle must remain undoable');
 console.log('Dilapidated Lighthouse: flat illumination is a non-mutating action; upright illumination remains undoable.');
+
+
+// Import is a gesture boundary: a double-tap started on the outgoing board
+// must not resize a new pyramid at the same physical screen coordinates.
+manualFixture([manualPiece('outgoing-tap',0,false)]);
+advanceToys(500);
+let transitionTap=gesturePosition('outgoing-tap');
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+const newTapFixture=JSON.stringify({
+  shapes:[manualPiece('incoming-tap',0,false)],grid:'none',snap:false,
+  ox:0,oy:0,title:'Freshly imported'
+});
+ui.importFile.files=[{name:'incoming-tap.json',size:newTapFixture.length,
+  contents:newTapFixture}];
+ui.importFile.onchange();
+transitionTap=gesturePosition('incoming-tap');
+const beforeNewSelection=JSON.stringify(board());
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+assert.equal(JSON.stringify(board()),beforeNewSelection,
+ 'import must clear the previous board double-tap window before selection');
+assert.equal(exported().elements[0].size,'small',
+ 'selecting new board immediately after import must never resize its piece');
+console.log('Dilapidated Lighthouse: importing a board expires old double-tap state.');
