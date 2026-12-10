@@ -2129,10 +2129,19 @@ async function run(name,engine,origin){
         const pannedTrail=JSON.stringify(board.ghostTrailState().trails['ghost-browser']);
         const noPhantomSamples=pannedTrail===trailBeforePan;
         const panFollowsPiece=sampleAt(35)>22&&sampleAt(10)<12;
+        board.setRemotePaired(true,'display');
+        const hideAccepted=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:false});
+        const hiddenTrailDark=sampleAt(35)<12;
+        const revealAccepted=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:true});
+        const revealedTrailBright=sampleAt(35)>22;
+        board.setRemotePaired(false);
         ghostButton.click();active=false;
         const cleared=sampleAt(35)<12;
         return {seeded:true,stationary,lineBright,sampled,cleared,
-          noPhantomSamples,panFollowsPiece,
+          noPhantomSamples,panFollowsPiece,hideAccepted,hiddenTrailDark,
+          revealAccepted,revealedTrailBright,
           originalWasUnchanged:stationary&&before!==committed,
           togglingDoesNotEdit:committed===JSON.stringify(board.exportState()),
           releasedMemory:Object.keys(board.ghostTrailState().trails).length===0};
