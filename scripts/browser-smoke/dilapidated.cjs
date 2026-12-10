@@ -77,6 +77,28 @@ async function run(name,engine,origin){
     if(!remoteSmoke.adapter||!remoteSmoke.ui||!remoteSmoke.title||
       !/six-character pairing code|needs Web Crypto/i.test(remoteSmoke.status))
       throw Error('Encrypted Remote Table Display modules or pairing feedback did not initialize');
+    // A physically invalid Remote seed must never destroy the local board.
+    // This exercises the actual Chromium/WebKit adapter, not only the Node mock.
+    const invalidStructure=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const before=JSON.stringify(adapter.exportState());
+      const savedBefore=localStorage.getItem('dilapidated-lighthouse-v1');
+      const invalid=adapter.exportState();
+      invalid.elements=[
+        {id:'bad-nest-small',size:'small',pose:'upright',illumination:'wall',
+          kind:'pyramid',position:{xMm:30,yMm:30},headingDegrees:0},
+        {id:'bad-nest-twin',size:'small',pose:'upright',illumination:'wall',
+          kind:'pyramid',position:{xMm:30,yMm:30},headingDegrees:0}
+      ];
+      invalid.structures=[{id:'bad-nest',kind:'nest',
+        memberIds:['bad-nest-small','bad-nest-twin']}];
+      return {rejected:adapter.applyProposal(invalid,'seed')===false,
+        boardUnchanged:JSON.stringify(adapter.exportState())===before,
+        autosaveUnchanged:localStorage.getItem('dilapidated-lighthouse-v1')===savedBefore};
+    });
+    if(Object.values(invalidStructure).some(value=>!value))
+      throw Error('WebKit/Chromium malformed structure damaged board: '+
+        JSON.stringify(invalidStructure));
     const panelBounds=await page.locator('#panel').boundingBox();
     if(!panelBounds||panelBounds.x<0||panelBounds.x+panelBounds.width>320||
         panelBounds.y+panelBounds.height>568||panelBounds.y<narrow[0].bottom)
