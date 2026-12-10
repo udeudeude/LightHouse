@@ -1,3 +1,14 @@
+## List 1 step 7: Light Lottery blackout/reveal parity (December 10, 2026, proposed)
+
+- [x] **Compared actual modern source:** `lib/ui/board_screen.dart` `_runLightRandomizer` runs 120-millisecond contestant illumination beats, a 240-millisecond all-dark pause, an 840-millisecond winner burst, and a 1296-millisecond gradual restoration. The Dilapidated version previously jumped immediately from chase to winner, then kept every losing piece black until a 2500-millisecond timeout.
+- [x] **Implemented on this branch:** Retain the 120-millisecond chase; insert the final blackout; animate real per-piece opacity for the winner reveal and restoration using the same local and lightweight-Remote progress timeline. Do not let Red Sweep dim the Lottery winner while the randomizer owns illumination. Retain existing toy visibility suspension, no board-history changes, and older-Safari-compatible JavaScript.
+- [x] **Added deterministic Canvas regression coverage:** Observe all pieces dark during the blackout, an illuminated winner with dark losing pieces during the burst, intermediate losing-piece opacities during restoration, completion, and unchanged board exports. Previous Remote frame tests continue to apply. Check the latest branch's actual workflow outcome before treating these tests as passed.
+- [ ] **Integration dependency:** [#165](https://github.com/udeudeude/LightHouse/pull/165) must first merge after its required Android retry and other gates; then require fresh-head JavaScript, desktop Chromium/WebKit, HTML compatibility, Android and iOS results for this branch. After merge, verify public Pages exact-commit publication and playable board independently.
+- [ ] **Genuine historical-Safari acceptance:** Follow the Light Lottery hardware test at the top of `ACCEPTANCE.md`; the desktop harness does not prove iOS 9/12 draw timing, illumination, or stability.
+- [ ] **Remaining List 1:** Physical geometry, calibration and light, touch gestures and pushing, comprehensive underlay/toy parity, mixed modern Remote peers, historical Safari memory/performance and a full acceptance matrix. Do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 step 7: Red Sweep motion and lighting parity (December 10, 2026, proposed)
 
 - [x] **Prior Zendo integration:** [#164](https://github.com/udeudeude/LightHouse/pull/164) merged at [`2451c43c`](https://github.com/udeudeude/LightHouse/commit/2451c43cb438d7e75112ce3a23ae2c1a1b9a97b3) after current-head Node, Chromium/WebKit, HTML, Android and iOS checks succeeded. The main deployment must be checked independently.
