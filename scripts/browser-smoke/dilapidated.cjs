@@ -2079,6 +2079,52 @@ async function run(name,engine,origin){
     if(Object.values(geometricLighting).some(value=>!value))
       throw Error('Chromium/WebKit Triangle Bounce and Square Chase pixel regression: '+
         JSON.stringify(geometricLighting));
+    // Real Canvas, not a mock: Ghost Paths must appear behind a moved
+    // pyramid and vanish on Stop while leaving the committed board intact.
+    const ghostPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const context=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const x=canvas.width/2,y=canvas.height/2;
+      const seed={format:'lighthouse-board',version:4,
+        title:'Ghost Paths browser parity',underlay:'none',elements:[{
+          id:'ghost-browser',kind:'pyramid',size:'small',pose:'upright',
+          illumination:'full',headingDegrees:0,
+          position:{xMm:x/ppm,yMm:y/ppm}
+        }],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const before=JSON.stringify(board.exportState());
+      const sample=()=>context.getImageData(Math.round(x+10),
+        Math.round(y),1,1).data[0];
+      const ghostButton=document.getElementById('ghostPaths');
+      let active=false;
+      try{
+        board.setRemotePaired(false);
+        ghostButton.click();active=true;
+        const initial=board.ghostTrailState().trails['ghost-browser'];
+        const stationary=initial&&initial.length===1;
+        canvas.onmousedown({clientX:x,clientY:y});
+        window.onmousemove({clientX:x+90,clientY:y});
+        window.onmouseup({clientX:x+90,clientY:y});
+        const lineBright=sample()>22;
+        const traced=board.ghostTrailState().trails['ghost-browser'];
+        const sampled=traced&&traced.length>=2;
+        const committed=JSON.stringify(board.exportState());
+        ghostButton.click();active=false;
+        const cleared=sample()<12;
+        return {seeded:true,stationary,lineBright,sampled,cleared,
+          originalWasUnchanged:stationary&&before!==committed,
+          togglingDoesNotEdit:committed===JSON.stringify(board.exportState()),
+          releasedMemory:Object.keys(board.ghostTrailState().trails).length===0};
+      }finally{
+        if(active)ghostButton.click();
+      }
+    });
+    if(Object.values(ghostPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Ghost Paths canvas regression: '+
+        JSON.stringify(ghostPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
