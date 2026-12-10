@@ -1,3 +1,14 @@
+## Misaligned structure gesture acceptance (physical Safari hardware, pending)
+
+1. On a genuine older iPad, first export a backup. Import a modern board with two explicitly grouped upright blocks 80 millimeters apart and with headings of 0 and 45 degrees. Confirm both remain in one stack and that simply tapping the first piece preserves that stack.
+2. Drag only the first block by approximately 10 millimeters. The other block must neither move nor turn, and the group must dissolve. Undo must recover the exact coordinates, headings and structure identifier; Redo must separate again.
+3. Repeat with Shift-drag rotation using a mouse if supported and with two-finger rotation using touch. Only the touched block should turn, the distant member should remain unchanged, and Undo must restore the original grouping.
+4. During a drag, send a genuine touch cancellation or background the page. The in-progress split and movement must roll back; no partially separated group may remain in autosave or Remote.
+5. Import two upright pyramids in the same nest at the same physical position and heading. Drag or rotate one; both must transform together, and the original nest must persist. Repeat with a flat member in an explicitly imported stack: its transformation should dissolve the non-aligned group.
+6. Record iPad model, operating system and Safari version, an exported before/after board, physical ruler measurements, actual screen lighting and any interruptions or memory reloads. Automated Chromium/WebKit tests cannot establish historical Safari hardware compatibility.
+
+---
+
 ## Stack-to-nest relabel and edit acceptance on physical devices (pending)
 
 On an actual older Safari iPad, import a modern Lighthouse board containing two solid blocks of the same size explicitly grouped into a stack. Select a block and switch the group to a nest; verify both pieces retain their positions and headings, the export retains the same member identifiers with `kind: "nest"`, and Undo restores `stack` without movement. Repeat with an imported stack whose member positions and headings differ, and compare all coordinates before and after the toggle. Change one member's size and illumination and verify both remain in the explicitly named group; Undo each change. Finally tip one member; only the tipped element should detach and a remaining singleton group must be removed. Undo must restore the original group. Record actual model, operating system and browser versions, export files and any unexpected page reloads.
