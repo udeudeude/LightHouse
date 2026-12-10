@@ -3428,6 +3428,21 @@ assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.ghostTrailState().trai
  ghostTrace,'Safari viewport rotation must not change physical trail coordinates');
 assert.equal(JSON.stringify(exported()),ghostCommittedAfterPan,
  'Safari viewport rotation must not move physical pyramids or alter persistence');
+// Remote may blank all pyramid shapes. Ghost trail pixels must obey the
+// same visibility setting, without deleting the ephemeral trail data.
+window.DilapidatedRemoteBoard.setRemotePaired(true,'display');
+const ghostBeforeHide=drawing.ghostStrokes;
+assert.equal(window.DilapidatedRemoteBoard.applyControlCommand({
+ command:'setDisplayShapesVisible',visible:false}),true);
+assert.equal(drawing.ghostStrokes,ghostBeforeHide,
+ 'Remote hidden pyramids must not leak their positions through ghost trails');
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.ghostTrailState().trails['ghost-track']),
+ ghostTrace,'Remote visibility must not erase Ghost Paths data');
+assert.equal(window.DilapidatedRemoteBoard.applyControlCommand({
+ command:'setDisplayShapesVisible',visible:true}),true);
+assert.ok(drawing.ghostStrokes>ghostBeforeHide,
+ 'Remote visibility restore must repaint retained Ghost Paths');
+window.DilapidatedRemoteBoard.setRemotePaired(false);
 click('ghostPaths');
 const ghostStopped=window.DilapidatedRemoteBoard.ghostTrailState();
 assert.equal(ghostStopped.active,false);
