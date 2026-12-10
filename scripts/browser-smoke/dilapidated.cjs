@@ -882,6 +882,46 @@ async function run(name,engine,origin){
     if(Object.values(realRemoteControls).some(value=>!value))
       throw Error('Real-board Remote commands or paired gesture lock failed: '+
         JSON.stringify(realRemoteControls));
+    // Real engine integration: an authoritative seed during a drag must
+    // invalidate the old pointer, and locked Remote input must include Snap.
+    const staleGestureBoundary=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c');
+      const ppm=board.dimensions().pixelsPerMm;
+      const makeSeed=id=>({format:'lighthouse-board',version:4,
+        title:'Gesture boundary',underlay:'none',structures:[],elements:[{
+          id,size:'small',pose:'upright',kind:'pyramid',
+          position:{xMm:c.width/(2*ppm),yMm:c.height/(2*ppm)},
+          headingDegrees:0,illumination:'full'
+        }]});
+      const original=makeSeed('before-seed');
+      const seeded=board.applyProposal(original,'seed');
+      const mouse=(target,kind,x)=>{
+        target.dispatchEvent(new MouseEvent(kind,{
+          bubbles:true,clientX:x,clientY:c.height/2
+        }));
+      };
+      mouse(c,'mousedown',c.width/2);
+      mouse(window,'mousemove',c.width/2+32);
+      const replacement=makeSeed('after-seed');
+      replacement.elements[0].position.xMm+=50;
+      const replaced=board.applyProposal(replacement,'seed');
+      const before=JSON.stringify(board.exportState());
+      mouse(window,'mousemove',c.width/2+70);
+      mouse(window,'mouseup',c.width/2+70);
+      const unchanged=JSON.stringify(board.exportState())===before;
+      board.setRemotePaired(true,'controller',false);
+      const snap=document.getElementById('snap'),lockedText=snap.textContent;
+      snap.click();
+      const snapLocked=snap.textContent===lockedText;
+      board.setRemotePaired(true,'controller',true);
+      snap.click();
+      const snapUnlocked=snap.textContent!==lockedText;
+      board.setRemotePaired(false);
+      return {seeded,replaced,unchanged,snapLocked,snapUnlocked};
+    });
+    if(Object.values(staleGestureBoundary).some(value=>!value))
+      throw Error('Stale board gesture or Remote Snap lock regression: '+
+        JSON.stringify(staleGestureBoundary));
     // A live canvas must cancel a destructive toy on pairing and reject
     // storage, calibration and Zendo changes before a Controller seed.
     const remoteAuthority=await page.evaluate(()=>{
