@@ -1,3 +1,11 @@
+## Active-gesture replacement and Remote Snap lock (hardware pending)
+
+On a real older iPad, import a board with a single upright small pyramid. Begin dragging it with a finger while a paired Controller causes an authoritative replacement board to arrive, then finish the original gesture. The replacement pyramid must remain unmodified; no phantom Undo entry or error should appear. Repeat by starting a drag and pressing Clear from another input (if practical) and by disconnecting Remote mid-drag. Clear must produce an empty board, and one Undo must recover the exact original pose. A canceled or disconnected drag must never commit a partial move.
+
+Pair as Controller without yet receiving the Display seed. Tap Snap and verify its on/off text and saved board state do not change. Repeat with a Table Display whose input has been locked by the Controller. After granting edit permission, Snap must toggle normally. Capture before/after board exports and note device model, operating system, Safari version and pairing behavior. Chromium/WebKit automation is not evidence of older-Safari hardware compatibility.
+
+---
+
 ## Board replacement double-tap isolation (physical older Safari pending)
 
 On a genuine older iPad with the lightweight board, create a small pyramid, enlarge it to medium, then tap it once and immediately press Undo (within 400 milliseconds). Tap the restored small pyramid once: it must select without resizing or deleting. Repeat with Redo and with an existing named board. Also select a small pyramid once, then choose New/Clear and tap blank canvas once; the first tap must not create a new pyramid. Finally, with two real Remote devices paired, select an old pyramid once immediately before the Display receives a replacement authoritative board/seed, then tap the new board's pyramid once; verify its size and identifier remain unchanged. Record exports and actual device/browser versions. Node regressions are not a substitute for this test.
