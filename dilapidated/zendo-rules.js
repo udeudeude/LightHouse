@@ -10,9 +10,12 @@
  function node(id){return document.getElementById(id);}
  function isArray(x){return Object.prototype.toString.call(x)==='[object Array]';}
  function normalizeDifficulties(x){
+  // Older boards without the field keep the original Easy default.
+  // An explicitly empty array means the user deliberately disabled all levels.
+  if(!isArray(x))return ['easy'];
   var result=[];
-  if(isArray(x))for(var i=0;i<kinds.length;i++)if(x.indexOf(kinds[i])>=0)result.push(kinds[i]);
-  return result.length?result:['easy'];
+  for(var i=0;i<kinds.length;i++)if(x.indexOf(kinds[i])>=0)result.push(kinds[i]);
+  return result;
  }
  function eligible(){
   var out=[];
@@ -31,7 +34,8 @@
   node('zendoRuleMode').value=mode;
   for(var i=0;i<kinds.length;i++)node('zendoDifficulty_'+kinds[i]).checked=difficulties.indexOf(kinds[i])>=0;
   node('zendoRuleCount').textContent=eligible().length+' eligible rules';
-  var card=index>=0&&index<rules.length?rules[index]:null;
+  // A stored rule outside the active filters must not be exposed on import.
+  var card=compatible(index)?rules[index]:null;
   node('zendoRuleText').textContent=card&&visible?card.text:
     card?'Secret rule hidden.':'Choose a rule.';
   node('zendoRuleReveal').disabled=!card;
@@ -53,29 +57,37 @@
   // Keep imported incompatible rules intact in the file, but do not reveal them.
   sync();
  }
- function choose(){
+ function nextCompatible(){
   var options=eligible(),without=[];
   for(var i=0;i<options.length;i++)if(options[i]!==index)without.push(options[i]);
   if(!without.length)without=options;
-  index=without.length?without[Math.floor(Math.random()*without.length)]:-1;
+  return without.length?without[Math.floor(Math.random()*without.length)]:-1;
+ }
+ function replaceIncompatible(){
+  if(compatible(index))return;
+  index=nextCompatible();
+  visible=index>=0;
+ }
+ function choose(){
+  index=nextCompatible();
   visible=index>=0;
   commit({zendoRuleIndex:index,zendoRuleVisible:visible});
  }
  function difficultyChanged(){
   var next=[];
   for(var i=0;i<kinds.length;i++)if(node('zendoDifficulty_'+kinds[i]).checked)next.push(kinds[i]);
-  if(!next.length){sync();return;} // Never leave a puzzle without any rule difficulty.
+  // Modern Lighthouse permits an empty set and clears an incompatible rule.
   difficulties=next;
-  if(!compatible(index)){index=-1;visible=false;}
+  replaceIncompatible();
   commit({zendoDifficulties:difficulties.slice(),zendoRuleIndex:index,zendoRuleVisible:visible});
  }
  node('zendoRulesToggle').onclick=function(){open=!open;sync();};
  node('zendoRulesClose').onclick=function(){open=false;sync();};
  node('zendoRuleNext').onclick=choose;
- node('zendoRuleReveal').onclick=function(){if(index>=0){visible=!visible;commit({zendoRuleVisible:visible});}};
+ node('zendoRuleReveal').onclick=function(){if(compatible(index)){visible=!visible;commit({zendoRuleVisible:visible});}};
  node('zendoRuleMode').onchange=function(){
   mode=this.value==='zendo20'||this.value==='both'?this.value:'classic';
-  if(!compatible(index)){index=-1;visible=false;}
+  replaceIncompatible();
   commit({zendoPieceMode:mode,zendoRuleIndex:index,zendoRuleVisible:visible});
  };
  for(var j=0;j<kinds.length;j++)node('zendoDifficulty_'+kinds[j]).onchange=difficultyChanged;
