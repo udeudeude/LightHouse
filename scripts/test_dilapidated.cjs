@@ -3328,12 +3328,20 @@ document.hidden=false;events['document:visibilitychange']();
 assert.ok(Math.hypot(drawing.chaseMarks.slice(-1)[0].point[0]-chaseAtHide[0],
  drawing.chaseMarks.slice(-1)[0].point[1]-chaseAtHide[1])<1e-8,
  'Square Chase resumes the same path position after Safari suspension');
+// Record the final stop repaint, not an idle timer tick: stopping the
+// last active animation intentionally disposes of its repaint interval.
+drawing.lightAlphas=[];drawing.chaseMarks=[];
 click('squareChase');
 assert.equal(JSON.stringify(exported()),chaseBaseline);
+assert.equal(drawing.chaseMarks.length,0,'stopping Square Chase removes its chasing segment');
+assert.deepEqual(drawing.lightAlphas.slice(-5),[1,1,1,1,1],
+ 'stopping Square Chase immediately repaints each hollow wall at full brightness');
+assert.equal(toyIntervals.size,0,'stopping the last toy must clear the animation interval');
 drawing.lightAlphas=[];drawing.chaseMarks=[];
 advanceToys(100);
-assert.equal(drawing.chaseMarks.length,0,'stopping Square Chase restores normal walls');
-assert.deepEqual(drawing.lightAlphas.slice(-5),[1,1,1,1,1]);
+assert.equal(drawing.chaseMarks.length,0,'stopped Square Chase must stay stopped');
+assert.equal(drawing.lightAlphas.length,0,
+ 'idle animation must not repaint after the final stop frame');
 
 // Non-destructive lightweight-to-lightweight projections validate the seed
 // before touching the previous accepted runtime. Modern peers lacking seed
