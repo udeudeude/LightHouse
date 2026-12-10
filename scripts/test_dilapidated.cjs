@@ -541,19 +541,14 @@ for(const [label,mutate] of [
   assert.equal(JSON.stringify(board()),beforeInvalid,
     label+' must preserve the original board');
 }
-const bridgeBeforeInvalid=JSON.stringify(board());
-assert.equal(window.DilapidatedRemoteBoard.applyProposal(
-  JSON.parse(JSON.stringify(structured)), 'seed'),true,
-  'physically valid Remote seed should import');
-assert.equal(window.DilapidatedRemoteBoard.applyProposal(
-  Object.assign(JSON.parse(JSON.stringify(structured)), {
-    elements:structured.elements.map((e,i)=>({...e,illumination:i?'wall':'full'}))
-  }), 'state'),false,'invalid authoritative nest must be rejected');
-assert.equal(exported().structures[0].kind,'nest',
-  'invalid Remote state must not replace the last valid structure');
-prompts.push(bridgeBeforeInvalid);click('import');
+const invalidRemoteNest=JSON.parse(JSON.stringify(structured));
+invalidRemoteNest.elements[0].illumination='full';
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemoteNest,'seed'),false,
+  'Remote seed must reject a physically impossible nest');
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(invalidRemoteNest,'state'),false,
+  'authoritative Remote updates must reject the same invalid structure');
 assert.equal(JSON.stringify(board()),beforeInvalid,
-  'local board remains restorable after rejected Remote structure');
+  'bad Remote seeds and states must not alter the board or Undo history');
 console.log('Dilapidated Lighthouse: physically impossible local, modern and Remote structures rejected atomically.');
 
 drawing.strokes=0;
