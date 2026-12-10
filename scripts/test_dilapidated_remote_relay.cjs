@@ -114,6 +114,14 @@ finishRead(true);
 assert.equal(states.at(-1),'unreadable message');
 assert.equal(messages.at(-1),'After_Error',
  'unreadable Blob does not block subsequent authenticated packets');
+receivedBlob(encryptedFrame('Aborted'));
+socket.receive(encryptedFrame('After_Abort'));
+assert.equal(pendingReads.length,1);
+const aborted=pendingReads.shift();
+aborted.reader.onabort();
+assert.equal(states.at(-1),'unreadable message');
+assert.equal(messages.at(-1),'After_Abort',
+ 'an aborted FileReader must release its queue and deliver subsequent frames');
 
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
