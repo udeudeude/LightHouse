@@ -645,6 +645,9 @@ function canUseRemoteButton(id){
  return false;
 }
 function bind(id,fn){E(id).onclick=function(){
+ // Menu and tool commands end the previous tap sequence. Otherwise a tap,
+ // button press, then another tap can silently resize or create a piece.
+ last=0;
  if(!canUseRemoteButton(id))return;
  fn();update();
 };}function edit(fn,transform){
