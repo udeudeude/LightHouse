@@ -49,6 +49,52 @@ node('zendoDifficulty_easy').checked=true;
 node('zendoDifficulty_crazyHard').checked=true;
 node('zendoDifficulty_easy').onchange();
 assert.ok(meta.zendoDifficulties.includes('crazyHard')&&meta.zendoDifficulties.includes('easy'));
+// All five difficulty boxes may be unchecked, as in modern Lighthouse.
+// The empty choice is persisted, survives reload and cannot draw a card.
+for(const name of ['easy','medium','mediumHard','hard','crazyHard'])
+  node('zendoDifficulty_'+name).checked=false;
+node('zendoDifficulty_easy').onchange();
+assert.equal(meta.zendoDifficulties.length,0);
+assert.equal(meta.zendoRuleIndex,-1);
+assert.equal(meta.zendoRuleVisible,false);
+assert.equal(node('zendoRuleCount').textContent,'0 eligible rules');
+assert.equal(node('zendoRuleNext').disabled,false); // Clicking must safely do nothing.
+api.choose();
+assert.equal(meta.zendoRuleIndex,-1);
+assert.equal(meta.zendoRuleVisible,false);
+api.load(meta);
+assert.equal(api.eligible().length,0,'an empty saved array must survive load');
+assert.equal(node('zendoDifficulty_easy').checked,false);
+
+// Imported metadata can retain a historical rule index, but must not expose
+// a secret card that the currently selected filters exclude.
+api.load({zendoRuleIndex:121,zendoRuleVisible:true,zendoPieceMode:'classic',
+  zendoDifficulties:[]});
+assert.equal(node('zendoRuleReveal').disabled,true);
+assert.equal(node('zendoRuleText').textContent,'Choose a rule.');
+const beforeRejectedReveal=updates.length;
+node('zendoRuleReveal').onclick();
+assert.equal(updates.length,beforeRejectedReveal);
+assert.equal(node('zendoRuleText').textContent,'Choose a rule.');
+
+// Re-enabling a difficulty automatically selects an eligible rule, just as
+// modern Lighthouse does after a difficulty/mode change.
+node('zendoDifficulty_medium').checked=true;
+node('zendoDifficulty_medium').onchange();
+assert.deepEqual(Array.from(meta.zendoDifficulties),['medium']);
+assert.ok(meta.zendoRuleIndex>=0);
+assert.equal(api.rules[meta.zendoRuleIndex].difficulty,'medium');
+assert.equal(meta.zendoRuleVisible,true);
+node('zendoRuleMode').value='zendo20';
+node('zendoRuleMode').onchange();
+assert.ok(meta.zendoRuleIndex>=0);
+assert.equal(api.rules[meta.zendoRuleIndex].usesSize,false);
+assert.equal(api.rules[meta.zendoRuleIndex].usesPips,false);
+
+// Missing legacy metadata still defaults to Easy, unlike an explicit [].
+api.load({});
+assert.equal(node('zendoDifficulty_easy').checked,true);
+assert.equal(api.eligible().length,92);
 api.setVisible(false);
 assert.equal(node('zendoRulesPanel').style.display,'none');
 console.log('Zendo rules: source deck, difficulty, classic/2.0, secrecy and board metadata passed.');
