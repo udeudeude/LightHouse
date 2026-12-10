@@ -224,6 +224,7 @@ function resumeToyAnimation(){
  if(toyLottery){
   toyLottery.end+=elapsed;
   toyLottery.last+=elapsed;
+  toyLottery.started+=elapsed;
   if(toyLottery.finished)toyLottery.finished+=elapsed;
  }
  if(toyTimer)toyTimer.end+=elapsed;
