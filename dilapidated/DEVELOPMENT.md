@@ -1,3 +1,15 @@
+## List 1 steps 4-5: atomic control boundaries and integration (December 10, 2026)
+
+- [x] **Integrated [#161](https://github.com/udeudeude/LightHouse/pull/161)** as [`8f8d8c7d`](https://github.com/udeudeude/LightHouse/commit/8f8d8c7dfc718dec4219f07a69b95cd05ff2d591). Exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks were successful before merging.
+- [x] **Integrated [#162](https://github.com/udeudeude/LightHouse/pull/162)** as [`37abe6d2`](https://github.com/udeudeude/LightHouse/commit/37abe6d2df531c6a1f9333247dc3ec72183c1c82) after its branch's JavaScript, browser, HTML, Android and iOS checks passed and its base was retargeted onto merged #161. Existing structure identifiers are preserved on expansion.
+- [x] **New source implementation on proposed branch:** Tool buttons, underlay and calibration selectors, file imports, and Zendo edits now cancel incomplete mouse/touch transforms *before* their own checkpoint. Preserve the selected piece by stable identifier when canceling, so Size and Rotate still act on the correct object. Previously a late mouseup after the command could append stale gesture history or commit intermediate coordinates.
+- [x] **Committed deterministic tests** for partially dragged Size, two-finger pan interrupted by a grid change, Zendo metadata during drag, and local file import during drag. Added live Chromium/WebKit Size and grid scenarios.
+- [ ] **Integration gate:** Require the new branch's exact-head JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS checks before merging. Verify the merged main Pages workflow publishes the exact commit and playable board. The preceding #161/#162 production publishing results must also be checked.
+- [ ] **Genuine hardware acceptance:** Use `ACCEPTANCE.md` for interrupted gestures on a physical older iPad; record its iOS/Safari version and before/after exports. Automated modern WebKit does not certify the older platform.
+- [ ] **List 1 remains substantial:** ruler-measured pyramid geometry and illumination, pushing/snapping edge cases, underlay visual fidelity, toy feature parity, mixed-peer Remote operation and historical Safari reliability. Preserve modern and Abandoned Lighthouse; do not create List 2 or pause the hourly task yet.
+
+---
+
 ## List 1 step 4: stable identity when expanding structures (December 10, 2026, proposed)
 
 - [x] **Modern comparison:** `BoardController` retains the touched target structure's ID when joining an existing group, or the current structure's ID when adding an ungrouped piece. Dilapidated previously assigned a fresh ID on every successful manual Nest/Stack expansion.
