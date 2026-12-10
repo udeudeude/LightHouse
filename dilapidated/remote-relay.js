@@ -159,6 +159,9 @@
       readingBlob=false;
       if(!closed){bufferedBytes-=next.size;status('unreadable message');drainIncoming();}
      };
+     // Safari can abort a pending Blob read during memory pressure or page
+     // suspension. Treat it as an unreadable frame and advance the queue.
+     reader.onabort=reader.onerror;
      try{reader.readAsArrayBuffer(data);}
      catch(e){readingBlob=false;bufferedBytes-=next.size;status('invalid packet');continue;}
      return;
