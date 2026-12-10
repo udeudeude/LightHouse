@@ -3098,5 +3098,10 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'stopping remote illumination restores both physical footprints');
 assert.equal(JSON.stringify(exported()),projectedCycleBaseline);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:['breathing']}),true);
+assert.ok(toyIntervals.size>0,'projected Breathing requires an animation interval');
 window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(toyIntervals.size,0,'disconnecting Remote must stop unused projected clocks');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'disconnecting Remote must restore local illumination immediately');
 console.log('Dilapidated Lighthouse: Breathing and Nest Cycle geometry-safe, suspension-aware lighting and lightweight Remote parity.');
