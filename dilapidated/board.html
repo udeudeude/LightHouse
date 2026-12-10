@@ -136,7 +136,7 @@ function applyRemoteRuntime(payload){
  if(!remotePaired||!payload||Object.prototype.toString.call(payload)!=='[object Object]'||
     Object.prototype.toString.call(payload.activeToys)!=='[object Array]'||
     payload.activeToys.length>50)return false;
- var timer=false,sweep=false,lottery=false,dice=false,breathing=false,nestCycle=false,radar=false,heartbeat=false;
+ var timer=false,sweep=false,lottery=false,dice=false,breathing=false,nestCycle=false,radar=false,heartbeat=false,triangleBounce=false,squareChase=false;
  for(var i=0;i<payload.activeToys.length;i++){
   if(typeof payload.activeToys[i]!=='string')return false;
   if(payload.activeToys[i]==='turnTimer')timer=true;
@@ -147,6 +147,8 @@ function applyRemoteRuntime(payload){
   if(payload.activeToys[i]==='nestCycle')nestCycle=true;
   if(payload.activeToys[i]==='radar')radar=true;
   if(payload.activeToys[i]==='heartbeat')heartbeat=true;
+  if(payload.activeToys[i]==='triangleBounce')triangleBounce=true;
+  if(payload.activeToys[i]==='squareChase')squareChase=true;
  }
  var progress=null,position=null,choice=null,winnerAge=null;
  if(timer&&payload.turnTimerProgress!==null&&payload.turnTimerProgress!==undefined){
@@ -195,13 +197,21 @@ function applyRemoteRuntime(payload){
      heartbeatElapsed<0||heartbeatElapsed>86400000)return false;
  }
  var previous=remoteRuntime;
+ var squareSeed=squareChase&&previous&&previous.squareChaseActive?previous.squareChaseSeed:0;
+ if(squareChase&&payload.squareChaseSeed!==undefined){
+  squareSeed=payload.squareChaseSeed;
+  if(typeof squareSeed!=='number'||!isFinite(squareSeed)||squareSeed<0||
+     squareSeed>2147483647||Math.floor(squareSeed)!==squareSeed)return false;
+ }
  if(previous&&previous.turnTimerProgress===progress&&previous.redSweepY===position&&
     previous.lotteryChoiceId===choice&&previous.lotteryWinnerAge===winnerAge&&
     previous.lotteryActive===lottery&&previous.diceKey===diceKey&&
     previous.breathingActive===breathing&&previous.nestCycleActive===nestCycle&&
     previous.radarActive===radar&&previous.radarWireAngle===radarAngle&&
     previous.heartbeatActive===heartbeat&&previous.heartbeatOddId===heartbeatOddId&&
-    previous.heartbeatWireElapsed===heartbeatElapsed)return true;
+    previous.heartbeatWireElapsed===heartbeatElapsed&&
+    previous.triangleBounceActive===triangleBounce&&
+    previous.squareChaseActive===squareChase&&previous.squareChaseSeed===squareSeed)return true;
  // All validation precedes visual mutation, so bad dice cannot partially
  // replace a legitimate timer, sweep, Lottery, or preceding dice frame.
  if(diceModule){
@@ -223,16 +233,22 @@ function applyRemoteRuntime(payload){
   heartbeatActive:heartbeat,heartbeatOddId:heartbeatOddId,
   heartbeatWireElapsed:heartbeatElapsed,
   heartbeatAt:heartbeat?(heartbeatElapsed!==null?toyNow()-heartbeatElapsed:
-   previous&&previous.heartbeatActive?previous.heartbeatAt:toyNow()):0};
+   previous&&previous.heartbeatActive?previous.heartbeatAt:toyNow()):0,
+   triangleBounceActive:triangleBounce,
+   triangleAt:triangleBounce?(previous&&previous.triangleBounceActive?previous.triangleAt:toyNow()):0,
+   squareChaseActive:squareChase,squareChaseSeed:squareSeed,
+   squareAt:squareChase?(previous&&previous.squareChaseActive?previous.squareAt:toyNow()):0};
  if(!previous||(previous.turnTimerProgress===null)!==(progress===null)||
     (previous.redSweepY===null)!==(position===null)||
     previous.lotteryActive!==lottery||(previous.lotteryWinnerAge===null)!==(winnerAge===null)||
     previous.diceKey!==diceKey||previous.breathingActive!==breathing||
     previous.nestCycleActive!==nestCycle||previous.radarActive!==radar||
-    previous.heartbeatActive!==heartbeat||previous.heartbeatOddId!==heartbeatOddId)refreshToys();
+    previous.heartbeatActive!==heartbeat||previous.heartbeatOddId!==heartbeatOddId||
+    previous.triangleBounceActive!==triangleBounce||
+    previous.squareChaseActive!==squareChase)refreshToys();
  // Projected breathing/nesting clocks must keep painting even when the
  // sender's compact runtime frame does not change every 100 ms.
- if(breathing||nestCycle||radar||heartbeat)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
+ if(breathing||nestCycle||radar||heartbeat||triangleBounce||squareChase)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  draw();return true;
 }
 function remoteRuntimeState(){
@@ -245,7 +261,10 @@ function remoteRuntimeState(){
   nestCycleActive:remoteRuntime.nestCycleActive,
   radarActive:remoteRuntime.radarActive,radarAngleDegrees:remoteRuntime.radarWireAngle,
   heartbeatActive:remoteRuntime.heartbeatActive,
-  heartbeatOddId:remoteRuntime.heartbeatOddId}:null;
+  heartbeatOddId:remoteRuntime.heartbeatOddId,
+   triangleBounceActive:remoteRuntime.triangleBounceActive,
+   squareChaseActive:remoteRuntime.squareChaseActive,
+   squareChaseSeed:remoteRuntime.squareChaseSeed}:null;
 }
 function toyNow(){return Date.now();}
 // Match modern Lighthouse's distinct 2.5 / 3.6 / 5 second breathing
