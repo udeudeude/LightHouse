@@ -1684,6 +1684,58 @@ async function run(name,engine,origin){
       throw Error('Chromium/WebKit structure identity regression: '+
         JSON.stringify(preservedStructureIds));
 
+    // Real Chromium and Safari WebKit: a tool or select change during an
+    // unfinished drag must discard the tentative movement before creating its
+    // own Undo entry. A late mouseup must not mutate the replacement state.
+    const atomicCommandBoundary=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm,
+        centerX=canvas.width/2,centerY=canvas.height/2;
+      const seed={format:'lighthouse-board',version:4,title:'Atomic commands',
+        underlay:'none',elements:[{id:'atomic-web',size:'small',
+          kind:'pyramid',pose:'upright',
+          position:{xMm:centerX/ppm,yMm:centerY/ppm},
+          headingDegrees:0,illumination:'full'}],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const mouse=(type,x,y,target)=>{
+        target.dispatchEvent(new MouseEvent(type,{
+          bubbles:true,clientX:x,clientY:y}));
+      };
+      const select=()=>{
+        mouse('mousedown',centerX,centerY,canvas);
+        mouse('mouseup',centerX,centerY,window);
+      };
+      const atCenter=piece=>
+        Math.abs(piece.position.xMm-centerX/ppm)<0.01&&
+        Math.abs(piece.position.yMm-centerY/ppm)<0.01;
+      select();
+      mouse('mousedown',centerX,centerY,canvas);
+      mouse('mousemove',centerX+34,centerY,window);
+      document.getElementById('size').click();
+      mouse('mouseup',centerX+34,centerY,window);
+      const sized=board.exportState(),
+        sizeOnly=sized.elements[0].size==='medium'&&atCenter(sized.elements[0]);
+      document.getElementById('undo').click();
+      const undone=board.exportState(),
+        sizeUndo=undone.elements[0].size==='small'&&atCenter(undone.elements[0]);
+      select();
+      mouse('mousedown',centerX,centerY,canvas);
+      mouse('mousemove',centerX+34,centerY,window);
+      const grid=document.getElementById('grid');
+      grid.value='grid3x3';
+      grid.dispatchEvent(new Event('change',{bubbles:true}));
+      mouse('mouseup',centerX+34,centerY,window);
+      const gridded=board.exportState(),
+        gridOnly=gridded.underlay==='grid3x3'&&atCenter(gridded.elements[0]);
+      document.getElementById('undo').click();
+      const gridUndone=board.exportState(),
+        gridUndo=gridUndone.underlay==='none'&&atCenter(gridUndone.elements[0]);
+      return {seeded:true,sizeOnly,sizeUndo,gridOnly,gridUndo};
+    });
+    if(Object.values(atomicCommandBoundary).some(value=>!value))
+      throw Error('Chromium/WebKit atomic tool boundary regression: '+
+        JSON.stringify(atomicCommandBoundary));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

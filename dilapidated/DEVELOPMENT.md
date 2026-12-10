@@ -1,3 +1,34 @@
+# List 1: authoritative live checklist (updated December 10, 2026)
+
+**Source of truth for the remaining scope:** A checked box below represents the cited submilestone, not completion of an entire parity category. Older dated entries below are a historical development journal; their pending checkboxes may have been superseded. Do not declare List 1 finished, create List 2, or pause hourly work until all feasible software parity and deployment tasks are checked and physical tests are explicitly separated.
+
+1. [x] **Integrate #81/#82 lineage:** [#81](https://github.com/udeudeude/LightHouse/pull/81) merged as `3137f40d`; [#82](https://github.com/udeudeude/LightHouse/pull/82) closed unmerged and superseded by merged [#83](https://github.com/udeudeude/LightHouse/pull/83), `1250d69a`.
+2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed the public playable-board/exact-revision probe. [ ] Reverify the latest main revision after #161 and #162 ([#161](https://github.com/udeudeude/LightHouse/pull/161) and [#162](https://github.com/udeudeude/LightHouse/pull/162) now merged), and after the next integration.
+3. [ ] **Geometry, illumination, orientation, ruler calibration:** Upright/flat pyramids and wedges, full/wall illumination and calibration exist with software regressions; physical ruler, lighting edge cases, orientation and genuine old-iPad comparison are unverified.
+4. [ ] **Interactions:** Move, rotate, tip, size, nesting, stacking, snapping, pushing and gesture cancellation have baseline automated coverage. Offset-member, stale-tap and structure-ID corrections are merged through #162. [#163](https://github.com/udeudeude/LightHouse/pull/163) proposes transactional cancellation when controls interrupt gestures. Pushing chains, mixed poses and old touch-controller parity remain.
+5. [ ] **Persistence and board management:** New, Undo/Redo, autosave, damaged-save recovery, named boards and file import/export exist and have deterministic regressions. Verify real device storage failures and cross-version roundtrips; ensure #163's interrupted-import tests pass.
+6. [ ] **Underlays, lighting, menus, layout:** Many game grids and legacy underlays are drawn; unsupported imported underlay names are preserved rather than invented. Finish visual comparisons, responsive controls and older-Safari rendering tests.
+7. [ ] **Toys:** Light Lottery, Dice Bubble, Turn Timer, Red Sweep and Zendo implementations exist, but full modern toy behavior and timing/visual parity remain unverified, especially on real hardware.
+8. [ ] **Settings, help, Remote and modern features:** Contextual controls, help and experimental encrypted Remote exist; modern protocol/interoperability and physical multi-peer behavior remain unverified.
+9. [ ] **Historical Safari and performance:** ES5 static checks, browser regressions, memory bounds and diagnostics exist. Genuine older iPad and prolonged-session memory/performance/visibility tests remain outstanding.
+10. [ ] **Comprehensive testing, deployment and documentation:** Node, Chromium, modern WebKit, Flutter, Android/iOS builds and Pages exact-revision checks are configured. Finish full acceptance matrix and continue verifying each post-merge deployment. Automated WebKit does not certify older Safari.
+
+**Current integration:** #161 merged at `8f8d8c7d`; #162 merged at `37abe6d2`. #163 source, tests and acceptance steps are committed on a pull-request branch; its latest checks must pass before merging. Modern Lighthouse and Abandoned Lighthouse source must remain untouched.
+
+---
+
+## List 1 steps 4-5: atomic control boundaries and integration (December 10, 2026)
+
+- [x] **Integrated [#161](https://github.com/udeudeude/LightHouse/pull/161)** as [`8f8d8c7d`](https://github.com/udeudeude/LightHouse/commit/8f8d8c7dfc718dec4219f07a69b95cd05ff2d591). Exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks were successful before merging.
+- [x] **Integrated [#162](https://github.com/udeudeude/LightHouse/pull/162)** as [`37abe6d2`](https://github.com/udeudeude/LightHouse/commit/37abe6d2df531c6a1f9333247dc3ec72183c1c82) after its branch's JavaScript, browser, HTML, Android and iOS checks passed and its base was retargeted onto merged #161. Existing structure identifiers are preserved on expansion.
+- [x] **New source implementation on proposed branch:** Tool buttons, underlay and calibration selectors, file imports, and Zendo edits now cancel incomplete mouse/touch transforms *before* their own checkpoint. Preserve the selected piece by stable identifier when canceling, so Size and Rotate still act on the correct object. Previously a late mouseup after the command could append stale gesture history or commit intermediate coordinates.
+- [x] **Committed deterministic tests** for partially dragged Size, two-finger pan interrupted by a grid change, Zendo metadata during drag, and local file import during drag. Added live Chromium/WebKit Size and grid scenarios.
+- [ ] **Integration gate:** Require the new branch's exact-head JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS checks before merging. Verify the merged main Pages workflow publishes the exact commit and playable board. The preceding #161/#162 production publishing results must also be checked.
+- [ ] **Genuine hardware acceptance:** Use `ACCEPTANCE.md` for interrupted gestures on a physical older iPad; record its iOS/Safari version and before/after exports. Automated modern WebKit does not certify the older platform.
+- [ ] **List 1 remains substantial:** ruler-measured pyramid geometry and illumination, pushing/snapping edge cases, underlay visual fidelity, toy feature parity, mixed-peer Remote operation and historical Safari reliability. Preserve modern and Abandoned Lighthouse; do not create List 2 or pause the hourly task yet.
+
+---
+
 ## List 1 step 4: stable identity when expanding structures (December 10, 2026, proposed)
 
 - [x] **Modern comparison:** `BoardController` retains the touched target structure's ID when joining an existing group, or the current structure's ID when adding an ungrouped piece. Dilapidated previously assigned a fresh ID on every successful manual Nest/Stack expansion.
