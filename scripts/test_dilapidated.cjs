@@ -2900,3 +2900,30 @@ assert.ok(!Array.from(window.DilapidatedRemoteBoard.localRuntimeState().activeTo
 assert.equal(JSON.stringify(exported().elements),lotteryBaseline,
  'Light Lottery animation must not mutate the saved pyramid board');
 console.log('Dilapidated Lighthouse: Lottery blackout, burst and gradual restoration match modern light timing.');
+// A paired Remote Red Sweep is an illumination effect, not merely a red
+// line overlay: on-beam pieces stay fully lit, while off-beam pieces dim.
+// The authoritative board must remain byte-identical and removing the
+// projection must repaint both pieces at full brightness.
+if(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('redSweep'))
+  click('redSweep');
+click('stopLottery');
+manualFixture([
+ manualPiece('remote-sweep-on-beam',0,false),
+ Object.assign(manualPiece('remote-sweep-off-beam',0,false),{y:-28})
+]);
+const sweepProjectionBaseline=JSON.stringify(exported());
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['redSweep'],redSweepY:.5
+}),true,'valid Remote Red Sweep frame must be accepted');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
+ 'projected sweep must leave the intersected piece lit and dim the distant piece');
+assert.equal(JSON.stringify(exported()),sweepProjectionBaseline,
+ 'Remote sweep illumination must never mutate the saved board');
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'clearing the projected sweep must repaint both pyramids at full brightness');
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+console.log('Dilapidated Lighthouse: Remote Red Sweep projects light as well as its visible line.');

@@ -1,3 +1,9 @@
+## Remote Red Sweep illuminated-board acceptance (List 1 steps 7–8; pending physical tests)
+
+On a genuine older iPad running Dilapidated Lighthouse, record device model, system/Safari version and published revision; connect it as a Remote Display to a modern Lighthouse Controller. Place one luminous upright pyramid near the middle of the display and a second at least 25 mm above it, then start Red Sweep on the Controller. Watch the iPad and Controller side by side: while the red scanline crosses a pyramid's rotated physical footprint it must be fully illuminated; outside the scanline, it must dim to approximately 3.5% brightness. Check both sweep directions, change sweep speed, and stop the sweep: both pyramids must recover full illumination, and their saved coordinates and colors must remain unchanged. Repeat with one flat, rotated pyramid, then with a separate local sweep active on the iPad. Record any mismatched lighting, stutter or lingering dimness. This test requires real paired devices; automated Chromium/WebKit simulations do not certify old Safari or interoperable Remote negotiation.
+
+---
+
 ## Dice Bubble suspension and two-finger gesture test (List 1 steps 4, 7, 9; proposed December 10, 2026)
 
 On a genuine older iPad, record model, iOS and Safari versions and the deployed revision before starting. Open Dilapidated Lighthouse with two pyramids, show Dice Bubble, select three dice and tap Roll. While its faces are changing, switch to a different Safari tab or press Home for at least ten seconds. Return: the bubble must not jump through many results while hidden; its remaining visible animation finishes and the Roll control becomes usable. Repeat by navigating away and back (Safari back-forward cache). Repeat with a roll in progress and close the bubble while hidden if the browser permits restoring its tab: reopening must not resurrect the abandoned roll. Export the board before and after and confirm no pyramid changes.
