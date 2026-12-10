@@ -1,3 +1,41 @@
+## December 10, 2026: Ghost Paths browser gate diagnosis
+
+- [x] [#172 publishing run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350) completed successfully. Its build, Chromium/WebKit smoke tests, public playable board and GitHub Pages deploy check all passed for merge commit `d950502e`.
+- [x] Reproduced the [#173 failed browser gate](https://github.com/udeudeude/LightHouse/actions/runs/48627825632): Chromium and WebKit reported **only** `togglingDoesNotEdit: false`; 12 other Ghost Paths pixel, pan, visibility and memory assertions passed. The test captured `committed` before an intentional two-finger pan, but compared it to export **after** the pan. The existing export format incorporates the viewport origin; this is not an effect of toggling Ghost Paths. Fixed the browser assertion to capture `committedAfterPan` immediately after the pan. Node, HTML, Android and iOS checks passed on the failing head; rerun all checks on this correction.
+- [ ] Merge #173 only when current-head Chromium/WebKit, Node/HTML, Android and iOS checks pass, then verify an exact-revision production deployment.
+- [ ] Review board export's pan-relative coordinates for modern interoperability separately; do not confuse stable Ghost Paths-local sampling with absolute export coordinates. Real older Safari and paired devices remain unverified.
+- [ ] Significant List 1 work remains. Keep hourly development enabled.
+
+---
+
+## December 10, 2026: #172 integration and current Ghost Paths work
+
+- [x] **[#172](https://github.com/udeudeude/LightHouse/pull/172) merged as [`d950502e`](https://github.com/udeudeude/LightHouse/commit/d950502e83286962219748172d1b503506428318).** Exact-head JavaScript, HTML, Chromium/WebKit, Android, and the retried iOS build are all green ([iOS run 48615222816](https://github.com/udeudeude/LightHouse/actions/runs/48615222816), attempt 2). The initial iOS check was cancelled and was **not** counted as a pass. [ ] Verify #172 public publishing [run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350), including the publicly served commit and playable board, once complete.
+- [x] [#173](https://github.com/udeudeude/LightHouse/pull/173) is retargeted to `main`. Ghost Paths board-local trail and pan bug corrected; both deterministic canvas and real Chromium/WebKit pan regressions added. Additionally, discovered that **Remote display hiding pyramids did not hide ghost trails**, exposing their past positions; corrected Ghost Paths rendering to honor `displayShapesVisible`. Tests assert trails are invisible while hidden and reappear without data loss when visibility is restored.
+- [ ] **#173 integration gate:** run current-head Node, HTML, browser, Android and iOS checks after the visibility fix; merge only on success; then verify public exact-revision deployment. [ ] Actual older-iPad gesture, light, memory and cross-device Remote verification still require physical devices. An activity flag is not modern Remote Ghost Paths synchronization.
+- [ ] List 1 steps 3–10 remain materially incomplete. Do not create List 2 or disable the hourly task.
+
+---
+
+## December 10, 2026: Ghost Paths pan parity correction and verification
+
+- [x] Reproduced by source inspection: the original Ghost Paths implementation sampled screen-derived positions `(canvas/2 + pan)/pixelsPerMm + piecePosition` and rendered those samples without applying the current board offset. Two-finger panning therefore left trails behind the pyramids and created fake movement samples. **This contradicted the physical-board acceptance requirement.**
+- [x] Commit the correction: store board-local millimeter coordinates only, project trails with the same canvas origin and calibration used by pyramids, and preserve the 84-sample-per-piece and 128-piece limits. New deterministic Canvas regression tests exercise a 25-pixel two-finger pan and verify trails translate exactly without acquiring samples. Existing Chromium/WebKit pixel and persistence tests retained. Older-iPad panning acceptance updated in [ACCEPTANCE.md](ACCEPTANCE.md).
+- [ ] Fresh checks, integration and exact production publication for [#172](https://github.com/udeudeude/LightHouse/pull/172) and [#173](https://github.com/udeudeude/LightHouse/pull/173) must be reverified; a cancelled mobile check is not a pass. [ ] Actual iOS 9–12 Safari touch/pan, performance and Remote interoperability remain unverified. The Ghost Paths activity flag is not yet trail synchronization.
+- [ ] Continue remaining List 1 parity (including real Remote, Random Event Zone, ricochet and full calibrated physical interaction parity). Do not start List 2 or pause hourly work while feasible substantial work remains.
+
+---
+
+## December 10, 2026: List 1 step 7 Ghost Paths follow-up (proposed)
+
+- [x] **Compared modern source:** `board_screen.dart` samples element movement at a minimum 2.4 mm physical displacement, retains at most 84 points per element, and `toy_overlay.dart` renders a 1.25-pixel translucent white trail (opacity 0.26) with 1.6-pixel markers every five samples.
+- [x] **Implemented on feat/dilapidated-ghost-paths:** bounded per-element millimeter-coordinate trails, live drag and pan tracking, inactive-state clearing and a non-destructive Ghost Paths menu control. Overlay rendering is below pieces and above game underlays. Capturing no additional points while stationary avoids idle animation and unnecessary historical-Safari work. Remote advertises the activity flag but still lacks actual trail mirroring, which remains a parity gap. Modern Lighthouse and Abandoned Lighthouse are unchanged.
+- [x] **Test source committed:** Node regressions assert the 2.4 mm threshold, 84-point bound, Canvas strokes, stable physical positions across viewport changes and identical board export before/after toy toggles; current-head tests and actual older Safari measurements remain pending. See [ACCEPTANCE.md](ACCEPTANCE.md).
+- [ ] **Integration:** Rebase or retarget this stacked branch after #172 is merged; require current-head Node, HTML, Chromium/WebKit, Android and iOS results, then merge and independently verify main Pages revision. Do not count staging as deployment.
+- [ ] **Remaining List 1:** Ghost Paths Remote projection, Random Event Zone, other missing modern toys, physical pyramid and gesture parity, cross-version save/export, iPad memory testing, layout and underlay audit. Do not create List 2 or disable hourly development.
+
+---
+
 ## December 10, 2026: verified integration and List 1 step 7 follow-up
 
 - [x] **[#171](https://github.com/udeudeude/LightHouse/pull/171) merged** as [`2a51e7f2f9ceb742e290497bc40d2d678ed3ae46`](https://github.com/udeudeude/LightHouse/commit/2a51e7f2f9ceb742e290497bc40d2d678ed3ae46) after exact-head [CI](https://github.com/udeudeude/LightHouse/actions/runs/48592185848), [Chromium/WebKit + Pages staging](https://github.com/udeudeude/LightHouse/actions/runs/48592185654), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48592185740), and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48592185745) all succeeded. Radar/Heartbeat are integrated software, not physical Safari certification.

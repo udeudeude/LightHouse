@@ -2079,6 +2079,83 @@ async function run(name,engine,origin){
     if(Object.values(geometricLighting).some(value=>!value))
       throw Error('Chromium/WebKit Triangle Bounce and Square Chase pixel regression: '+
         JSON.stringify(geometricLighting));
+    // Real Canvas, not a mock: Ghost Paths must appear behind a moved
+    // pyramid and vanish on Stop while leaving the committed board intact.
+    const ghostPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const context=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const x=canvas.width/2,y=canvas.height/2;
+      const seed={format:'lighthouse-board',version:4,
+        title:'Ghost Paths browser parity',underlay:'none',elements:[{
+          id:'ghost-browser',kind:'pyramid',size:'small',pose:'upright',
+          illumination:'full',headingDegrees:0,
+          position:{xMm:x/ppm,yMm:y/ppm}
+        }],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const before=JSON.stringify(board.exportState());
+      const sampleAt=(dx)=>context.getImageData(Math.round(x+dx),
+        Math.round(y),1,1).data[0];
+      const ghostButton=document.getElementById('ghostPaths');
+      let active=false;
+      try{
+        board.setRemotePaired(false);
+        ghostButton.click();active=true;
+        const initial=board.ghostTrailState().trails['ghost-browser'];
+        const stationary=initial&&initial.length===1;
+        canvas.onmousedown({clientX:x,clientY:y});
+        window.onmousemove({clientX:x+90,clientY:y});
+        window.onmouseup({clientX:x+90,clientY:y});
+        const lineBright=sampleAt(10)>22;
+        const traced=board.ghostTrailState().trails['ghost-browser'];
+        const sampled=traced&&traced.length>=2;
+        const committed=JSON.stringify(board.exportState());
+        const trailBeforePan=JSON.stringify(traced);
+        const firePan=(type,points)=>{
+          const event=new Event(type,{bubbles:true,cancelable:true});
+          const contacts=points.map(([px,py],id)=>({
+            identifier:id+1,clientX:px,clientY:py
+          }));
+          Object.defineProperty(event,'touches',{value:contacts});
+          Object.defineProperty(event,'changedTouches',{value:contacts.length?
+            contacts:[{identifier:1,clientX:33,clientY:8}]});
+          canvas.dispatchEvent(event);
+        };
+        firePan('touchstart',[[8,8],[28,8]]);
+        firePan('touchmove',[[33,8],[53,8]]);
+        firePan('touchend',[]);
+        const pannedTrail=JSON.stringify(board.ghostTrailState().trails['ghost-browser']);
+        const noPhantomSamples=pannedTrail===trailBeforePan;
+        // A completed two-finger pan deliberately changes the board's viewport
+        // origin in its current export format. Compare against the board AFTER
+        // panning, rather than a pre-pan snapshot, when testing cosmetic toggles.
+        const committedAfterPan=JSON.stringify(board.exportState());
+        const panFollowsPiece=sampleAt(35)>22&&sampleAt(10)<12;
+        board.setRemotePaired(true,'display');
+        const hideAccepted=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:false});
+        const hiddenTrailDark=sampleAt(35)<12;
+        const revealAccepted=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:true});
+        const revealedTrailBright=sampleAt(35)>22;
+        board.setRemotePaired(false);
+        ghostButton.click();active=false;
+        const cleared=sampleAt(35)<12;
+        return {seeded:true,stationary,lineBright,sampled,cleared,
+          noPhantomSamples,panFollowsPiece,hideAccepted,hiddenTrailDark,
+          revealAccepted,revealedTrailBright,
+          originalWasUnchanged:stationary&&before!==committed,
+          togglingDoesNotEdit:committedAfterPan===JSON.stringify(board.exportState()),
+          releasedMemory:Object.keys(board.ghostTrailState().trails).length===0};
+      }finally{
+        if(active)ghostButton.click();
+      }
+    });
+    if(Object.values(ghostPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Ghost Paths canvas regression: '+
+        JSON.stringify(ghostPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
