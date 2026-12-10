@@ -2667,3 +2667,52 @@ click('undo');
 assert.equal(JSON.stringify(board()),beforeMemberNest,
  'one Undo restores original nest positions, identifiers and group membership');
 console.log('Dilapidated Lighthouse: offset member contact extends stacks/nests without absorbing distant pieces.');
+
+
+// Preserve an existing structure ID when an ungrouped piece joins it. The
+// current code must not invent a new ID that invalidates external references.
+manualFixture([
+ Object.assign(manualPiece('identity-anchor',0,false,'identity-stack','pyramid','stack'),{x:0}),
+ Object.assign(manualPiece('identity-member',1,false,'identity-stack','pyramid','stack'),{x:80}),
+ Object.assign(manualPiece('identity-joining',2,false),{x:80})
+]);
+const identityBeforeJoin=JSON.stringify(board());
+click('stackSolid');
+assert.equal(exported().structures[0].id,'identity-stack',
+ 'extending a selected stack with an ungrouped member preserves its ID');
+assert.equal(exported().structures[0].memberIds.length,3);
+click('undo');
+assert.equal(JSON.stringify(board()),identityBeforeJoin,
+ 'one Undo restores the original identity and membership');
+
+// If the selected piece has no structure but overlaps an existing stack,
+// adopt the touched stack's identity, as modern Lighthouse does.
+manualFixture([
+ Object.assign(manualPiece('identity-single',0,false),{x:0}),
+ Object.assign(manualPiece('identity-foreign-a',1,false,'identity-target','pyramid','stack'),{x:15}),
+ Object.assign(manualPiece('identity-foreign-b',2,false,'identity-target','pyramid','stack'),{x:80})
+]);
+click('stackSolid');
+assert.equal(exported().structures.length,1);
+assert.equal(exported().structures[0].id,'identity-target',
+ 'stacking a single piece onto an existing stack must retain the target ID');
+assert.equal(exported().structures[0].memberIds.length,3);
+
+// Relabeling arbitrary flat/solid or duplicate-size groups as nests is legal
+// in modern Lighthouse. Pressing Nest again must report an existing nest,
+// without rewriting identity, geometry or creating an invisible Undo step.
+const beforeNonstandardNest=JSON.stringify(board());
+manualFixture([
+ manualPiece('odd-nest-block-a',1,false,'nonstandard-nest','block','nest'),
+ Object.assign(manualPiece('odd-nest-block-b',1,false,'nonstandard-nest','block','nest'),{x:18,flat:true})
+]);
+const nonstandardNest=JSON.stringify(board());
+click('stack');
+assert.equal(JSON.stringify(board()),nonstandardNest,
+ 'repeating Nest on a relabeled imported stack preserves arbitrary members');
+assert.match(ui.structureStatus.textContent,/Already nested/,
+ 'an existing nonstandard nest is not an invalid import');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeNonstandardNest,
+ 'a no-op on an imported nonstandard nest adds no Undo snapshot');
+console.log('Dilapidated Lighthouse: structure expansion preserves identities and nonstandard relabeled nests.');

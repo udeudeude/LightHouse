@@ -1638,6 +1638,52 @@ async function run(name,engine,origin){
     if(Object.values(offsetMemberContact).some(value=>!value))
       throw Error('Chromium/WebKit offset member contact regression: '+
         JSON.stringify(offsetMemberContact));
+    // Live browser engine: manual grouping must keep existing stable IDs,
+    // and modern-legal nonstandard nests must be idempotent.
+    const preservedStructureIds=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm,
+        cx=c.width/(2*ppm),cy=c.height/(2*ppm);
+      const piece=(id,size,x,kind='pyramid')=>({id,size,kind,pose:'upright',
+        position:{xMm:cx+x,yMm:cy},headingDegrees:0,illumination:'full'});
+      const tap=()=>{
+        const options={bubbles:true,clientX:c.width/2,clientY:c.height/2};
+        c.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      const seed={format:'lighthouse-board',version:4,title:'Identity',
+        underlay:'none',elements:[piece('id-anchor','small',0),
+          piece('id-other','medium',80),piece('id-extra','large',80)],
+        structures:[{id:'original-identity',kind:'stack',
+          memberIds:['id-anchor','id-other']}]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      tap();
+      document.getElementById('stackSolid').click();
+      const after=board.exportState();
+      const extended=after.structures.length===1&&
+        after.structures[0].id==='original-identity'&&
+        after.structures[0].memberIds.length===3;
+      document.getElementById('undo').click();
+      const undone=board.exportState();
+      const restored=undone.structures.length===1&&
+        undone.structures[0].id==='original-identity'&&
+        undone.structures[0].memberIds.length===2;
+      const mixed={format:'lighthouse-board',version:4,title:'Nonstandard nest',
+        underlay:'none',elements:[piece('odd-a','medium',0,'block'),
+          piece('odd-b','medium',18,'block')],
+        structures:[{id:'odd-id',kind:'nest',memberIds:['odd-a','odd-b']}]};
+      if(!board.applyProposal(mixed,'seed'))return {seeded:true,extended,restored,mixedSeeded:false};
+      tap();
+      const before=JSON.stringify(board.exportState());
+      document.getElementById('stack').click();
+      const untouched=JSON.stringify(board.exportState())===before&&
+        /Already nested/.test(document.getElementById('structureStatus').textContent);
+      return {seeded:true,extended,restored,mixedSeeded:true,untouched};
+    });
+    if(Object.values(preservedStructureIds).some(value=>!value))
+      throw Error('Chromium/WebKit structure identity regression: '+
+        JSON.stringify(preservedStructureIds));
+
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
