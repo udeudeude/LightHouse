@@ -1,3 +1,13 @@
+## Empty Zendo difficulty selection (actual older Safari; pending)
+
+1. On a genuine older iPad, export the current board, turn on Zendo Stones, open Rule cards and select a rule with Easy enabled. Uncheck **Easy** and leave all five difficulty boxes empty. Confirm the eligible count is zero, Next is disabled and the secret rule is cleared. Export: `tableData.zendoDifficulties` must be exactly `[]`, `zendoRuleIndex` must be `-1`, and `zendoRuleVisible` must be `false`.
+2. Reload the page and reopen the Zendo panel. No difficulty box should be checked and no secret rule should appear. Check Medium: a compatible Medium card should be selected automatically. Switch between Classic and Zendo 2.0 and ensure the displayed rule never uses size or pips in Zendo 2.0. Repeat with all difficulties unchecked after this transition.
+3. Import a board with `zendoDifficulties: []`, `zendoRuleIndex: 121` and `zendoRuleVisible: true`. The out-of-filter secret must never appear or be revealable. Export again to confirm intentionally imported metadata is preserved until a deliberate rule change. Verify a genuinely old file that lacks `zendoDifficulties` still defaults to Easy.
+
+Capture before/after exported board data, iPad model, operating-system and Safari versions, and any gesture, persistence or rendering failure. Node and desktop WebKit checks do **not** establish physical compatibility.
+
+---
+
 ## Atomic command boundaries during incomplete gestures (older-iPad test pending)
 
 On an actual older iPad, place one Small pyramid at board center and export its coordinates. Start dragging it sideways about 30 pixels **without lifting the dragging finger**; with another finger press **Cycle size** in the menu. Release the original finger. The pyramid must now be Medium at the original coordinates, not at the temporary dragged coordinates; **one Undo** must restore Small and the untouched position. Redo must reproduce only the size change. Repeat with **Rotate Right** and confirm the same single-Undo semantics. If selection disappears during cancellation, report that separately.

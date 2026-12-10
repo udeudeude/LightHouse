@@ -501,6 +501,24 @@ async function run(name,engine,origin){
     if(ruleBefore.zendoRuleIndex<0||ruleBefore.zendoPieceMode!=='zendo20')
       throw Error('Zendo rule selection was not saved with the board');
     await page.locator('#zendoRuleReveal').click();
+    // All difficulty levels may be unchecked, matching the modern app.
+    // Verify real Chromium and WebKit DOM events update the saved board.
+    await page.locator('#zendoDifficulty_easy').uncheck();
+    const emptyRules=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(!Array.isArray(emptyRules.zendoDifficulties)||
+        emptyRules.zendoDifficulties.length!==0||
+        emptyRules.zendoRuleIndex!==-1||emptyRules.zendoRuleVisible!==false)
+      throw Error('Empty Zendo difficulty choice did not persist or clear its rule');
+    if(await page.locator('#zendoRuleNext').isEnabled())
+      throw Error('Zendo allows drawing a rule with no selected difficulties');
+    await page.locator('#zendoDifficulty_medium').check();
+    const mediumRules=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(!Array.isArray(mediumRules.zendoDifficulties)||
+        mediumRules.zendoDifficulties.join(',')!=='medium'||
+        mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
+      throw Error('Restoring Zendo difficulty failed to select a compatible rule');
     await page.locator('#zendoRulesClose').click();
     let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
