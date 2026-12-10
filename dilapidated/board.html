@@ -617,11 +617,12 @@ function bind(id,fn){E(id).onclick=function(){
  fn();update();
 };}function edit(fn){
  if(sel<0)return;
- var piece=s[sel],group=piece.group,groupKind=piece.groupKind,oldAngle=piece.angle;
+ var piece=s[sel],group=piece.group,oldAngle=piece.angle,oldFlat=piece.flat;
  checkpoint();fn(piece);
- // Changing a nested piece into a solid, wedge, flat, or duplicate-size
- // piece must detach it instead of corrupting the entire structure.
- if(group&&groupKind==='nest'&&!validNestMembers(structureMembers(piece)))detachPoseMember(piece);
+ // Match modern BoardController: element size, kind and illumination edits
+ // preserve membership, including intentionally unconventional nests.
+ // Pose changes detach their member, unlike ordinary element edits.
+ if(group&&piece.group===group&&piece.flat!==oldFlat)detachPoseMember(piece);
  // Rotating an existing nest or stack rotates all its members as one unit.
  if(group&&piece.group===group&&piece.angle!==oldAngle){
   var delta=piece.angle-oldAngle;
@@ -728,25 +729,12 @@ bind('stack',function(){manualGroup('nest');});
 bind('stackSolid',function(){manualGroup('stack');});
 bind('structureKind',function(){
  if(sel<0||!s[sel].group)return;
- var id=s[sel].group,next=s[sel].groupKind==='stack'?'nest':'stack',members=structureMembers(s[sel]);
- if(next==='nest'&&!validNestMembers(members,true)){
-  E('structureStatus').textContent='Cannot convert this stack into a nest: only distinct-size upright, hollow pyramids can nest.';
-  return;
- }
- // A valid nest must occupy one physical footprint. Imported stacks may
- // preserve individual positions and headings, so conversion has to align
- // the entire structure on the largest pyramid rather than merely relabel it.
- var anchor=s[members[0]],q,member;
- if(next==='nest')for(q=1;q<members.length;q++)
-  if(s[members[q]].size>anchor.size)anchor=s[members[q]];
- var x=anchor.x,y=anchor.y,angle=anchor.angle;
+ var next=s[sel].groupKind==='stack'?'nest':'stack',members=structureMembers(s[sel]);
+ // Modern Lighthouse changes the structure type without modifying member
+ // geometry. Preserve solids, flat shapes, duplicate sizes and offset poses.
  checkpoint();
- for(q=0;q<members.length;q++){
-  member=s[members[q]];
-  member.groupKind=next;
-  if(next==='nest'){member.x=x;member.y=y;member.angle=angle;}
- }
- E('structureStatus').textContent='Converted structure to '+next+'; Undo restores its previous type and positions.';
+ for(var q=0;q<members.length;q++)s[members[q]].groupKind=next;
+ E('structureStatus').textContent='Converted structure to '+next+' without moving pieces; Undo restores its previous type.';
 });bind('detach',function(){if(sel>=0&&s[sel].group){checkpoint();detachPoseMember(s[sel]);}});bind('del',function(){if(sel>=0){checkpoint();detachPoseMember(s[sel]);s.splice(sel,1);sel=-1;}});bind('undo',function(){if(h.length){redo.push(snapshot());load(h.pop());}});bind('redo',function(){if(redo.length){h.push(snapshot());load(redo.pop());}});
 var namedBoardsKey='dilapidated-named-boards-v1',namedDamagedKey='dilapidated-named-boards-damaged-v1';
 function namedNotice(message){E('namedStatus').textContent=message;}
