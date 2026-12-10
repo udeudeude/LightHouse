@@ -20,6 +20,7 @@
   if(!wire.supported())throw Error('This browser lacks Web Crypto for encrypted Remote.');
   var closed=false,peer=false,peerId=null,ready=false,transport=null,secret=null,retry=null,announcer=null,
    clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
+   transportGeneration=0,
    highestBySender=Object.create(null),retryCount=0,phase='deriving';
   function emit(status){
    phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
@@ -36,14 +37,20 @@
   }
   function sendSignal(kind,payload){
    if(closed||!ready||!secret||!transport||!transport.connected())return Promise.resolve(false);
+   // Capture the original socket: an encrypted send can finish after a
+   // network failure and must never publish an obsolete board update on a
+   // replacement connection before the fresh authoritative Display seed.
    var message={sender:clientId,sequence:++sequence,kind:kind,payload:payload};
+   var target=transport,generation=transportGeneration;
    sending=sending.then(function(){
-    if(closed||!transport||!transport.connected())return false;
+    if(closed||!ready||generation!==transportGeneration||
+       target!==transport||!target.connected())return false;
     return wire.seal(secret,message).then(function(encoded){
-     return !closed&&transport&&transport.connected()?transport.publish(encoded):false;
+     return !closed&&ready&&generation===transportGeneration&&
+       target===transport&&target.connected()?target.publish(encoded):false;
     });
    }).catch(function(){
-    if(!closed)emit('encryption error');
+    if(!closed&&generation===transportGeneration)emit('encryption error');
     return false;
    });
    return sending;
@@ -109,19 +116,24 @@
     if(callbacks.onMulti)callbacks.onMulti();
    }
   }
-  function receive(value){
+  function receive(value,generation){
    receiving=receiving.then(function(){
-    if(closed||!secret)return;
-    return wire.open(secret,value).then(accept);
+    if(closed||!secret||generation!==transportGeneration)return;
+    return wire.open(secret,value).then(function(message){
+     // A decrypt started before a dropped socket may complete after its
+     // replacement pairs. Never resurrect stale authority or apply a board.
+     if(!closed&&generation===transportGeneration)accept(message);
+    });
    }).catch(function(){/* Invalid authenticated payload is discarded. */});
   }
   function connect(){
    if(closed||!secret||transport)return;
+   var generation=++transportGeneration;
    ready=false;peer=false;peerId=null;emit('connecting');
    try{
     transport=relayModule.connect(secret.topic,{
      onStatus:function(status){
-      if(closed)return;
+      if(closed||generation!==transportGeneration)return;
       if(status==='connected'){
        retryCount=0;ready=true;emit('waiting');startAnnouncer();
       }else if(status==='disconnected'||status==='network error'||
@@ -130,12 +142,15 @@
        // Relay limits are fatal: retaining a paired peer after the socket
        // closes would leave Remote stuck without reconnection or reseeding.
        ready=false;peer=false;peerId=null;
+       // Invalidate pending seal/decrypt completions immediately, not just
+       // when the retry timer eventually opens a replacement connection.
+       transportGeneration++;
        clearTimer();emit(status);
        if(transport){var old=transport;transport=null;old.close();}
        scheduleRetry();
       }else if(!ready)emit(status);
      },
-     onMessage:receive
+     onMessage:function(value){receive(value,generation);}
     });
    }catch(e){transport=null;emit('connection unavailable');scheduleRetry();}
   }
