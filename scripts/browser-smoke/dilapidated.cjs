@@ -1493,7 +1493,21 @@ async function run(name,engine,origin){
       tap(7.5,5); // nearby interior point, less than 35px away
       const blankToPiece=JSON.stringify(board.exportState())===beforeSwitch &&
         board.selectedId()==='tap-right';
-      return {seeded:true,distinct,doubleTap,undo,blankToPiece};
+      document.getElementById('size').click(); // right small -> medium
+      const afterCommand=JSON.stringify(board.exportState());
+      tap(2);
+      const buttonBoundary=JSON.stringify(board.exportState())===afterCommand;
+      // Blank taps separated by an Add button may not add a phantom piece.
+      if(!board.applyProposal({...seed,elements:[]},'seed'))
+        return {seeded:true,distinct,doubleTap,undo,blankToPiece,
+          buttonBoundary,blankSeeded:false};
+      tap(-65/ppm);
+      document.getElementById('add').click();
+      const afterAdd=JSON.stringify(board.exportState());
+      tap(-60/ppm);
+      const addBoundary=JSON.stringify(board.exportState())===afterAdd;
+      return {seeded:true,distinct,doubleTap,undo,blankToPiece,
+        buttonBoundary,blankSeeded:true,addBoundary};
     });
     if(Object.values(targetAwareTaps).some(value=>!value))
       throw Error('Chromium/WebKit neighboring double-tap target regression: '+
