@@ -1080,7 +1080,7 @@ async function run(name,engine,origin){
           sweep.redSweepY>=0&&sweep.redSweepY<=1,
         sweepClear:end.activeToys.length===0,
         lottery:lottery.activeToys.includes('lightLottery')&&
-          typeof lottery.lotteryChoiceId==='string'&&lottery.lotteryWinnerAge===null,
+          lottery.lotteryChoiceId===null&&lottery.lotteryWinnerAge===null,
         lotteryClear:lotteryEnd.activeToys.length===0,
         boardUntouched:before===JSON.stringify(board.exportState())
       };
@@ -1799,6 +1799,8 @@ async function run(name,engine,origin){
         Date.now=()=>now;
         Math.random=()=>0;
         document.getElementById('lightLottery').click();
+        const opening=[sample(x1),sample(x2)];
+        now+=140;await wait(); // 120 ms initial blackout ends.
         const chase=[sample(x1),sample(x2)];
         now+=3100;await wait(); // 3-second chase ends; final 240 ms blackout.
         const blackout=[sample(x1),sample(x2)];
@@ -1809,6 +1811,7 @@ async function run(name,engine,origin){
         now+=1300;await wait();
         return {
           seeded:true,
+          opening:opening.every(value=>value<20),
           chase:chase[0]>180&&chase[1]<20,
           blackout:blackout.every(value=>value<20),
           burst:burst[0]>180&&burst[1]<20,
