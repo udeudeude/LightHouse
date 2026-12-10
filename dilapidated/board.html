@@ -215,7 +215,7 @@ function applyRemoteRuntime(payload){
   nestCycleAt:nestCycle?(previous&&previous.nestCycleActive?previous.nestCycleAt:toyNow()):0,
   radarActive:radar,radarWireAngle:radarAngle,
   radarOffset:radarAngle!==null?radarAngle:
-   previous&&previous.radarActive?radarPosition(toyNow(),previous.radarAt,previous.radarOffset):0,
+   previous&&previous.radarActive?previous.radarOffset:0,
   radarAt:radar?(radarAngle!==null?toyNow():
    previous&&previous.radarActive?previous.radarAt:toyNow()):0,
   heartbeatActive:heartbeat,heartbeatOddId:heartbeatOddId,
