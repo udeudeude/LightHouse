@@ -91,6 +91,20 @@ assert.ok(meta.zendoRuleIndex>=0);
 assert.equal(api.rules[meta.zendoRuleIndex].usesSize,false);
 assert.equal(api.rules[meta.zendoRuleIndex].usesPips,false);
 
+// A paired, Remote-locked board rejects patches. Its local picker must
+// immediately return to the authority's saved metadata, not show fake edits.
+const originalPatch=window.dilapidatedZendoBridge.patch;
+api.load(meta);
+const lockedBefore=JSON.stringify(meta);
+window.dilapidatedZendoBridge.patch=function(){};
+node('zendoDifficulty_medium').checked=false;
+node('zendoDifficulty_easy').checked=false;
+node('zendoDifficulty_medium').onchange();
+assert.equal(JSON.stringify(meta),lockedBefore);
+assert.equal(node('zendoDifficulty_medium').checked,true,
+  'rejected Remote edit must restore the actual board filter');
+window.dilapidatedZendoBridge.patch=originalPatch;
+
 // Missing legacy metadata still defaults to Easy, unlike an explicit [].
 api.load({});
 assert.equal(node('zendoDifficulty_easy').checked,true);
