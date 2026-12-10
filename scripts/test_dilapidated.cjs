@@ -2944,7 +2944,7 @@ advanceToys(500);
 const resizeAt=gesturePosition('resize-gesture-atomic');
 canvas.onmousedown({clientX:resizeAt.x,clientY:resizeAt.y});
 window.onmousemove({clientX:resizeAt.x+35,clientY:resizeAt.y+10});
-assert.notEqual(JSON.stringify(exported().elements),resizeInitial,
+assert.notEqual(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'fixture must actually drag an unsaved piece');
 window.innerWidth=370;window.innerHeight=520;
 events['window:resize']();
@@ -2960,7 +2960,7 @@ const panTouches=(x,y)=>({preventDefault(){},touches:[
  {clientX:x,clientY:y},{clientX:x+20,clientY:y}],changedTouches:[]});
 events.touchstart(panTouches(40,40));
 events.touchmove(panTouches(95,65));
-assert.notEqual(JSON.stringify(exported().elements),resizeInitial,
+assert.notEqual(JSON.stringify(remoteBridge.exportState().elements),resizeInitial,
  'fixture must actually pan before rotating device');
 window.innerWidth=320;window.innerHeight=480;
 events['window:resize']();
