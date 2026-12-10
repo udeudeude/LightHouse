@@ -3132,8 +3132,22 @@ drawing.lightAlphas=[];
 advanceToys(0);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
  'panning the camera must not rotate Radar relative to physical board coordinates');
-assert.equal(JSON.stringify(exported().elements),radarPositionsBeforePan,
- 'camera panning for Radar must not mutate physical positions');
+const positionsAfterPan=exported().elements;
+const positionsBeforePan=JSON.parse(radarPositionsBeforePan);
+assert.ok(positionsAfterPan.every((piece,i)=>
+ piece.position.xMm>positionsBeforePan[i].position.xMm+5 &&
+ piece.position.yMm>positionsBeforePan[i].position.yMm),
+ 'board pan must move physical piece positions across the table, not just the camera');
+// The inverse pan must restore both physical coordinates and the same Radar
+// beam relationship. A table-centered Radar follows the physical board.
+events.touchstart(panTouches(70,45));
+events.touchmove(panTouches(40,40));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:40,clientY:40}]});
+const positionsAfterReversePan=exported().elements;
+assert.ok(positionsAfterReversePan.every((piece,i)=>
+ Math.abs(piece.position.xMm-positionsBeforePan[i].position.xMm)<1e-8 &&
+ Math.abs(piece.position.yMm-positionsBeforePan[i].position.yMm)<1e-8),
+ 'reverse board pan must restore exported physical coordinates');
 
 drawing.lightAlphas=[];
 advanceToys(3300);
