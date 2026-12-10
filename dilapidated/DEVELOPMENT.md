@@ -1,3 +1,13 @@
+## December 10, 2026: List 1 step 7 Ghost Paths follow-up (proposed)
+
+- [x] **Compared modern source:** `board_screen.dart` samples element movement at a minimum 2.4 mm physical displacement, retains at most 84 points per element, and `toy_overlay.dart` renders a 1.25-pixel translucent white trail (opacity 0.26) with 1.6-pixel markers every five samples.
+- [x] **Implemented on feat/dilapidated-ghost-paths:** bounded per-element millimeter-coordinate trails, live drag and pan tracking, inactive-state clearing and a non-destructive Ghost Paths menu control. Overlay rendering is below pieces and above game underlays. Capturing no additional points while stationary avoids idle animation and unnecessary historical-Safari work. Remote advertises the activity flag but still lacks actual trail mirroring, which remains a parity gap. Modern Lighthouse and Abandoned Lighthouse are unchanged.
+- [x] **Test source committed:** Node regressions assert the 2.4 mm threshold, 84-point bound, Canvas strokes, stable physical positions across viewport changes and identical board export before/after toy toggles; current-head tests and actual older Safari measurements remain pending. See [ACCEPTANCE.md](ACCEPTANCE.md).
+- [ ] **Integration:** Rebase or retarget this stacked branch after #172 is merged; require current-head Node, HTML, Chromium/WebKit, Android and iOS results, then merge and independently verify main Pages revision. Do not count staging as deployment.
+- [ ] **Remaining List 1:** Ghost Paths Remote projection, Random Event Zone, other missing modern toys, physical pyramid and gesture parity, cross-version save/export, iPad memory testing, layout and underlay audit. Do not create List 2 or disable hourly development.
+
+---
+
 ## December 10, 2026: verified integration and List 1 step 7 follow-up
 
 - [x] **[#171](https://github.com/udeudeude/LightHouse/pull/171) merged** as [`2a51e7f2f9ceb742e290497bc40d2d678ed3ae46`](https://github.com/udeudeude/LightHouse/commit/2a51e7f2f9ceb742e290497bc40d2d678ed3ae46) after exact-head [CI](https://github.com/udeudeude/LightHouse/actions/runs/48592185848), [Chromium/WebKit + Pages staging](https://github.com/udeudeude/LightHouse/actions/runs/48592185654), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48592185740), and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48592185745) all succeeded. Radar/Heartbeat are integrated software, not physical Safari certification.
