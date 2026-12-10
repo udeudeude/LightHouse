@@ -2299,4 +2299,20 @@ assert.equal(JSON.stringify(board()),beforeNewSelection,
  'import must clear the previous board double-tap window before selection');
 assert.equal(exported().elements[0].size,'small',
  'selecting new board immediately after import must never resize its piece');
-console.log('Dilapidated Lighthouse: importing a board expires old double-tap state.');
+
+// Re-importing a byte-identical board must also close the old tap window;
+// it creates no Undo entry but is still a new user interaction boundary.
+advanceToys(500);
+transitionTap=gesturePosition('incoming-tap');
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+const identicalImport=JSON.stringify(board());
+ui.importFile.files=[{name:'same-board.json',size:identicalImport.length,
+  contents:identicalImport}];
+ui.importFile.onchange();
+const identicalBeforeTap=JSON.stringify(board());
+canvas.onmousedown({clientX:transitionTap.x,clientY:transitionTap.y});
+window.onmouseup({clientX:transitionTap.x,clientY:transitionTap.y});
+assert.equal(JSON.stringify(board()),identicalBeforeTap,
+ 'byte-identical import must still clear the prior double-tap window');
+console.log('Dilapidated Lighthouse: both changed and identical imports expire old double-taps.');
