@@ -1,3 +1,14 @@
+## List 1 step 4 / 5 / 8: board replacement closes double-tap history (December 9, 2026)
+
+- [x] **Located a related gesture-parity defect:** #153 isolates successful file imports, but every other use of the shared `load()` routine (Undo, Redo, named boards, startup recovery, Remote authoritative seeds/updates) still retained the outgoing board's single-tap timestamp. A first tap within 400 milliseconds could resize or delete an unrelated piece. Clearing the board also retained this timestamp, so an ordinary first blank tap could add a piece inadvertently.
+- [x] **Implemented on stacked branch:** Reset the double-tap window on successful board replacement in `load()` and on confirmed New/Clear, leaving rejected imports and ordinary selections untouched. No changes to modern Lighthouse or Abandoned Lighthouse.
+- [x] **Added regression cases:** Deterministic Node interactions verify first taps after Undo, Redo, a new Remote seed and New/Clear preserve the resulting board; existing rapid double-tap behavior remains covered by the prior tests.
+- [ ] **Integration:** This change is stacked on [#156](https://github.com/udeudeude/LightHouse/pull/156), which is itself pending platform and browser gates after #153's merge. Reconcile the separate [#155](https://github.com/udeudeude/LightHouse/pull/155) Pages attestation work and all checklist entries when both predecessors merge; run exact-head JavaScript, Chromium/WebKit and platform checks before merging this final change.
+- [ ] **Remaining List 1:** Geometry, toys, full Remote interoperability, underlay fidelity, older Safari stability and physical device tests; do not create List 2 or stop hourly work.
+
+---
+
+
 ## List 1 integration checkpoint, December 9, 2026 (late evening)
 
 - [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after all required tests; public [Pages run 48471031821](https://github.com/udeudeude/LightHouse/actions/runs/48471031821) subsequently completed successfully, including published playable-board HTTP checks. This does not establish historical iPad compatibility.
