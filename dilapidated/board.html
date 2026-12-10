@@ -248,7 +248,10 @@ function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=to
 if(remotePaired&&(toyEntropy||toyFade)){toyEntropy=false;toyFade=null;}
 if(toyLottery){
  if(!s.length){toyLottery=null;}
- else if(!toyLottery.finished&&now<toyLottery.end){
+ else if(!toyLottery.finished&&now<toyLottery.started+120){
+  // The first contestant is not lit until the modern 120 ms lead-in ends.
+  toyLottery.choice=null;
+ }else if(!toyLottery.finished&&now<toyLottery.end){
   if(now-toyLottery.last>=120){
    victim=randomToyPiece(toyLottery.choice);
    toyLottery.choice=victim?victim.id:null;toyLottery.last=now;
@@ -1005,7 +1008,7 @@ E('importFile').onchange=function(){cancelPendingGestureForCommand();
  catch(e){if(serial===fileImportSerial)E('importStatus').textContent='File read failed: '+e.message;}
 };
 bind('auto',function(){setCalibratedPpm(132/25.4);});bind('resetView',function(){checkpoint();ox=0;oy=0;});
-bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible();var toys=tableData.activeToys&&Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?tableData.activeToys:[];var next=[];for(var z=0;z<toys.length;z++)if(toys[z]!=='zendoStones')next.push(toys[z]);if(tableData.zendoVisible)next.push('zendoStones');tableData.activeToys=next;});bind('lightLottery',function(){if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now-120,end:now+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
+bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible();var toys=tableData.activeToys&&Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?tableData.activeToys:[];var next=[];for(var z=0;z<toys.length;z++)if(toys[z]!=='zendoStones')next.push(toys[z]);if(tableData.zendoVisible)next.push('zendoStones');tableData.activeToys=next;});bind('lightLottery',function(){if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now,started:now,end:now+120+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
 bind('stopLottery',function(){toyLottery=null;if(!toyEntropy&&!toyTimer&&!toySweepAt)stopToyTicker();notifyLocalToyRuntime();});
 bind('entropy',function(){if(remotePaired){E('remoteStatus').textContent='Entropy Delete is disabled during Remote pairing.';return;}toyEntropy=!toyEntropy;toyEntropyAt=toyNow();toyFade=null;if(toyEntropy)startToyTicker();else if(!toyLottery&&!toyTimer&&!toySweepAt)stopToyTicker();});
 bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();notifyLocalToyRuntime();});
