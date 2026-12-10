@@ -1,3 +1,13 @@
+## List 1 step 4 / 5 / 8: board replacement closes double-tap history (December 9, 2026)
+
+- [x] **Located a related gesture-parity defect:** #153 isolates successful file imports, but every other use of the shared `load()` routine (Undo, Redo, named boards, startup recovery, Remote authoritative seeds/updates) still retained the outgoing board's single-tap timestamp. A first tap within 400 milliseconds could resize or delete an unrelated piece. Clearing the board also retained this timestamp, so an ordinary first blank tap could add a piece inadvertently.
+- [x] **Implemented on stacked branch:** Reset the double-tap window on successful board replacement in `load()` and on confirmed New/Clear, leaving rejected imports and ordinary selections untouched. No changes to modern Lighthouse or Abandoned Lighthouse.
+- [x] **Added regression cases:** Deterministic Node interactions verify first taps after Undo, Redo, a new Remote seed and New/Clear preserve the resulting board; existing rapid double-tap behavior remains covered by the prior tests.
+- [ ] **Integration:** This change is stacked on [#156](https://github.com/udeudeude/LightHouse/pull/156), which is itself pending platform and browser gates after #153's merge. Reconcile the separate [#155](https://github.com/udeudeude/LightHouse/pull/155) Pages attestation work and all checklist entries when both predecessors merge; run exact-head JavaScript, Chromium/WebKit and platform checks before merging this final change.
+- [ ] **Remaining List 1:** Geometry, toys, full Remote interoperability, underlay fidelity, older Safari stability and physical device tests; do not create List 2 or stop hourly work.
+
+---
+
 ## List 1 step 4: keyboard and toolbar transforms of offset structures (December 9, 2026)
 
 - [x] **Found another unaligned-group transform path:** After the gesture fix in merged [#153](https://github.com/udeudeude/LightHouse/pull/153), keyboard arrow nudges, bracket rotations and the Rotate Left/Right buttons still transformed all members of a physically offset imported group. This moved or rotated an untouched member as far as 80 mm away.
