@@ -3244,11 +3244,13 @@ function toyFixture(shapes){
  source.title='Toy lighting fixture';
  source.underlay='none';
  source.structures=[];
+ const ppm=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm;
+ const centerX=canvas.width/(2*ppm),centerY=canvas.height/(2*ppm);
  source.elements=shapes.map(a=>({
   id:a.id,kind:a.kind||'pyramid',size:['small','medium','large'][a.size],
   pose:a.flat?'flat':'upright',headingDegrees:a.angle||0,
   illumination:a.outline?'wall':'full',
-  wedgeFlatFace:a.face||'triangle',position:{xMm:a.x,yMm:a.y}
+  wedgeFlatFace:a.face||'triangle',position:{xMm:centerX+a.x,yMm:centerY+a.y}
  }));
  assert.equal(window.DilapidatedRemoteBoard.applyProposal(source,'seed'),true,
   'accept valid toy test fixture from the authoritative board adapter');
