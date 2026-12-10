@@ -3237,11 +3237,30 @@ window.DilapidatedRemoteBoard.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: Radar and Heartbeat light equations, suspension and guarded Remote regressions.');
 
 
+// Use the authoritative version-4 import bridge rather than a file-input
+// fixture: a prior async file selection may be pending in this long test.
+function toyFixture(shapes){
+ const source=exported();
+ source.title='Toy lighting fixture';
+ source.underlay='none';
+ source.structures=[];
+ source.elements=shapes.map(a=>({
+  id:a.id,kind:a.kind||'pyramid',size:['small','medium','large'][a.size],
+  pose:a.flat?'flat':'upright',headingDegrees:a.angle||0,
+  illumination:a.outline?'wall':'full',
+  wedgeFlatFace:a.face||'triangle',position:{xMm:a.x,yMm:a.y}
+ }));
+ assert.equal(window.DilapidatedRemoteBoard.applyProposal(source,'seed'),true,
+  'accept valid toy test fixture from the authoritative board adapter');
+ assert.deepEqual(exported().elements.map(e=>e.id),shapes.map(e=>e.id),
+  'lighting test must render fresh imported element identities, not a stale board');
+}
+
 // Triangle Bounce scans the clipped triangular footprint, not the square
 // bounding box. Square Chase dims only hollow upright walls and draws a
 // moving 19%-perimeter stroke, leaving solid pyramids unaffected.
 window.DilapidatedRemoteBoard.setRemotePaired(false);
-manualFixture([
+toyFixture([
  Object.assign(manualPiece('bounce-pyramid',1,false),{flat:true,x:-20}),
  Object.assign(manualPiece('bounce-wedge',1,false,'','wedge'),{flat:true,x:20})
 ]);
@@ -3252,7 +3271,7 @@ assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes(
 drawing.lightAlphas=[];drawing.bounceRects=[];
 advanceToys(100);
 assert.ok(drawing.lightAlphas.some(v=>Math.abs(v-.045)<1e-9),
- 'flat pyramid must retain a 4.5% dark background under the moving band; alphas='+JSON.stringify(drawing.lightAlphas.slice(-12))+' shapes='+JSON.stringify(board().shapes)+' runtime='+JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState())+' clipRects='+JSON.stringify(drawing.bounceRects));
+ 'flat pyramid must retain a 4.5% dark background under the moving band');
 assert.equal(drawing.bounceRects.length,1,
  'only flat pyramid triangles, not wedges, may receive a bounce band');
 const bounceY=drawing.bounceRects[0].y;
@@ -3274,7 +3293,7 @@ assert.equal(JSON.stringify(exported()),bounceBaseline);
 drawing.bounceRects=[];advanceToys(100);
 assert.equal(drawing.bounceRects.length,0,'stopped bounce must remove its clipping band');
 
-manualFixture([
+toyFixture([
  Object.assign(manualPiece('chase-outline',2,true),{x:-30}),
  Object.assign(manualPiece('chase-solid',2,false),{x:30})
 ]);
