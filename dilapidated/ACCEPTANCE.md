@@ -1,3 +1,13 @@
+## Random Event Zone: real older-iPad acceptance (not yet performed)
+
+1. Record physical iPad model, Safari version, production revision and ruler-calibrated pixels per millimeter. On a blank black table, trigger Random Event Zone at least ten times; verify that each random circle fits the physical screen, has radius 12–30 mm capped at 24% of the shorter edge (with a 6 mm lower bound), a faint fill and four radial markers.
+2. A constant 22.5-degree black gap must move counterclockwise exactly once in 12 seconds, without progressively enlarging. The ring must then contract and fade over approximately 650 milliseconds, disappear and stop repainting. Press again during countdown to replace the zone; verify no accumulation of timers.
+3. Drag pyramids and pan with two fingers: the zone must remain anchored to the physical table, not the translated pieces. Compare Undo, board exports and named saves before and after; only deliberate pyramid edits may change board data.
+4. Hide Safari for 20 seconds mid-countdown and return. Verify progress resumes at the prior phase. Run repeated zones for ten minutes, recording memory pressure, stutter, freezes or Safari reloads.
+5. Pair with another Dilapidated device and with modern Lighthouse, comparing Remote center, radius, countdown and disappearance. Desktop WebKit and simulated Remote tests are not a substitute for physical-device testing.
+
+---
+
 ## Ghost Paths (List 1 step 7, older Safari acceptance pending)
 
 1. Record iPad model, Safari version, display calibration, board revision and a saved-board export. Place a Small, Medium and Large pyramid on a black underlay. Enable **Ghost Paths**. Move one piece slowly 40 mm in a curved path; verify a fine, translucent white trail follows the **physical path**, with occasional dots and without darkening or displacing the pyramid. A 2.4 mm displacement between recorded path points should trigger sampling. Leave pieces stationary and check that trail length does not grow.

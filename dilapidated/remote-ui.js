@@ -228,6 +228,10 @@
   if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
   if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;
   if(frame.heartbeatElapsedMs!==undefined)payload.heartbeatElapsedMs=frame.heartbeatElapsedMs;
+  if(frame.eventZoneCenter!==undefined)payload.eventZoneCenter=frame.eventZoneCenter;
+  if(frame.eventZoneRadiusMm!==undefined)payload.eventZoneRadiusMm=frame.eventZoneRadiusMm;
+  if(frame.eventZoneProgress!==undefined)payload.eventZoneProgress=frame.eventZoneProgress;
+  if(frame.eventZoneDismiss!==undefined)payload.eventZoneDismiss=frame.eventZoneDismiss;
   session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
    if(active!==session||generation!==runtimeGeneration||attempt!==runtimeAttempt)return;
    runtimeInFlight=false;

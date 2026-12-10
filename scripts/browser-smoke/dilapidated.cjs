@@ -2156,6 +2156,40 @@ async function run(name,engine,origin){
     if(Object.values(ghostPixels).some(value=>!value))
       throw Error('Chromium/WebKit Ghost Paths canvas regression: '+
         JSON.stringify(ghostPixels));
+    // Real Canvas verification of the Random Event Zone, not only a toy flag.
+    // Deterministic random positions keep the ring away from test pyramids.
+    const eventPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const context=canvas.getContext('2d');
+      const button=document.getElementById('eventZone');
+      const previousRandom=Math.random;
+      const ppm=board.dimensions().pixelsPerMm;
+      const pixel=(x,y)=>context.getImageData(Math.round(x),Math.round(y),1,1).data[0];
+      let clicked=false;
+      const baseline=JSON.stringify(board.exportState());
+      try {
+        Math.random=()=>0;
+        const darkBefore=pixel(24*ppm,12*ppm);
+        button.click();clicked=true;
+        const frame=board.localRuntimeState();
+        const radius=frame.eventZoneRadiusMm;
+        const center=frame.eventZoneCenter;
+        const brightRing=pixel((center.xMm+radius)*ppm,center.yMm*ppm);
+        const untouched=baseline===JSON.stringify(board.exportState());
+        const timed=frame.eventZoneProgress>=.995&&frame.eventZoneProgress<=1&&frame.eventZoneDismiss===0;
+        return {active:frame.activeToys.includes('eventZone'),
+          darkBefore:darkBefore<12,ringVisible:brightRing>90,
+          physicallyBounded:radius>=6&&radius<=30&&
+            center.xMm>=radius&&center.yMm>=radius,
+          timed,untouched};
+      }finally {
+        Math.random=previousRandom;
+      }
+    });
+    if(Object.values(eventPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Random Event Zone Canvas regression: '+
+        JSON.stringify(eventPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
