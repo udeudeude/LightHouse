@@ -1,3 +1,13 @@
+## Integration and Lottery regression repair (December 10, 2026)
+
+- [x] **Red Sweep merged:** [#165](https://github.com/udeudeude/LightHouse/pull/165) merged to `main` at [`9e865df1`](https://github.com/udeudeude/LightHouse/commit/9e865df1bdc3a041d77e65bab5118d98d054e1bf) after its current-head CI, Android, iOS and staged publishing checks all succeeded.
+- [x] **Lottery CI failures diagnosed:** [#166](https://github.com/udeudeude/LightHouse/pull/166) exposed a genuine Canvas defect: the last animation tick removed Lottery before painting the restored full-brightness board, so both Chromium and WebKit retained a dimmed frame. Its Node regression also erroneously expected no active toys even though Dice Bubble was intentionally left active by earlier tests.
+- [x] **Fixes committed to #166:** Force the final Lottery frame to repaint even when Lottery is no longer active; require that the Lottery toy alone stops and that both shapes' Canvas illumination alphas return to 1. The test no longer misidentifies a continuing Dice Bubble as a failure.
+- [ ] **Integration gate:** Require the fresh-head full Node, Chromium/WebKit, HTML compatibility, Android and iOS checks to succeed before merging #166. Independently verify actual main Pages exact-commit publishing and playable board for the #165 merge and any later #166 merge.
+- [ ] **Physical hardware:** Real historical iPad Safari illumination, gesture behavior and long-session performance remain unverified; follow `ACCEPTANCE.md`. Other List 1 feature-parity tasks are still outstanding, so do not start List 2 or pause the hourly task.
+
+---
+
 ## Public main deployment verification, December 10, 2026
 
 - [x] [Main Pages deployment 48523773444](https://github.com/udeudeude/LightHouse/actions/runs/48523773444) completed successfully for #164's merge commit `2451c43c`. The deploy job executed the exact public revision-content probe and the staged browser jobs succeeded. This is an actual deployed-revision attestation, **not** an older Safari hardware test. Next publication must be checked separately after #165 merges.
