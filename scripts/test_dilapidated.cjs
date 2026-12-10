@@ -706,8 +706,12 @@ assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[]
 click('lightLottery');
 const lotterySelecting=localRuntimeBoard.localRuntimeState();
 assert.deepEqual(Array.from(lotterySelecting.activeToys),['lightLottery']);
-assert.equal(typeof lotterySelecting.lotteryChoiceId,'string');
+assert.equal(lotterySelecting.lotteryChoiceId,null,
+ 'the opening 120 ms beat must leave all contestants dark');
 assert.equal(lotterySelecting.lotteryWinnerAge,null);
+advanceToys(120);
+assert.equal(typeof localRuntimeBoard.localRuntimeState().lotteryChoiceId,'string',
+ 'the first contestant should light after the opening beat');
 advanceToys(11000);
 advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
@@ -2838,8 +2842,11 @@ click('clear');click('add');click('add');
 const lotteryBaseline=JSON.stringify(exported().elements);
 assert.equal(exported().elements.length,2);
 click('lightLottery');
+assert.equal(window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
+ null, 'the lottery should begin with a 120 ms all-dark beat');
+advanceToys(120);
 assert.equal(typeof window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
- 'string', 'the lottery must light a contestant when it starts');
+ 'string', 'the lottery should light a contestant after 120 ms');
 let lotteryBlackout=false;
 for(let lotteryStep=0;lotteryStep<96;lotteryStep++){
  drawing.lightAlphas=[];
