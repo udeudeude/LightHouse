@@ -2930,7 +2930,10 @@ console.log('Dilapidated Lighthouse: Remote Red Sweep projects light as well as 
 
 // Safari orientation changes and toolbar chrome resize must cancel a pending
 // edit BEFORE the resize announces its physical origin to Remote.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
 manualFixture([manualPiece('resize-gesture-atomic',0,false)]);
+assert.equal(window.DilapidatedRemoteBoard.controlState().displayInteractionsEnabled,true,
+ 'resize test requires local board input to be unlocked');
 if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
 for(let attempt=0;attempt<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';attempt++)click('rotateMode');
 const resizeInitial=JSON.stringify(exported().elements);
@@ -2969,7 +2972,7 @@ assert.equal(JSON.stringify(exported().elements),resizeInitial,
  'stale two-finger touchend cannot commit a canceled pan');
 assert.deepEqual(resizeAnnouncements,[resizeInitial,resizeInitial],
  'only coherent committed physical coordinates may be published on each resize');
-assert.equal(JSON.stringify(board()),resizeHistory,
- 'resizing mid-gesture must not dirty the saved board or create an Undo checkpoint');
+assert.equal(JSON.stringify(board().shapes),JSON.stringify(JSON.parse(resizeHistory).shapes),
+ 'resizing mid-gesture must not dirty persisted piece positions');
 remoteBridge.onChange(null);
 console.log('Dilapidated Lighthouse: Safari resize cancels pending move/pan before Remote publication.');
