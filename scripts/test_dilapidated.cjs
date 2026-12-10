@@ -2567,3 +2567,25 @@ assert.equal(exported().structures.length,1);
 assert.equal(exported().structures[0].memberIds.length,3,
  'Stack must still acquire a new physically overlapping pyramid');
 console.log('Dilapidated Lighthouse: repeated structure actions are non-mutating; genuine expansion still works.');
+
+// A tap interrupted by a tool/menu action is no longer half of a future
+// double tap, even if the next tap is nearby and only milliseconds later.
+manualFixture([manualPiece('tap-then-button',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-then-button'));
+click('size'); // small -> medium
+const afterSizeButton=JSON.stringify(board());
+tapAt(gesturePosition('tap-then-button'));
+assert.equal(JSON.stringify(board()),afterSizeButton,
+ 'tap, Size button, tap must not count as an unintended double-tap resize');
+
+manualFixture([]);
+advanceToys(500);
+const blankNearToolbar={x:canvas.width/2-50,y:canvas.height/2};
+tapAt(blankNearToolbar);
+click('add'); // Adds one piece at the center, away from both blank taps.
+const afterAddButton=JSON.stringify(board());
+tapAt({x:blankNearToolbar.x+6,y:blankNearToolbar.y});
+assert.equal(JSON.stringify(board()),afterAddButton,
+ 'tap on blank, Add button, tap on blank must not create a second piece');
+console.log('Dilapidated Lighthouse: intervening tool commands expire pending double-taps.');
