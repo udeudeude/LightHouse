@@ -1,3 +1,13 @@
+## List 1 step 4: stable identity when expanding structures (December 10, 2026, proposed)
+
+- [x] **Modern comparison:** `BoardController` retains the touched target structure's ID when joining an existing group, or the current structure's ID when adding an ungrouped piece. Dilapidated previously assigned a fresh ID on every successful manual Nest/Stack expansion.
+- [x] **Implementation:** Keep target/current structure identifiers during manual regrouping; allocate an ID only for a genuinely new structure. Nonstandard imported nests created by legal stack-to-nest relabeling now report a truthful unchanged status when Nest is repeated, preserving geometry and history.
+- [x] **Regression coverage committed:** Node and real Chromium/WebKit scenarios for structure identity, expansion, exact one-step Undo and arbitrary imported relabeled nests.
+- [ ] **Integration:** This branch depends on #161's merged-head fix. Verify exact-head JavaScript, Chromium/WebKit, HTML, Android and iOS workflows, then merge only if successful. Confirm public Pages exact revision after merge.
+- [ ] **Physical acceptance:** Follow the new member-ID acceptance sequence in `ACCEPTANCE.md` on a genuine older iPad. Remaining substantial List 1 tasks include geometry, toys, underlays, Remote peers, gesture pressure and performance; no List 2 or pause yet.
+
+---
+
 ## List 1 steps 4-5: merge resolution for #160/#161 (December 10, 2026)
 
 - [x] **[#160](https://github.com/udeudeude/LightHouse/pull/160) merged** at [`0881bb65`](https://github.com/udeudeude/LightHouse/commit/0881bb65c0be516b0d112d2233d15ee144ac6131) after its four branch workflows passed, adding actual offset-member contact checks to manual nesting/stacking.

@@ -741,10 +741,15 @@ function validNestMembers(indices,allowStack){
 }
 function manualGroup(kind){
  if(sel<0)return;
- var origin=s[sel],members=structureMembers(origin),originalMemberCount=members.length,seen={},i,j,k,other,candidate,proposal,anchor,id,x,y,heading;
+ var origin=s[sel],members=structureMembers(origin),originalMemberCount=members.length,seen={},i,j,k,other,candidate,proposal,anchor,id,x,y,heading,joinedGroupId=null;
  for(j=0;j<members.length;j++)seen[members[j]]=true;
  if(kind==='nest'&&!validNestMembers(members)){
-  E('structureStatus').textContent='Cannot nest: selected structure must contain upright, wall-only pyramids of distinct sizes.';
+  // Modern Lighthouse can relabel even a nonstandard stack as a nest.
+  // An unchanged imported nest is already complete; do not pretend that
+  // its legitimate historical members have become invalid or rewrite it.
+  E('structureStatus').textContent=origin.group&&origin.groupKind==='nest'
+   ? 'Already nested; imported member poses and structure preserved.'
+   : 'Cannot nest: selected structure must contain upright, wall-only pyramids of distinct sizes.';
   return;
  }
  for(i=0;i<s.length;i++){
@@ -760,6 +765,9 @@ function manualGroup(kind){
   proposal=members.slice();
   for(j=0;j<candidate.length;j++)if(!seen[candidate[j]])proposal.push(candidate[j]);
   if(kind==='nest'&&!validNestMembers(proposal))continue;
+  // Modern grouping keeps the touched target structure's ID, otherwise
+  // the selected structure's ID. Only a completely new pair needs an ID.
+  if(!joinedGroupId&&other.group&&other.group!==origin.group)joinedGroupId=other.group;
   members=proposal;
   for(j=0;j<candidate.length;j++)seen[candidate[j]]=true;
  }
@@ -779,7 +787,7 @@ function manualGroup(kind){
  anchor=origin;
  if(kind==='nest')for(k=0;k<members.length;k++)if(s[members[k]].size>anchor.size)anchor=s[members[k]];
  x=anchor.x;y=anchor.y;heading=anchor.angle;
- checkpoint();id=kind+'-'+(new Date()).getTime()+'-'+(nextPieceId++);
+ checkpoint();id=joinedGroupId||origin.group||kind+'-'+(new Date()).getTime()+'-'+(nextPieceId++);
  for(k=0;k<members.length;k++){
   var member=s[members[k]];
   member.x=x;member.y=y;member.angle=heading;member.group=id;member.groupKind=kind;
