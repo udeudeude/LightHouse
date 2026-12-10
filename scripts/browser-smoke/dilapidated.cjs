@@ -2010,9 +2010,13 @@ async function run(name,engine,origin){
       const element=(id,kind,pose,light,xMm)=>({
         id,size:'large',kind,pose,position:{xMm,yMm:0},
         headingDegrees:0,illumination:light});
-      const seed=elements=>board.applyProposal({
-        format:'lighthouse-board',version:4,title:'Clipped lighting',
-        underlay:'none',elements,structures:[]},'seed');
+      const seed=elements=>{
+        const accepted=board.applyProposal({
+          format:'lighthouse-board',version:4,title:'Clipped lighting',
+          underlay:'none',elements,structures:[]},'seed');
+        if(accepted)document.getElementById('resetView').click();
+        return accepted;
+      };
       const pixel=(px,py)=>g.getImageData(Math.round(px),Math.round(py),1,1).data[0];
       const wait=()=>new Promise(resolve=>setTimeout(resolve,190));
       const active=()=>board.localRuntimeState().activeToys;
