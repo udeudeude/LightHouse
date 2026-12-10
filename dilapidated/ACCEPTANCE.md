@@ -188,3 +188,8 @@ These steps are not proved by current Chromium/WebKit or simulated relay tests. 
 ## Legacy backup import integrity (not physically tested)
 
 On a disposable profile on an actual older Safari device, export a clean board with two named pyramids. Keep a separate copy. Import an older local-format board with size 1.5, size -1, size 3, duplicate pyramid IDs and corrupted group metadata in separate attempts. Every attempt must refuse without moving/resizing/removing the existing board or changing Undo. Confirm valid older backups lacking IDs still load and can be re-exported as unique Lighthouse elements. Record device and Safari versions, error presentation, and any unexpected reload. Automated JavaScript validation is not hardware acceptance.
+
+
+## Flat-pose illumination button acceptance (physical test pending)
+
+On an actual older Safari iPad, create a hollow (wall-illuminated) pyramid, tip it flat and record the exported JSON. Tap Light repeatedly while it is flat. Confirm that neither its saved illumination setting nor pose changes and that Undo goes directly to the last real edit (without invisible extra steps). Stand it upright and confirm the previous wall pattern is still present; then tap Light and verify full illumination. Undo and verify the wall pattern returns. Record the device model, operating system, Safari version and exported before/after board. This is not yet physical hardware evidence.

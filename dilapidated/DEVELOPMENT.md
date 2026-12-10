@@ -1,3 +1,13 @@
+## List 1 integration checkpoint, December 9, 2026 (22:15 Eastern session)
+
+- [x] **#154 merged:** [PR #154](https://github.com/udeudeude/LightHouse/pull/154) merged at `ed3fc3bc`; JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS all succeeded at exact PR head `0f8c73be`. Main-branch public publishing for the merge is still pending and must be checked independently.
+- [x] **#153 regression diagnosis and correction in progress:** Browser checks at [48457424253](https://github.com/udeudeude/LightHouse/actions/runs/48457424253) detected false Undo/cancel export inequality despite separate movement and grouping assertions. Use full semantic comparison with a strict 1e-7 tolerance for numeric calibration round trips and report full before/after on actual differences. New checks must prove this; do not merge on a failed run.
+- [x] **Integration work:** Combined #154's flat illumination no-op, regression tests and acceptance instructions into #153's imported-structure gesture work, maintaining both histories through a merge commit. No modern Lighthouse or Abandoned Lighthouse source modified.
+- [ ] **Merge and deployment:** Require #153 refreshed exact-head JavaScript, Chromium/WebKit, Android, iOS and HTML compatibility checks after this combined commit; merge only if required checks pass. Independently verify public Pages deployment. Historical Safari and real Remote/geometry still require physical tests.
+- [ ] **Substantial feasible List 1 remains:** underlay fidelity, full gesture and toy parity, multi-peer Remote interoperability and older browser performance. Do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 integration checkpoint, December 9, 2026 (21:30 Eastern onward)
 
 - [x] **[#150](https://github.com/udeudeude/LightHouse/pull/150) merged** as `edc07aef` after exact-head JavaScript CI, Chromium/WebKit, Android and iOS success. Its [public Pages publishing run 48455712569](https://github.com/udeudeude/LightHouse/actions/runs/48455712569) subsequently passed, including the deployed playable-board URL probe. This proves publication and staged browser checks, not actual older-iPad Remote connectivity.
@@ -482,3 +492,11 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 - [x] **List 1 step 5, malformed backup atomicity, merged in #141:** Previous local-format JSON accepts any finite pyramid size and silently rounds/clamps it to Small/Medium/Large, and may accept duplicate piece IDs or malformed group metadata. Preserve genuine older files that omit IDs and metadata, but reject fractional/out-of-range sizes, empty/duplicate IDs, and invalid group IDs or kinds *before changing the board*. This patch adds explicit validation and seven deterministic import regressions. The original board and Undo stack must survive a rejected import.
 - [x] **Integration gate:** Latest-head JavaScript, Chromium/WebKit, Android and iOS passed before merging #141. Its public deployment is tracked separately above; these checks are not evidence of actual older-Safari file handling. Modern and Abandoned Lighthouse remain unchanged.
 - [ ] **Outstanding feasible List 1:** Underlay fidelity, comprehensive gesture parity, physical illumination/ruler tests, live Remote interoperability, browser longevity and older Safari performance; do not create List 2 or pause the scheduled work.
+
+
+## List 1 step 3: flat-pose illumination edit parity, December 9, 2026 (night)
+
+- [x] **Source comparison:** Modern `BoardController.toggleIllumination` returns immediately unless the selected element is upright. Dilapidated previously toggled the saved wall/full flag while a pyramid was flat, creating an invisible state change and Undo entry.
+- [x] **Implementation on this branch:** The lightweight Light button now ignores flat elements but retains the existing illumination pattern for when the element stands again. Upright elements toggle normally. Dedicated deterministic Node regressions verify unchanged flat export, preserved Undo history, upright toggle and Undo.
+- [ ] **Integration:** Require exact-head Node CI, Chromium/WebKit browser, Android and iOS checks, then merge and confirm main Pages public board publication. This branch must integrate newer #153 gesture code and checklist if #153 merges first. The physical appearance of illumination on a genuine older iPad remains an acceptance test, not an automated result.
+- [ ] **Other substantial feasible List 1 work:** geometry/illumination, structure gestures, underlay visuals, Remote cross-edition connectivity, toys, legacy Safari performance and comprehensive regression testing. No List 2 or pause.

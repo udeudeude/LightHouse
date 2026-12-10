@@ -2250,3 +2250,28 @@ assert.ok(Math.abs(transformed[0].x-transformed[1].x)<.001&&transformed[0].x>3,
 assert.equal(exported().structures.length,1,
  'aligned nest remains grouped after drag');
 console.log('Dilapidated Lighthouse: offset structures detach on drag and rotation; Undo, cancellation and aligned rigid gestures passed.');
+
+// Modern BoardController.toggleIllumination refuses a flat piece. A no-op
+// must also avoid creating an invisible Undo step or rewriting the board.
+const beforeFlatLightImport=JSON.stringify(board());
+manualFixture([Object.assign(manualPiece('illumination-flat',0,true),{flat:true})]);
+const flatLightBefore=JSON.stringify(board());
+assert.equal(window.DilapidatedRemoteBoard.selectedId(),'illumination-flat',
+ 'flat illumination fixture must select the actual flat piece');
+click('light');
+assert.equal(JSON.stringify(board()),flatLightBefore,
+ 'illumination on a flat pyramid must not change its saved pattern or pose');
+assert.equal(exported().elements[0].illumination,'wall',
+ 'flat piece illumination metadata must be preserved for standing again');
+click('undo');
+assert.equal(JSON.stringify(board()),beforeFlatLightImport,
+ 'flat illumination no-op must not push a phantom Undo entry');
+// The same illumination toggle is still permitted for upright shapes.
+manualFixture([manualPiece('illumination-upright',0,true)]);
+click('light');
+assert.equal(exported().elements[0].illumination,'full',
+ 'upright illumination toggle must still change wall to full');
+click('undo');
+assert.equal(exported().elements[0].illumination,'wall',
+ 'upright illumination toggle must remain undoable');
+console.log('Dilapidated Lighthouse: flat illumination is a non-mutating action; upright illumination remains undoable.');
