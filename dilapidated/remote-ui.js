@@ -225,6 +225,9 @@
   if(frame.lotteryChoiceId!==undefined)payload.lotteryChoiceId=frame.lotteryChoiceId;
   if(frame.lotteryWinnerAge!==undefined)payload.lotteryWinnerAge=frame.lotteryWinnerAge;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
+  if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
+  if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;
+  if(frame.heartbeatElapsedMs!==undefined)payload.heartbeatElapsedMs=frame.heartbeatElapsedMs;
   session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
    if(active!==session||generation!==runtimeGeneration||attempt!==runtimeAttempt)return;
    runtimeInFlight=false;
