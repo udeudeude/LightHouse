@@ -264,10 +264,11 @@ function breathingOpacity(a,now,start){
 function radarPosition(now,start,offset){
  return normalizeHeading(offset+(now-start)*1.8/33);
 }
-function radarOpacity(a,angle){
- // Aim at physical board coordinates, not pixels. Camera panning and Safari
- // chrome changes must not rotate or distort a toy's illumination sector.
- var elementAngle=normalizeHeading(Math.atan2(a.y,a.x)*180/Math.PI);
+function radarOpacity(px,py,angle){
+ // The modern beam is table-centered in physical screen coordinates.
+ // Two-finger board panning actually moves pieces across that table;
+ // it must therefore change their angle relative to the fixed beam.
+ var elementAngle=normalizeHeading(Math.atan2(py-c.height/2,px-c.width/2)*180/Math.PI);
  var behind=normalizeHeading(angle-elementAngle);
  if(behind<=18)return 1;
  if(behind<=62)return 1-(behind-18)/44*.965;
@@ -686,7 +687,7 @@ if(!lotteryActive){
  if(breathingAt)continuousOpacity=Math.min(continuousOpacity,
   breathingOpacity(a,now,breathingAt));
  if(radarAngle!==null)continuousOpacity=Math.min(continuousOpacity,
-  radarOpacity(a,radarAngle));
+  radarOpacity(px,py,radarAngle));
  if(heartbeatAt)continuousOpacity=Math.min(continuousOpacity,
   heartbeatOpacity(a,now,heartbeatAt,heartbeatOddId));
  if(sweepLineY!==null){
