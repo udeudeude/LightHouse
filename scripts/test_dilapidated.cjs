@@ -2624,3 +2624,46 @@ assert.equal(JSON.stringify(board()),afterAddButton,
  'tap on blank, Add button, tap on blank must not create a second piece');
 console.log('Dilapidated Lighthouse: intervening tool commands expire pending double-taps.');
 
+
+// Imported structures may keep deliberately offset member poses. A new piece
+// touching a NON-selected member must still be eligible for Stack/Nest.
+manualFixture([
+ Object.assign(manualPiece('contact-stack-anchor',0,false,'reach-stack','pyramid','stack'),{x:0}),
+ Object.assign(manualPiece('contact-stack-offset',1,false,'reach-stack','pyramid','stack'),{x:80,angle:45}),
+ Object.assign(manualPiece('contact-stack-join',2,false),{x:80}),
+ Object.assign(manualPiece('contact-stack-distant',0,false),{x:160})
+]);
+const beforeMemberStack=JSON.stringify(board());
+click('stackSolid');
+const extendedStack=board().shapes;
+assert.ok(extendedStack[0].group&&extendedStack[0].group===extendedStack[1].group&&
+ extendedStack[0].group===extendedStack[2].group,
+ 'Stack must acquire the piece touching the offset non-selected member');
+assert.equal(extendedStack[3].group,null,
+ 'Stack must exclude distant pieces not touching any structure member');
+assert.equal(extendedStack[3].x,160,
+ 'Stack must not displace a distant independent piece');
+assert.equal(exported().structures[0].memberIds.length,3);
+click('undo');
+assert.equal(JSON.stringify(board()),beforeMemberStack,
+ 'one Undo restores every original imported stack pose, id and membership');
+
+manualFixture([
+ Object.assign(manualPiece('contact-nest-anchor',0,true,'reach-nest'),{x:0}),
+ Object.assign(manualPiece('contact-nest-offset',1,true,'reach-nest'),{x:80}),
+ Object.assign(manualPiece('contact-nest-join',2,true),{x:80}),
+ Object.assign(manualPiece('contact-nest-distant',0,true),{x:160})
+]);
+const beforeMemberNest=JSON.stringify(board());
+click('stack');
+const extendedNest=board().shapes;
+assert.ok(extendedNest[0].group&&extendedNest[0].group===extendedNest[1].group&&
+ extendedNest[0].group===extendedNest[2].group,
+ 'Nest must acquire the wall-only pyramid touching an offset group member');
+assert.equal(extendedNest[3].group,null,
+ 'Nest must leave a distant independent pyramid ungrouped');
+assert.equal(exported().structures[0].memberIds.length,3);
+click('undo');
+assert.equal(JSON.stringify(board()),beforeMemberNest,
+ 'one Undo restores original nest positions, identifiers and group membership');
+console.log('Dilapidated Lighthouse: offset member contact extends stacks/nests without absorbing distant pieces.');

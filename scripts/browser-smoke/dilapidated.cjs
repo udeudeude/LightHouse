@@ -1586,6 +1586,58 @@ async function run(name,engine,origin){
     if(Object.values(repeatedGroupActions).some(value=>!value))
       throw Error('Chromium/WebKit repeated-group no-op regression: '+
         JSON.stringify(repeatedGroupActions));
+
+    // Real browser engines must extend imported offset groups when a new
+    // pyramid touches any member, even if the selected anchor is 80 mm away.
+    const offsetMemberContact=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c'),
+        ppm=board.dimensions().pixelsPerMm,
+        cx=c.width/(2*ppm),cy=c.height/(2*ppm);
+      const element=(id,size,x,wall)=>({id,size,pose:'upright',
+        position:{xMm:cx+x,yMm:cy},headingDegrees:0,
+        illumination:wall?'wall':'full',kind:'pyramid'});
+      const tap=()=>{
+        const options={bubbles:true,clientX:c.width/2,clientY:c.height/2};
+        c.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      const results={};
+      for(const kind of ['stack','nest']){
+        const wall=kind==='nest',prefix='reach-'+kind;
+        const elements=[
+          element(prefix+'-anchor','small',0,wall),
+          element(prefix+'-offset','medium',80,wall),
+          element(prefix+'-join','large',80,wall),
+          element(prefix+'-distant','small',160,wall)
+        ];
+        const seed={format:'lighthouse-board',version:4,title:'Offset contact',
+          underlay:'none',elements,
+          structures:[{id:prefix+'-original',kind,
+            memberIds:[prefix+'-anchor',prefix+'-offset']}]};
+        if(!board.applyProposal(seed,'seed')){results[kind]=false;continue;}
+        tap();
+        document.getElementById(kind==='nest'?'stack':'stackSolid').click();
+        const after=board.exportState();
+        const expected=elements.slice(0,3).map(x=>x.id).sort().join('|'),
+          grouped=after.structures.length===1&&after.structures[0].kind===kind&&
+            after.structures[0].memberIds.slice().sort().join('|')===expected,
+          untouched=after.elements[3].position.xMm===elements[3].position.xMm;
+        document.getElementById('undo').click();
+        const undone=board.exportState();
+        const restored=undone.structures.length===1&&
+          undone.structures[0].id===seed.structures[0].id&&
+          undone.structures[0].memberIds.slice().sort().join('|')===
+            seed.structures[0].memberIds.slice().sort().join('|')&&
+          undone.elements.every((e,i)=>
+            Math.abs(e.position.xMm-elements[i].position.xMm)<1e-5&&
+            Math.abs(e.position.yMm-elements[i].position.yMm)<1e-5);
+        results[kind]=grouped&&untouched&&restored;
+      }
+      return results;
+    });
+    if(Object.values(offsetMemberContact).some(value=>!value))
+      throw Error('Chromium/WebKit offset member contact regression: '+
+        JSON.stringify(offsetMemberContact));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

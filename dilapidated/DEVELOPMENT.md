@@ -1,3 +1,22 @@
+## List 1 steps 4-5: merge resolution for #160/#161 (December 10, 2026)
+
+- [x] **[#160](https://github.com/udeudeude/LightHouse/pull/160) merged** at [`0881bb65`](https://github.com/udeudeude/LightHouse/commit/0881bb65c0be516b0d112d2233d15ee144ac6131) after its four branch workflows passed, adding actual offset-member contact checks to manual nesting/stacking.
+- [x] **[#161](https://github.com/udeudeude/LightHouse/pull/161) code preserved while resolving the concurrent #160 conflict:** Combined both behavior changes and both suites of Node/Chromium/WebKit regression coverage with a two-parent merge commit. Clearing an already empty/default board no longer creates phantom Undo states; arrow and bracket keyboard transforms expire stale double-tap history.
+- [ ] **#161 integration gate:** Require current merged-head tests to complete successfully before merging. Then verify main Pages deploy, public revision and playable board independently. Physical old-iPad acceptance remains open.
+- [ ] **Substantial List 1 remains:** geometry and physical calibration, gesture/pushing parity, underlay fidelity, toys, live Remote interoperability and historical Safari performance. Do not create List 2 or pause recurring development yet.
+
+---
+
+## List 1 step 4: offset-member structure contact (December 10, 2026, proposed)
+
+- [x] **Merged [#159](https://github.com/udeudeude/LightHouse/pull/159)** as [`d4d44d82`](https://github.com/udeudeude/LightHouse/commit/d4d44d8235159ff4697b3c74c9cb7523ca94dd8c). Its exact-head Node/Chromium/WebKit, HTML compatibility, Android and iOS checks passed. Main [publishing run 48495176020](https://github.com/udeudeude/LightHouse/actions/runs/48495176020) **completed successfully**: HTML build, staged Chromium/WebKit browser tests, deployment, and the post-deployment public playable-board and exact-revision probe passed. This is software and HTTP publishing evidence, **not physical old-Safari acceptance**.
+- [x] **Implemented on this proposed branch:** Manual Nest/Stack formerly tested overlaps only against the selected pyramid, ignoring other physically offset members of a valid imported structure. The action now checks actual rotated polygon contact with **every** existing member before acquiring a new piece, without absorbing unrelated distant pieces. Group creation still records exactly one Undo state.
+- [x] **Added focused regressions:** Node and staged Chromium/WebKit scenarios for offset-member stack/nest expansion; distant fourth-piece exclusion; original member identifiers, coordinates and structure restored in one Undo. Latest-head checks remain required.
+- [ ] **Integration:** Require this branch's exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks, merge when they pass, then independently verify main publishing and public `dilapidated/revision.txt`.
+- [ ] **Physical acceptance and List 1:** Try the new stack/nest scenario on real older Safari using the procedure in `ACCEPTANCE.md`. Geometry, advanced touch and pushing, toy parity, Remote live peers, memory, underlays and other feasible features remain outstanding. Do not create List 2 or pause the hourly task.
+
+---
+
 ## List 1 step 4 / 10: adjacent tap identity and idempotent structures (December 10, 2026, current)
 
 - [x] **#158 integrated and published:** [PR #158](https://github.com/udeudeude/LightHouse/pull/158) passed exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks at `d7e11654`, then merged as [`b625e25f`](https://github.com/udeudeude/LightHouse/commit/b625e25fa809993850fe5c147cb5a18bf9ae73be). Its [main-branch deployment run 48486409679](https://github.com/udeudeude/LightHouse/actions/runs/48486409679) completed successfully: HTML experiment build, staged Dilapidated Chromium/WebKit interaction checks, Abandoned browser regression and Pages deployment all succeeded. The Pages workflow's exact-commit public revision check ran successfully; this is publishing evidence, not older-device acceptance.
