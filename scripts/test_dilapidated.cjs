@@ -2533,7 +2533,7 @@ console.log('Dilapidated Lighthouse: double taps require one stable piece identi
 const beforeExistingNest=JSON.stringify(board());
 manualFixture([
  manualPiece('no-op-nest-large',2,true,'stable-nest'),
- manualPiece('no-op-nest-small',0,true,'stable-nest')
+ Object.assign(manualPiece('no-op-nest-small',0,true,'stable-nest'),{x:8})
 ]);
 const existingNest=JSON.stringify(board());
 click('stack');
