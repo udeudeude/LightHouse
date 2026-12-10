@@ -51,7 +51,7 @@ function mount(storageFails){
   function click(id){assert.equal(typeof nodes[id].onclick,'function',id);nodes[id].onclick();}
   function saved(){return JSON.parse(store['dilapidated-dice-bubble-v1']);}
   function ticks(n){for(let i=0;i<n;i++)for(const fn of Array.from(intervals.values()))fn();}
-  return {nodes,listeners,intervals,click,saved,ticks,
+  return {nodes,listeners,intervals,document,click,saved,ticks,
     remote:window.DilapidatedDiceBubble,get notifications(){return notifications;}};
 }
 let t=mount();
@@ -161,4 +161,86 @@ t.click('diceRoll');
 t.ticks(8);
 assert.equal(t.intervals.size,0);
 assert.equal(t.nodes.diceFaces.children.length,1);
+// Older Safari may suspend an animated roll when the page is hidden or
+// enters the back-forward cache. No offscreen ticks, lost results or timers.
+t=mount();
+if(t.nodes.diceBubble.style.display!=='block')t.click('diceToggle');
+t.document.hidden=false;
+t.click('diceRoll');
+t.ticks(3);
+const visibleAtPause=t.nodes.diceFaces.children.map(node=>node.textContent);
+t.document.hidden=true;
+t.listeners.visibilitychange();
+const beforeHidden=JSON.stringify(t.saved().results);
+assert.deepEqual(t.nodes.diceFaces.children.map(node=>node.textContent),visibleAtPause,
+ 'Suspension must persist the last actually visible die faces');
+assert.equal(t.intervals.size,0,'Hidden Dice Bubble must release its timer');
+assert.equal(t.nodes.diceRoll.disabled,true,'Paused roll is not complete');
+t.ticks(20);
+assert.equal(JSON.stringify(t.saved().results),beforeHidden,
+ 'No hidden roll may alter the persisted dice');
+t.document.hidden=false;
+t.listeners.visibilitychange();
+assert.equal(t.intervals.size,1,'Returning to the page resumes remaining ticks');
+t.ticks(4);
+assert.equal(t.intervals.size,1,'A paused 3-tick roll needs five more ticks');
+t.ticks(1);
+assert.equal(t.intervals.size,0,'The final visible tick releases the timer');
+assert.equal(t.nodes.diceRoll.disabled,false);
+t.click('diceRoll');
+t.ticks(1);
+t.listeners['window:pagehide']();
+const beforePagehide=JSON.stringify(t.saved().results);
+assert.equal(t.intervals.size,0,'Pagehide must suspend a rolling die');
+t.ticks(10);
+assert.equal(JSON.stringify(t.saved().results),beforePagehide);
+t.listeners['window:pageshow']();
+t.ticks(7);
+assert.equal(t.intervals.size,0,'Pageshow completes only remaining roll ticks');
+t.click('diceRoll');
+t.document.hidden=true;
+t.listeners.visibilitychange();
+t.click('diceClose');
+t.document.hidden=false;
+t.listeners.visibilitychange();
+assert.equal(t.intervals.size,0,'Closing a paused bubble must not restart it');
+assert.equal(t.nodes.diceRoll.disabled,false);
+
+// Touch identity is stable: a second finger, cancelled touch or blurred
+// page cannot hand the bubble to an unrelated finger or leave a ghost drag.
+t.click('diceToggle');
+const first={identifier:41,clientX:20,clientY:30};
+t.nodes.diceHeader.events.touchstart({touches:[first],preventDefault(){}});
+t.listeners.touchmove({touches:[{identifier:41,clientX:65,clientY:80}],
+ preventDefault(){}});
+const stableLeft=t.nodes.diceBubble.style.left;
+const stableTop=t.nodes.diceBubble.style.top;
+t.listeners.touchstart({touches:[first,{identifier:42,clientX:180,clientY:120}]});
+t.listeners.touchmove({touches:[{identifier:42,clientX:270,clientY:220}],
+ preventDefault(){}});
+assert.equal(t.nodes.diceBubble.style.left,stableLeft,
+ 'A second finger must cancel, not take over, a touch drag');
+assert.equal(t.nodes.diceBubble.style.top,stableTop);
+t.listeners.mousemove({clientX:300,clientY:300});
+assert.equal(t.nodes.diceBubble.style.left,stableLeft,
+ 'Synthetic mouse movement cannot revive a cancelled touch drag');
+t.listeners.touchend({touches:[]});
+t.nodes.diceHeader.events.touchstart({touches:[
+ {identifier:56,clientX:30,clientY:30}],preventDefault(){}});
+t.listeners.touchmove({touches:[
+ {identifier:56,clientX:45,clientY:50}],preventDefault(){}});
+t.listeners.touchcancel({});
+const afterCancel=t.nodes.diceBubble.style.left;
+t.listeners.touchmove({touches:[{identifier:56,clientX:300,clientY:150}],
+ preventDefault(){}});
+assert.equal(t.nodes.diceBubble.style.left,afterCancel,
+ 'Touchcancel must terminate a drag immediately');
+t.nodes.diceHeader.onmousedown({clientX:20,clientY:20,preventDefault(){}});
+t.listeners['window:blur']();
+t.listeners.mousemove({clientX:270,clientY:260});
+assert.equal(t.nodes.diceBubble.style.left,afterCancel,
+ 'Window blur must retire a stale mouse drag');
+assert.equal(Object.keys(store).filter(k=>k==='dilapidated-lighthouse-v1').length,0,
+ 'Dice gesture and suspension handling cannot change the pyramid board');
+console.log('Dice Bubble: visibility/pagehide-safe rolls, multi-touch identity and stale-gesture cancellation passed.');
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging, storage failure and isolation passed.');

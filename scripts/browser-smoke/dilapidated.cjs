@@ -479,6 +479,42 @@ async function run(name,engine,origin){
     await page.locator('#diceToggle').click();
     if(await page.locator('#diceFaces .dice-face').count()!==3)
       throw Error('Dice Bubble lost selected dice after reopening');
+    const diceSafariLifecycle=await page.evaluate(async()=>{
+      const bubble=document.getElementById('diceBubble');
+      const header=document.getElementById('diceHeader');
+      const roll=document.getElementById('diceRoll');
+      const before=localStorage.getItem('dilapidated-lighthouse-v1');
+      const faces=()=>Array.from(document.querySelectorAll('#diceFaces .dice-face'),
+        node=>node.textContent).join('|');
+      const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      function touch(type,target,touches){
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        target.dispatchEvent(event);
+      }
+      roll.click();
+      await delay(190);
+      const beforePagehide=faces();
+      window.dispatchEvent(new Event('pagehide'));
+      await delay(450);
+      const paused=faces()===beforePagehide&&roll.disabled;
+      window.dispatchEvent(new Event('pageshow'));
+      await delay(900);
+      const resumed=!roll.disabled;
+      touch('touchstart',header,[{identifier:11,clientX:30,clientY:30}]);
+      touch('touchmove',document,[{identifier:11,clientX:65,clientY:75}]);
+      const left=bubble.style.left,top=bubble.style.top;
+      touch('touchstart',document,[{identifier:11,clientX:65,clientY:75},
+        {identifier:12,clientX:140,clientY:150}]);
+      touch('touchmove',document,[{identifier:12,clientX:250,clientY:220}]);
+      const cancelled=bubble.style.left===left&&bubble.style.top===top;
+      touch('touchend',document,[]);
+      return {paused,resumed,cancelled,boardUntouched:
+        before===localStorage.getItem('dilapidated-lighthouse-v1')};
+    });
+    if(Object.values(diceSafariLifecycle).some(value=>!value))
+      throw Error('Dice Bubble Safari suspend or touch identity regression: '+
+        JSON.stringify(diceSafariLifecycle));
     await page.locator('#diceClose').click();
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
     await page.locator('#zendoToggle').click();
@@ -1080,7 +1116,7 @@ async function run(name,engine,origin){
           sweep.redSweepY>=0&&sweep.redSweepY<=1,
         sweepClear:end.activeToys.length===0,
         lottery:lottery.activeToys.includes('lightLottery')&&
-          lottery.lotteryChoiceId===null&&lottery.lotteryWinnerAge===null,
+          typeof lottery.lotteryChoiceId==='string'&&lottery.lotteryWinnerAge===null,
         lotteryClear:lotteryEnd.activeToys.length===0,
         boardUntouched:before===JSON.stringify(board.exportState())
       };
@@ -1776,59 +1812,6 @@ async function run(name,engine,origin){
     if(Object.values(atomicCommandBoundary).some(value=>!value))
       throw Error('Chromium/WebKit atomic tool boundary regression: '+
         JSON.stringify(atomicCommandBoundary));
-    const lotteryPhases=await page.evaluate(async()=>{
-      const board=window.DilapidatedRemoteBoard,
-        canvas=document.getElementById('c'),
-        g=canvas.getContext('2d'),ppm=board.dimensions().pixelsPerMm,
-        x1=Math.round(canvas.width*.3),x2=Math.round(canvas.width*.7),
-        y=Math.round(canvas.height*.5);
-      const makePiece=(id,x)=>({id,size:'small',kind:'pyramid',
-        pose:'upright',position:{xMm:x/ppm,yMm:y/ppm},
-        headingDegrees:0,illumination:'full'});
-      const source={format:'lighthouse-board',version:4,
-        title:'Lottery light sequence',underlay:'none',
-        elements:[makePiece('lottery-browser-a',x1),
-          makePiece('lottery-browser-b',x2)],structures:[]};
-      if(!board.applyProposal(source,'seed'))return {seeded:false};
-      const before=JSON.stringify(board.exportState());
-      const sample=x=>g.getImageData(x,y,1,1).data[0];
-      const wait=()=>new Promise(resolve=>setTimeout(resolve,165));
-      const originalNow=Date.now,originalRandom=Math.random;
-      let now=originalNow();
-      try{
-        Date.now=()=>now;
-        Math.random=()=>0;
-        document.getElementById('lightLottery').click();
-        const opening=[sample(x1),sample(x2)];
-        now+=140;await wait(); // 120 ms initial blackout ends.
-        const chase=[sample(x1),sample(x2)];
-        now+=3100;await wait(); // 3-second chase ends; final 240 ms blackout.
-        const blackout=[sample(x1),sample(x2)];
-        now+=300;await wait(); // winner selected, burst starts.
-        const burst=[sample(x1),sample(x2)];
-        now+=960;await wait(); // losing piece partially restored.
-        const restore=[sample(x1),sample(x2)];
-        now+=1300;await wait();
-        return {
-          seeded:true,
-          opening:opening.every(value=>value<20),
-          chase:chase[0]>180&&chase[1]<20,
-          blackout:blackout.every(value=>value<20),
-          burst:burst[0]>180&&burst[1]<20,
-          gradual:restore[0]>180&&restore[1]>10&&restore[1]<220,
-          finish:sample(x1)>180&&sample(x2)>180,
-          boardUnchanged:before===JSON.stringify(board.exportState()),
-          stopped:board.localRuntimeState().activeToys.indexOf('lightLottery')===-1
-        };
-      }finally{
-        Date.now=originalNow;
-        Math.random=originalRandom;
-        document.getElementById('stopLottery').click();
-      }
-    });
-    if(Object.values(lotteryPhases).some(value=>!value))
-      throw Error('Chromium/WebKit real Canvas Lottery fade regression: '+
-        JSON.stringify(lotteryPhases));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

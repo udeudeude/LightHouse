@@ -20,7 +20,7 @@
   var byKind = {};
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
   var kinds=['standard'], results=[0], xFraction=.12, yFraction=.12, visible=false;
-  var timer=null, drag=null;
+  var timer=null, drag=null, rollTicks=0, rollSuspended=false;
   var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
   function notifyRuntime(){
     var ui=window.DilapidatedRemoteUI;
@@ -144,30 +144,56 @@
     save();
   }
   function stopRoll(){
-    if(timer!==null){clearInterval(timer);timer=null;save();}
+    var wasRunning=timer!==null||rollSuspended;
+    if(timer!==null)clearInterval(timer);
+    timer=null;
+    rollSuspended=false;
+    rollTicks=0;
     el('diceRoll').disabled=false;
+    if(wasRunning)save();
   }
   function toss(){
     for(var i=0;i<kinds.length;i++) results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
     render();notifyRuntime();
   }
+  function startRollTicks(){
+    if(document.hidden){rollSuspended=true;return;}
+    rollSuspended=false;
+    timer=setInterval(function(){
+      toss();
+      rollTicks++;
+      if(rollTicks>=8)stopRoll();
+      else statusNode.textContent='Rolling…';
+    },85);
+  }
   function roll(){
     stopRoll();
     toss();
     save(); // retain results even if an old tablet suspends animation
-    var ticks=0;
+    rollTicks=0;
     el('diceRoll').disabled=true;
     statusNode.textContent='Rolling…';
-    timer=setInterval(function(){
-      toss();
-      ticks++;
-      if(ticks>=8)stopRoll();
-      else statusNode.textContent='Rolling…';
-    },85);
+    startRollTicks();
   }
-  function startDrag(px,py){
+  // Old WebKit may throttle timers while backgrounded or place the page in
+  // its back-forward cache. Preserve the already rolled face and finish the
+  // remaining visible animation ticks only after the page returns.
+  function suspendTransientInput(){
+    stopDrag();
+    if(timer!==null){
+      clearInterval(timer);
+      timer=null;
+      rollSuspended=true;
+      save();
+    }
+  }
+  function resumeTransientInput(){
+    if(rollSuspended&&visible&&!document.hidden)startRollTicks();
+  }
+  function startDrag(px,py,touchId){
     stopRoll();
-    drag={x:px,y:py,left:root.offsetLeft,top:root.offsetTop};
+    drag={x:px,y:py,left:root.offsetLeft,top:root.offsetTop,
+      touchId:touchId===undefined?null:touchId};
   }
   function dragTo(px,py){
     if(!drag)return;
@@ -186,17 +212,48 @@
     if(e.target && e.target.id==='diceClose')return;
     startDrag(e.clientX,e.clientY);if(e.preventDefault)e.preventDefault();
   };
-  document.addEventListener('mousemove',function(e){if(drag)dragTo(e.clientX,e.clientY);},false);
-  document.addEventListener('mouseup',stopDrag,false);
+  document.addEventListener('mousemove',function(e){
+    if(drag&&drag.touchId===null)dragTo(e.clientX,e.clientY);
+  },false);
+  document.addEventListener('mouseup',function(){
+    if(drag&&drag.touchId===null)stopDrag();
+  },false);
   header.addEventListener('touchstart',function(e){
     if(e.target && e.target.id==='diceClose')return;
-    if(e.touches.length===1){startDrag(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}
+    if(e.touches.length===1){
+      var touch=e.touches[0];
+      startDrag(touch.clientX,touch.clientY,touch.identifier);
+      if(e.preventDefault)e.preventDefault();
+    }
+  },false);
+  // A second finger ends the drag instead of transferring it to another
+  // finger and unexpectedly moving the bubble on a historical touch device.
+  document.addEventListener('touchstart',function(e){
+    if(drag&&drag.touchId!==null&&e.touches.length!==1)stopDrag();
   },false);
   document.addEventListener('touchmove',function(e){
-    if(drag && e.touches.length===1){dragTo(e.touches[0].clientX,e.touches[0].clientY);e.preventDefault();}
+    if(!drag||drag.touchId===null)return;
+    if(e.touches.length!==1||e.touches[0].identifier!==drag.touchId){
+      stopDrag();return;
+    }
+    dragTo(e.touches[0].clientX,e.touches[0].clientY);
+    if(e.preventDefault)e.preventDefault();
   },false);
-  document.addEventListener('touchend',function(e){if(drag && !e.touches.length)stopDrag();},false);
+  document.addEventListener('touchend',function(e){
+    if(!drag||drag.touchId===null)return;
+    if(e.touches.length!==1||e.touches[0].identifier!==drag.touchId)
+      stopDrag();
+  },false);
   document.addEventListener('touchcancel',stopDrag,false);
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden)suspendTransientInput();
+    else resumeTransientInput();
+  },false);
+  if(window.addEventListener){
+    window.addEventListener('pagehide',suspendTransientInput,false);
+    window.addEventListener('pageshow',resumeTransientInput,false);
+    window.addEventListener('blur',stopDrag,false);
+  }
   el('diceRoll').onclick=roll;
   el('diceClose').onclick=function(){setVisible(false);};
   el('diceAdd').onclick=function(){
