@@ -2460,3 +2460,26 @@ assert.notEqual(JSON.stringify(board()),beforeLockedSnap,
  'the authorized Controller may still change board Snap');
 remoteBoard.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: replacement, Clear, Remote disconnect, and locked Snap isolate in-flight gestures.');
+
+
+// Importing over an unfinished drag must record the previous committed pose
+// for Undo, never the transient coordinates rendered during pointer movement.
+manualFixture([manualPiece('before-mid-drag-import',0,false)]);
+const stableBeforeMidDrag=JSON.stringify(board());
+advanceToys(500);
+stalePointer=gesturePosition('before-mid-drag-import');
+canvas.onmousedown({clientX:stalePointer.x,clientY:stalePointer.y});
+window.onmousemove({clientX:stalePointer.x+30,clientY:stalePointer.y+6});
+const midDragImport=JSON.stringify({
+ shapes:[manualPiece('after-mid-drag-import',0,false)],
+ grid:'none',snap:false,ox:0,oy:0,title:'Import ends old gesture'
+});
+ui.importFile.files=[{name:'mid-drag-import.json',size:midDragImport.length,
+ contents:midDragImport}];
+ui.importFile.onchange();
+window.onmouseup({clientX:stalePointer.x+30,clientY:stalePointer.y+6});
+assert.equal(board().shapes[0].id,'after-mid-drag-import');
+click('undo');
+assert.equal(JSON.stringify(board()),stableBeforeMidDrag,
+ 'Undo after importing mid-drag restores the coherent original position');
+console.log('Dilapidated Lighthouse: file import Undo excludes unfinished movement.');
