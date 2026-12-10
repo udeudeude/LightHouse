@@ -1,3 +1,9 @@
+## Board replacement double-tap isolation (physical older Safari pending)
+
+On a genuine older iPad with the lightweight board, create a small pyramid, enlarge it to medium, then tap it once and immediately press Undo (within 400 milliseconds). Tap the restored small pyramid once: it must select without resizing or deleting. Repeat with Redo and with an existing named board. Also select a small pyramid once, then choose New/Clear and tap blank canvas once; the first tap must not create a new pyramid. Finally, with two real Remote devices paired, select an old pyramid once immediately before the Display receives a replacement authoritative board/seed, then tap the new board's pyramid once; verify its size and identifier remain unchanged. Record exports and actual device/browser versions. Node regressions are not a substitute for this test.
+
+---
+
 ## Imported offset stack: keyboard and rotation-control test (hardware pending)
 
 On a real iPad with physical keyboard support, import an explicit two-member stack containing one small upright block at the center and another 80 mm to its right at a 45-degree heading. Select the centered block. Press the right-arrow key once. Only the centered block should move by 1 mm; the group must dissolve, with the distant member unchanged. Undo once: the exact group identifier, both positions and both headings must return. Repeat with the right bracket (`]`) rotation key and with the visible Rotate Right button; the distant block must not rotate. On an aligned pair, the same actions must preserve the group and transform both members. Record the device, Safari and operating system versions, and before/after exports. These steps have not been physically verified.
