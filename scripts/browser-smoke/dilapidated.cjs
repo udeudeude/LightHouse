@@ -1776,6 +1776,56 @@ async function run(name,engine,origin){
     if(Object.values(atomicCommandBoundary).some(value=>!value))
       throw Error('Chromium/WebKit atomic tool boundary regression: '+
         JSON.stringify(atomicCommandBoundary));
+    const lotteryPhases=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),
+        g=canvas.getContext('2d'),ppm=board.dimensions().pixelsPerMm,
+        x1=Math.round(canvas.width*.3),x2=Math.round(canvas.width*.7),
+        y=Math.round(canvas.height*.5);
+      const makePiece=(id,x)=>({id,size:'small',kind:'pyramid',
+        pose:'upright',position:{xMm:x/ppm,yMm:y/ppm},
+        headingDegrees:0,illumination:'full'});
+      const source={format:'lighthouse-board',version:4,
+        title:'Lottery light sequence',underlay:'none',
+        elements:[makePiece('lottery-browser-a',x1),
+          makePiece('lottery-browser-b',x2)],structures:[]};
+      if(!board.applyProposal(source,'seed'))return {seeded:false};
+      const before=JSON.stringify(board.exportState());
+      const sample=x=>g.getImageData(x,y,1,1).data[0];
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,165));
+      const originalNow=Date.now,originalRandom=Math.random;
+      let now=originalNow();
+      try{
+        Date.now=()=>now;
+        Math.random=()=>0;
+        document.getElementById('lightLottery').click();
+        const chase=[sample(x1),sample(x2)];
+        now+=3100;await wait(); // 3-second chase ends; final 240 ms blackout.
+        const blackout=[sample(x1),sample(x2)];
+        now+=300;await wait(); // winner selected, burst starts.
+        const burst=[sample(x1),sample(x2)];
+        now+=960;await wait(); // losing piece partially restored.
+        const restore=[sample(x1),sample(x2)];
+        now+=1300;await wait();
+        return {
+          seeded:true,
+          chase:chase[0]>180&&chase[1]<20,
+          blackout:blackout.every(value=>value<20),
+          burst:burst[0]>180&&burst[1]<20,
+          gradual:restore[0]>180&&restore[1]>10&&restore[1]<220,
+          finish:sample(x1)>180&&sample(x2)>180,
+          boardUnchanged:before===JSON.stringify(board.exportState()),
+          stopped:board.localRuntimeState().activeToys.indexOf('lightLottery')===-1
+        };
+      }finally{
+        Date.now=originalNow;
+        Math.random=originalRandom;
+        document.getElementById('stopLottery').click();
+      }
+    });
+    if(Object.values(lotteryPhases).some(value=>!value))
+      throw Error('Chromium/WebKit real Canvas Lottery fade regression: '+
+        JSON.stringify(lotteryPhases));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
