@@ -1,3 +1,15 @@
+## List 1 integration and gesture-authority checkpoint, December 10, 2026
+
+- [x] **#156 merged** as [`c73821da`](https://github.com/udeudeude/LightHouse/commit/c73821da01a9e17fcba7ab9fb7bd960e34b58a35) after its exact-head JavaScript, Chromium/WebKit, Android, iOS, and staged publishing checks completed successfully. Keyboard and toolbar actions now detach physically offset imported structures before transforming one member.
+- [x] **#157 merged** as [`f05a42d4`](https://github.com/udeudeude/LightHouse/commit/f05a42d45101d14c1a79b3932b3c61d115dd3f74) after successful exact-head checks. Undo/Redo, Remote seeds, Clear and named-board replacement expire stale double-tap history.
+- [x] **Main #155 publication verification:** [Pages workflow 48471864198](https://github.com/udeudeude/LightHouse/actions/runs/48471864198) succeeded with the new exact-revision published-file check. Publication for subsequent #156/#157 merges must be independently checked.
+- [x] **Additional live-gesture defect found and patched in this branch:** A mouse/touch drag begun on the old board could keep its stale piece index when `load()` replaced the board via Undo, Redo, Remote seed or named save. Subsequent move/up could alter a different piece, or reference a deleted piece following Clear. Validated board replacement now invalidates active gesture state. Clear cancels the old drag before recording Undo. Remote pairing *and disconnect* roll back an unfinished drag.
+- [x] **Remote lock escape fixed in this branch:** The Snap button was mistakenly marked a harmless, allowed local control despite changing persisted `snap` board state and Undo history. It is now blocked on locked Remote input and remains available to authorized Controllers.
+- [x] **Regressions added:** Node and Chromium/WebKit smoke checks exercise Remote seed during drag, canceled Clear, disconnect mid-drag and locked/unlocked Snap. These source changes are committed; passing exact-head automated test and production deployment results must still be collected before claiming integration.
+- [ ] **List 1 remains substantial:** underlay visual fidelity, geometry and light-calibration parity, real older-Safari performance, toys, live Remote interoperability, broad advanced gesture tests and physical verification. Preserve modern Lighthouse and Abandoned Lighthouse; do not create List 2 or disable the hourly task.
+
+---
+
 ## List 1 step 4 / 5 / 8: board replacement closes double-tap history (December 9, 2026)
 
 - [x] **Located a related gesture-parity defect:** #153 isolates successful file imports, but every other use of the shared `load()` routine (Undo, Redo, named boards, startup recovery, Remote authoritative seeds/updates) still retained the outgoing board's single-tap timestamp. A first tap within 400 milliseconds could resize or delete an unrelated piece. Clearing the board also retained this timestamp, so an ordinary first blank tap could add a piece inadvertently.
