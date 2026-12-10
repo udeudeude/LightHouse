@@ -1408,53 +1408,68 @@ assert.ok(board().shapes.every(p=>p.angle===0),
  'rotation Undo restores every member of a rigid nest');
 selectGroupedPiece();
 click('light');
-assert.ok(board().shapes.every(p=>!p.group),
- 'turning a nested member solid must detach it and clean orphan membership');
+assert.ok(board().shapes.every(p=>p.group),
+ 'modern Lighthouse preserves structures after changing illumination');
 assert.equal(board().shapes[1].outline,false);
 click('undo');
-assert.ok(board().shapes.every(p=>p.group),
- 'Undo restores wall-only member and original group after invalidating edit');
+assert.ok(board().shapes.every(p=>p.group),'illumination Undo retains membership');
+assert.equal(board().shapes[1].outline,true);
 selectGroupedPiece();
 click('size');
 assert.equal(board().shapes[1].size,1);
-assert.ok(board().shapes.every(p=>p.group),'different sizes remain safely nested');
+assert.ok(board().shapes.every(p=>p.group),'size edits preserve structures');
 click('size');
 assert.equal(board().shapes[1].size,2);
-assert.ok(board().shapes.every(p=>!p.group),
- 'cycling a member into the same size as its neighbor detaches before corruption');
+assert.ok(board().shapes.every(p=>p.group),
+ 'duplicate-size explicit nests are permitted by modern Lighthouse');
+assert.equal(exported().structures[0].memberIds.length,2);
 click('undo');
 assert.equal(board().shapes[1].size,1);
-assert.ok(board().shapes.every(p=>p.group),
- 'invalid-size edit has atomic Undo');
+assert.ok(board().shapes.every(p=>p.group),'size Undo preserves membership');
+// Physical pose changes still detach an individual member.
+manualFixture([manualPiece('pose-large',2),manualPiece('pose-small',0)]);
+click('stack');
+selectGroupedPiece();
+click('flat');
+assert.ok(board().shapes.every(p=>!p.group),
+ 'tipping one member must remove orphan group metadata');
+click('undo');
+assert.ok(board().shapes.every(p=>p.group),'pose Undo restores grouping');
 manualFixture([manualPiece('toggle-solid-a',1,false),manualPiece('toggle-solid-b',1,false)]);
 click('stackSolid');
+const solidBefore=board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle,size:p.size,outline:p.outline}));
 click('structureKind');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'),
+ 'same-size solid stacks may be explicitly relabeled as nests');
+assert.deepEqual(board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle,size:p.size,outline:p.outline})),
+ solidBefore,'relabel must not alter physical piece data');
+assert.equal(exported().structures[0].kind,'nest');
+click('undo');
 assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
- 'same-size solid stack cannot be converted into a physically impossible nest');
-assert.match(ui.structureStatus.textContent,/Cannot convert/);
+ 'unconventional kind conversion must be undoable');
 manualFixture([manualPiece('toggle-hollow-a',1),manualPiece('toggle-hollow-b',2)]);
 click('stackSolid');
 click('structureKind');
 assert.ok(board().shapes.every(p=>p.groupKind==='nest'),
- 'a stack of unique-size hollow pyramids can intentionally become a nest');
+ 'different-size hollow stacks may become nests');
 click('undo');
 assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
- 'structure-kind conversion remains Undoable');
-// An imported stack can have an old non-colocated group; converting it to
-// a hollow nest must snap every member onto the Large's exact footprint.
+ 'ordinary kind conversion remains undoable');
+// An imported non-colocated stack must keep its exact poses during relabel.
 manualFixture([
  Object.assign(manualPiece('imported-small',0,true,'offset-stack','pyramid','stack'),{x:-17,y:9,angle:30}),
  Object.assign(manualPiece('imported-large',2,true,'offset-stack','pyramid','stack'),{x:5,y:7,angle:90})
 ]);
+const offsetBefore=board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle}));
 click('structureKind');
-assert.ok(board().shapes.every(p=>p.groupKind==='nest'&&p.x===5&&p.y===7&&p.angle===90),
- 'conversion to a nest must align positions and headings with the largest pyramid');
+assert.ok(board().shapes.every(p=>p.groupKind==='nest'));
+assert.deepEqual(board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle})),
+ offsetBefore,'relabel must not silently align imported member coordinates');
 click('undo');
-assert.equal(board().shapes[0].x,-17);
-assert.equal(board().shapes[0].y,9);
-assert.equal(board().shapes[0].angle,30);
+assert.deepEqual(board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle})),
+ offsetBefore,'Undo restores imported poses exactly');
 assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
- 'conversion Undo must restore both the old footprint positions and structure type');
+ 'Undo restores imported stack type');
 console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
 
 // Diagnostics retain a bounded window of paint durations and recent failures.
