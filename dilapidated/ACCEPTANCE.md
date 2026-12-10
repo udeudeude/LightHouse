@@ -1,3 +1,11 @@
+## Dice Bubble suspension and two-finger gesture test (List 1 steps 4, 7, 9; proposed December 10, 2026)
+
+On a genuine older iPad, record model, iOS and Safari versions and the deployed revision before starting. Open Dilapidated Lighthouse with two pyramids, show Dice Bubble, select three dice and tap Roll. While its faces are changing, switch to a different Safari tab or press Home for at least ten seconds. Return: the bubble must not jump through many results while hidden; its remaining visible animation finishes and the Roll control becomes usable. Repeat by navigating away and back (Safari back-forward cache). Repeat with a roll in progress and close the bubble while hidden if the browser permits restoring its tab: reopening must not resurrect the abandoned roll. Export the board before and after and confirm no pyramid changes.
+
+Drag the bubble by its header using one finger, then place a second finger on the screen and move it. The bubble must stop at its last single-finger location, not jump or follow the second finger. Begin a fresh one-finger drag, interrupt with an incoming app switch or tab navigation, then return; further movement must require a new deliberate touch. Repeat after device rotation, checking that the bubble remains accessible. On a paired Remote display verify the read-only dice projection remains stable during a hidden-page interval. Log any unexpected roll, touch movement, lost result, storage warning or sluggish paint. Desktop WebKit automation cannot pass this physical check.
+
+---
+
 ## Light Lottery blackout, winner burst and restore (physical iPad test pending)
 
 On a real older iPad, record its model, operating system and Safari versions. Create or import three widely separated luminous pyramids, including a flat piece, and export the board as a baseline. Start Light Lottery and record a screen video with the whole board visible.

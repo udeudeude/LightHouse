@@ -479,6 +479,42 @@ async function run(name,engine,origin){
     await page.locator('#diceToggle').click();
     if(await page.locator('#diceFaces .dice-face').count()!==3)
       throw Error('Dice Bubble lost selected dice after reopening');
+    const diceSafariLifecycle=await page.evaluate(async()=>{
+      const bubble=document.getElementById('diceBubble');
+      const header=document.getElementById('diceHeader');
+      const roll=document.getElementById('diceRoll');
+      const before=localStorage.getItem('dilapidated-lighthouse-v1');
+      const faces=()=>Array.from(document.querySelectorAll('#diceFaces .dice-face'),
+        node=>node.textContent).join('|');
+      const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      function touch(type,target,touches){
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        target.dispatchEvent(event);
+      }
+      roll.click();
+      await delay(190);
+      const beforePagehide=faces();
+      window.dispatchEvent(new Event('pagehide'));
+      await delay(450);
+      const paused=faces()===beforePagehide&&roll.disabled;
+      window.dispatchEvent(new Event('pageshow'));
+      await delay(900);
+      const resumed=!roll.disabled;
+      touch('touchstart',header,[{identifier:11,clientX:30,clientY:30}]);
+      touch('touchmove',document,[{identifier:11,clientX:65,clientY:75}]);
+      const left=bubble.style.left,top=bubble.style.top;
+      touch('touchstart',document,[{identifier:11,clientX:65,clientY:75},
+        {identifier:12,clientX:140,clientY:150}]);
+      touch('touchmove',document,[{identifier:12,clientX:250,clientY:220}]);
+      const cancelled=bubble.style.left===left&&bubble.style.top===top;
+      touch('touchend',document,[]);
+      return {paused,resumed,cancelled,boardUntouched:
+        before===localStorage.getItem('dilapidated-lighthouse-v1')};
+    });
+    if(Object.values(diceSafariLifecycle).some(value=>!value))
+      throw Error('Dice Bubble Safari suspend or touch identity regression: '+
+        JSON.stringify(diceSafariLifecycle));
     await page.locator('#diceClose').click();
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
     await page.locator('#zendoToggle').click();
