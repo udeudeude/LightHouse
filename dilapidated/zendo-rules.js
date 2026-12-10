@@ -33,7 +33,9 @@
   root.style.display=open&&zendoActive?'block':'none';
   node('zendoRuleMode').value=mode;
   for(var i=0;i<kinds.length;i++)node('zendoDifficulty_'+kinds[i]).checked=difficulties.indexOf(kinds[i])>=0;
-  node('zendoRuleCount').textContent=eligible().length+' eligible rules';
+  var eligibleCount=eligible().length;
+  node('zendoRuleCount').textContent=eligibleCount+' eligible rules';
+  node('zendoRuleNext').disabled=eligibleCount===0;
   // A stored rule outside the active filters must not be exposed on import.
   var card=compatible(index)?rules[index]:null;
   node('zendoRuleText').textContent=card&&visible?card.text:
