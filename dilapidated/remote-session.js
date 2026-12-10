@@ -125,7 +125,10 @@
       if(status==='connected'){
        retryCount=0;ready=true;emit('waiting');startAnnouncer();
       }else if(status==='disconnected'||status==='network error'||
-       status==='broker rejected connection'||status==='subscription rejected'){
+       status==='broker rejected connection'||status==='subscription rejected'||
+       status==='network overload'||status==='protocol error'){
+       // Relay limits are fatal: retaining a paired peer after the socket
+       // closes would leave Remote stuck without reconnection or reseeding.
        ready=false;peer=false;peerId=null;
        clearTimer();emit(status);
        if(transport){var old=transport;transport=null;old.close();}
