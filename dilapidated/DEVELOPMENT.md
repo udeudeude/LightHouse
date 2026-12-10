@@ -1,3 +1,12 @@
+## List 1 step 2 / step 10: deployed revision attestation (December 9, 2026)
+
+- [x] **Identified a publication verification gap:** The existing Pages probe only asserted stable board HTML and script markers, so an older, successfully cached deploy would pass even when the current commit had not arrived.
+- [x] **Implemented on this proposed branch:** Stage a plain-text `dilapidated/revision.txt` carrying the exact workflow commit and require the public Pages URL to serve precisely that commit after deployment, using a cache-busting query parameter and existing network retry policy. This compares the *deployed revision*, rather than merely static asset existence. No edits to modern Lighthouse or Abandoned Lighthouse.
+- [ ] **Integration gates:** Run the changed Pages workflow's staged Chromium/WebKit and publication checks, plus existing CI and platform workflows; merge only when required checks pass. Following the main push, inspect the actual Pages deployment result and its revision proof. This remains HTTP publication evidence, not physical older-Safari testing.
+- [ ] **Remaining List 1:** hardware geometry/illumination, actual Remote peers, comprehensive feature parity, historical Safari memory/performance and other autonomous source work. No List 2 or pause.
+
+---
+
 ## List 1 step 4: explicit structure edit and relabel parity, December 9, 2026
 
 - [x] **Verified modern behavior directly in `lib/application/board_controller.dart`:** `toggleStructureKind` changes a nest/stack label without moving members or checking material, size or pose. `ReplaceElementCommand` preserves structure membership for size, kind and illumination edits. `_commitPoseChange` detaches only a member whose pose changes. The existing Dilapidated editor contradicted these behaviors, rejecting unusual conversions, silently realigning imported structures, and detaching members after size/illumination changes.
