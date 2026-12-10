@@ -28,14 +28,14 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[]};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[]};
 const alphaStack=[];
 const canvasContext = {
   globalAlpha:1,
-  fillRect(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
-  moveTo(){drawing.lines++;}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){},
-  save(){alphaStack.push(this.globalAlpha);}, restore(){this.globalAlpha=alphaStack.pop();},
+  fillRect(x,y,w,h){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;if(this._clipped)drawing.bounceRects.push({x,y,w,h});}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
+  moveTo(x,y){drawing.lines++;this._firstPoint=[x,y];}, lineTo(){drawing.lines++;},
+  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});},clip(){this._clipped=true;},
+  save(){alphaStack.push([this.globalAlpha,!!this._clipped]);}, restore(){const state=alphaStack.pop();this.globalAlpha=state[0];this._clipped=state[1];},
   translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
   bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
@@ -3235,3 +3235,101 @@ assert.ok(drawing.lightAlphas.slice(-2).every((v,i)=>Math.abs(v-unframedRadarAng
  'unrelated Remote Timer updates must not double-count Radar elapsed time');
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: Radar and Heartbeat light equations, suspension and guarded Remote regressions.');
+
+
+// Triangle Bounce scans the clipped triangular footprint, not the square
+// bounding box. Square Chase dims only hollow upright walls and draws a
+// moving 19%-perimeter stroke, leaving solid pyramids unaffected.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+manualFixture([
+ Object.assign(manualPiece('bounce-pyramid',1,false),{flat:true,x:-20}),
+ Object.assign(manualPiece('bounce-wedge',1,false,'','wedge'),{flat:true,x:20})
+]);
+const bounceBaseline=JSON.stringify(exported());
+click('triangleBounce');
+assert.match(ui.triangleBounce.innerHTML,/Triangle Bounce: on/);
+assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('triangleBounce'));
+drawing.lightAlphas=[];drawing.bounceRects=[];
+advanceToys(100);
+assert.ok(drawing.lightAlphas.some(v=>Math.abs(v-.045)<1e-9),
+ 'flat pyramid must retain a 4.5% dark background under the moving band');
+assert.equal(drawing.bounceRects.length,1,
+ 'only flat pyramid triangles, not wedges, may receive a bounce band');
+const bounceY=drawing.bounceRects[0].y;
+drawing.bounceRects=[];
+advanceToys(1000);
+assert.equal(drawing.bounceRects.length,1);
+assert.ok(Math.abs(drawing.bounceRects[0].y-bounceY)>3,
+ 'Triangle Bounce bright band must actually move across the shape');
+const frozenBounceY=drawing.bounceRects[0].y;
+document.hidden=true;events['document:visibilitychange']();
+assert.equal(toyIntervals.size,0,'hidden Safari must stop bouncing paints');
+advanceToys(8000);
+document.hidden=false;events['document:visibilitychange']();
+assert.ok(Math.abs(drawing.bounceRects.slice(-1)[0].y-frozenBounceY)<1e-9,
+ 'Triangle Bounce must resume its paused phase');
+click('triangleBounce');
+assert.equal(ui.triangleBounce.innerHTML,'Triangle Bounce: off');
+assert.equal(JSON.stringify(exported()),bounceBaseline);
+drawing.bounceRects=[];advanceToys(100);
+assert.equal(drawing.bounceRects.length,0,'stopped bounce must remove its clipping band');
+
+manualFixture([
+ Object.assign(manualPiece('chase-outline',2,true),{x:-30}),
+ Object.assign(manualPiece('chase-solid',2,false),{x:30})
+]);
+const chaseBaseline=JSON.stringify(exported());
+click('squareChase');
+assert.match(ui.squareChase.innerHTML,/Square Chase: on/);
+const chaseFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(chaseFrame.activeToys.includes('squareChase'));
+assert.ok(Number.isInteger(chaseFrame.squareChaseSeed));
+drawing.lightAlphas=[];drawing.chaseMarks=[];
+advanceToys(100);
+assert.deepEqual(drawing.lightAlphas.slice(-5),[.055,.055,.055,.055,1],
+ 'upright hollow walls are dimmed to 5.5%, but solid pieces remain bright');
+assert.equal(drawing.chaseMarks.length,1,'exactly one outline has a bright chasing segment');
+assert.equal(drawing.chaseMarks[0].alpha,1);
+const chaseStart=drawing.chaseMarks[0].point;
+drawing.chaseMarks=[];
+advanceToys(1350);
+assert.equal(drawing.chaseMarks.length,1);
+assert.ok(Math.hypot(drawing.chaseMarks[0].point[0]-chaseStart[0],
+ drawing.chaseMarks[0].point[1]-chaseStart[1])>1,
+ 'Square Chase stroke must travel along the perimeter');
+const chaseAtHide=drawing.chaseMarks[0].point;
+document.hidden=true;events['document:visibilitychange']();
+advanceToys(9000);
+document.hidden=false;events['document:visibilitychange']();
+assert.ok(Math.hypot(drawing.chaseMarks.slice(-1)[0].point[0]-chaseAtHide[0],
+ drawing.chaseMarks.slice(-1)[0].point[1]-chaseAtHide[1])<1e-8,
+ 'Square Chase resumes the same path position after Safari suspension');
+click('squareChase');
+assert.equal(JSON.stringify(exported()),chaseBaseline);
+drawing.lightAlphas=[];drawing.chaseMarks=[];
+advanceToys(100);
+assert.equal(drawing.chaseMarks.length,0,'stopping Square Chase restores normal walls');
+assert.deepEqual(drawing.lightAlphas.slice(-5),[1,1,1,1,1]);
+
+// Non-destructive lightweight-to-lightweight projections validate the seed
+// before touching the previous accepted runtime. Modern peers lacking seed
+// data use a stable local fallback; neither mode writes into board exports.
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+const projectedBaseline=JSON.stringify(exported());
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['triangleBounce','squareChase'],squareChaseSeed:170
+}),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().triangleBounceActive,true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().squareChaseActive,true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().squareChaseSeed,170);
+assert.ok(toyIntervals.size>0,'projected scan effects need repaint ticks');
+const oldRuntime=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['squareChase'],squareChaseSeed:-99
+}),false,'invalid Remote seeds must be rejected atomically');
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),oldRuntime);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+assert.equal(JSON.stringify(exported()),projectedBaseline);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(toyIntervals.size,0,'Remote disconnect must stop orphaned scan intervals');
+console.log('Dilapidated Lighthouse: Triangle Bounce and Square Chase geometry, suspension, Remote validation and storage regressions.');
