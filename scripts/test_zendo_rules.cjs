@@ -41,7 +41,7 @@ assert.notEqual(meta.zendoRuleIndex,first,'next rule should avoid the current ca
 node('zendoRuleReveal').onclick();
 assert.equal(meta.zendoRuleVisible,false);
 assert.equal(node('zendoRuleText').textContent,'Secret rule hidden.');
-api.load({zendoRuleIndex:121,zendoRuleVisible:true,zendoPieceMode:'classic',
+api.load({zendoRuleIndex:121,zendoRuleVisible:true,zendoPieceMode:'zendo20',
  zendoDifficulties:['crazyHard']});
 assert.equal(api.rules[121].difficulty,'crazyHard');
 assert.equal(node('zendoRuleText').textContent,api.rules[121].text);
