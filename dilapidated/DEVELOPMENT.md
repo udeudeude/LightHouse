@@ -1,3 +1,13 @@
+## December 10, 2026: List 1 step 7 Random Event Zone (feature branch)
+
+- [x] Implemented modern Lighthouse's randomized on-table event zone: 12-second countdown, 12–30 mm randomized radius capped at 24% of the shorter board edge (minimum 6 mm), four fixed radial markers, fixed-width 22.5-degree counterclockwise black gap, translucent fill and 650 ms contraction/fade. The effect stays in physical table coordinates during board panning. It is transient; no board-file or Undo mutation.
+- [x] Included a compact, bounded, validated lightweight Remote projection: center in physical millimeters, radius, countdown fraction and dismissal fraction. Modern full-protocol interoperability and physical paired devices remain unverified.
+- [x] Added deterministic Node regressions for screen bounds, actual Canvas drawing, 6/12-second phases, Safari visibility suspension, 650 ms dismissal, timer cleanup, Remote rejection atomicity and board export unchanged. Tests committed but browser and mobile checks have not yet been assessed.
+- [ ] After [#173](https://github.com/udeudeude/LightHouse/pull/173) merges, retarget the Random Event Zone branch to main; run all exact-head JavaScript, Chromium/WebKit, Android and iOS checks, merge only after passing, then verify the exact public GitHub Pages revision.
+- [ ] Older-iPad performance and physical ruler tests, modern Remote parity, other modern toys and List 1 steps 3–10 remain incomplete. Do not create List 2 or disable hourly development.
+
+---
+
 ## December 10, 2026: Ghost Paths browser gate diagnosis
 
 - [x] [#172 publishing run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350) completed successfully. Its build, Chromium/WebKit smoke tests, public playable board and GitHub Pages deploy check all passed for merge commit `d950502e`.

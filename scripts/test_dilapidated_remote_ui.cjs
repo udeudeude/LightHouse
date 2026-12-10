@@ -162,6 +162,20 @@ async function main(){
  assert.equal(messages.at(-1).payload.heartbeatElapsedMs,9400);
  assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
   'projected light clocks cannot change authoritative board state');
+ // Random Event Zone requires its physical millimeters and countdown frame,
+ // not merely an active toy name. The relay must not drop those four fields.
+ localToyFrame={activeToys:['eventZone'],eventZoneCenter:{xMm:42,yMm:36},
+  eventZoneRadiusMm:20,eventZoneProgress:.75,eventZoneDismiss:0};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.eventZoneCenter)),
+  {xMm:42,yMm:36});
+ assert.equal(messages.at(-1).payload.eventZoneRadiusMm,20);
+ assert.equal(messages.at(-1).payload.eventZoneProgress,.75);
+ assert.equal(messages.at(-1).payload.eventZoneDismiss,0);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'Remote Random Event Zone must not change the authoritative board');
+
  localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
   'Display stopping toys must explicitly clear remote projections');

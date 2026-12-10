@@ -3452,3 +3452,61 @@ assert.equal(JSON.stringify(exported()),ghostCommittedAfterPan,
  'turning Ghost Paths off must not change the saved board');
 assert.ok(!window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('ghostPaths'));
 console.log('Dilapidated Lighthouse: Ghost Paths samples in physical millimeters, stays bounded and restores cleanly.');
+
+
+// Random Event Zone matches the 12-second fixed-gap clock and 650 ms
+// dismissal in modern Lighthouse. It must not dirty board files or Undo.
+const eventBaseline=JSON.stringify(exported());
+const eventCircleCount=drawing.circles;
+click('eventZone');
+let eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(eventFrame.activeToys.includes('eventZone'));
+assert.ok(eventFrame.eventZoneRadiusMm>=6&&eventFrame.eventZoneRadiusMm<=30);
+assert.ok(eventFrame.eventZoneCenter.xMm>=eventFrame.eventZoneRadiusMm);
+assert.ok(eventFrame.eventZoneCenter.yMm>=eventFrame.eventZoneRadiusMm);
+assert.ok(eventFrame.eventZoneCenter.xMm+eventFrame.eventZoneRadiusMm<=
+ canvas.width/window.DilapidatedRemoteBoard.dimensions().pixelsPerMm+1e-8);
+assert.ok(eventFrame.eventZoneCenter.yMm+eventFrame.eventZoneRadiusMm<=
+ canvas.height/window.DilapidatedRemoteBoard.dimensions().pixelsPerMm+1e-8);
+assert.equal(eventFrame.eventZoneProgress,1);
+assert.equal(eventFrame.eventZoneDismiss,0);
+assert.ok(drawing.circles>eventCircleCount,'Event Zone must paint a Canvas ring');
+assert.equal(JSON.stringify(exported()),eventBaseline);
+assert.ok(toyIntervals.size>0,'Event Zone needs a bounded animation ticker');
+advanceToys(6000);
+eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(Math.abs(eventFrame.eventZoneProgress-.5)<1e-8);
+document.hidden=true;events['document:visibilitychange']();
+const eventSuspended=JSON.stringify(eventFrame);
+advanceToys(25000);
+document.hidden=false;events['document:visibilitychange']();
+eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.equal(JSON.stringify(eventFrame),eventSuspended,
+ 'Safari background suspension must preserve the countdown position');
+advanceToys(6000);
+eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.equal(eventFrame.eventZoneProgress,0);
+assert.equal(eventFrame.eventZoneDismiss,0);
+advanceToys(325);
+eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(Math.abs(eventFrame.eventZoneDismiss-.5)<1e-8,
+ 'Event Zone contracts during the modern 650 ms dismissal');
+advanceToys(325);
+assert.ok(!window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('eventZone'));
+assert.equal(toyIntervals.size,0,'expired zone must not leak a repaint timer');
+assert.equal(JSON.stringify(exported()),eventBaseline,'Event Zone is a cosmetic overlay');
+window.DilapidatedRemoteBoard.setRemotePaired(true,'display');
+const zoneProjection={activeToys:['eventZone'],
+ eventZoneCenter:{xMm:18,yMm:24},eventZoneRadiusMm:12,
+ eventZoneProgress:.5,eventZoneDismiss:0};
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime(zoneProjection),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().eventZone.radiusMm,12);
+const validZone=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime(Object.assign({},zoneProjection,
+ {eventZoneRadiusMm:Infinity})),false);
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),validZone,
+ 'malformed Remote event data cannot corrupt a valid accepted frame');
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(JSON.stringify(exported()),eventBaseline);
+console.log('Dilapidated Lighthouse: Random Event Zone painting, suspended timing, Remote validation and persistence.');
