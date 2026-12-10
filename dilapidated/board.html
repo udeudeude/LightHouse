@@ -790,7 +790,7 @@ if(nestCycleAt)for(i=0;i<s.length;i++){
 }
 var sweepLineY=lotteryActive?null:(toySweepAt?c.height*redSweepPosition(now):
  projectedSweep!==null?c.height*projectedSweep:null);
-observeGhostPaths();drawGrid(cx,cy);drawGhostPaths(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
+observeGhostPaths();drawGrid(cx,cy);if(remoteShapesVisible)drawGhostPaths(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
 visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
 // The sweep illuminates only pieces intersected by its horizontal line,
