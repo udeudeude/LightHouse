@@ -3087,6 +3087,12 @@ assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.025],
  'a projected Nest Cycle must light its Large member initially');
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().nestCycleActive,true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().breathingActive,true);
+assert.ok(toyIntervals.size>0,
+ 'a projected continuous toy must keep repainting without new Remote frames');
+drawing.lightAlphas=[];
+advanceToys(600);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[.025,1],
+ 'a projected Nest Cycle must advance to Medium/Small phases on its own clock');
 drawing.lightAlphas=[];
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
