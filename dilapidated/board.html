@@ -48,7 +48,7 @@ function setRemotePaired(value,role,interactive){
   var hadRuntime=remoteRuntime!==null;
   remoteRuntime=null;
   if(window.DilapidatedDiceBubble)window.DilapidatedDiceBubble.clearRemote();
-  if(hadRuntime)refreshToys();
+  if(hadRuntime){if(!hasToyAnimation())stopToyTicker();refreshToys();draw();}
  }
  // A Controller must not edit its local copy before the Display has sent
  // the authoritative seed. Afterwards it can propose local edits.
