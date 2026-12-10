@@ -1,3 +1,13 @@
+## December 10, 2026: integration evidence for List 1 (current run)
+
+- [x] **[#169](https://github.com/udeudeude/LightHouse/pull/169) merged** as [`769aed27f9e1b4d0f1ef78d908a5e75d39cb6bcc`](https://github.com/udeudeude/LightHouse/commit/769aed27f9e1b4d0f1ef78d908a5e75d39cb6bcc). The canceled iOS build was rerun and completed successfully, in addition to the earlier green JavaScript, Chromium/WebKit, HTML and Android checks. No physical older-Safari certification.
+- [x] **[#170](https://github.com/udeudeude/LightHouse/pull/170) merged** as [`cb5ffc2eb5bf4d5845efd6f9461bfc1d3f2f37b4`](https://github.com/udeudeude/LightHouse/commit/cb5ffc2eb5bf4d5845efd6f9461bfc1d3f2f37b4). Its existing exact-head CI, HTML, Chromium/WebKit, Android and iOS checks were green; it inherited #169 and has now integrated. Breathing/Nest Cycle are merged but **physical performance is still unverified**.
+- [x] **[#171](https://github.com/udeudeude/LightHouse/pull/171) opened and retargeted to main** with Radar/Heartbeat implementation, Remote packet forwarding and tests. A Node check exposed an incorrect assumption in the new pan regression: on this physical board, two-finger board panning actually translates the exported physical piece positions. Corrected the test to verify pan displacement and inverse restoration, and retained the modern table-centered Radar reference. Current-head CI remains necessary; do not merge on failed or pending checks.
+- [ ] **Deployment gates:** Verify public Pages exact revision and playable-board probe after the #169 and #170 main merges, and again after #171 merges. At the time of this record the main publishing workflows are still in progress or queued; do not call them verified.
+- [ ] **Remaining tasks:** Real older-iPad geometry/illumination calibration, gesture/pushing and storage edge cases, parity for further toys and modern Remote, historic Safari performance, and the complete physical acceptance matrix. No List 2; keep recurring work enabled.
+
+---
+
 ## List 1 step 7: Radar and Heartbeat ambient lighting (December 10, 2026, proposed)
 
 - [x] **Modern source inspected:** `lib/ui/board_screen.dart` advances Radar 1.8 degrees per 33 milliseconds, retaining a 18-degree fully lit sector with 44-degree trailing fade to 3.5%. Heartbeat pulses at 0.85 cycles/second between 4% and 100%; after four seconds one randomly selected piece begins a phase drift, capped at pi radians.
