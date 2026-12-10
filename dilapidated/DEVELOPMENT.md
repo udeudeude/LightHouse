@@ -1,3 +1,9 @@
+## Public main deployment verification, December 10, 2026
+
+- [x] [Main Pages deployment 48523773444](https://github.com/udeudeude/LightHouse/actions/runs/48523773444) completed successfully for #164's merge commit `2451c43c`. The deploy job executed the exact public revision-content probe and the staged browser jobs succeeded. This is an actual deployed-revision attestation, **not** an older Safari hardware test. Next publication must be checked separately after #165 merges.
+
+---
+
 ## List 1 step 7: Light Lottery blackout/reveal parity (December 10, 2026, proposed)
 
 - [x] **Compared actual modern source:** `lib/ui/board_screen.dart` `_runLightRandomizer` begins with a 120-millisecond all-dark lead-in, runs 120-millisecond contestant illumination beats, then a 240-millisecond all-dark pause, an 840-millisecond winner burst, and a 1296-millisecond gradual restoration. The Dilapidated version previously jumped immediately from chase to winner, then kept every losing piece black until a 2500-millisecond timeout.
@@ -38,7 +44,7 @@
 **Source of truth for the remaining scope:** A checked box below represents the cited submilestone, not completion of an entire parity category. Older dated entries below are a historical development journal; their pending checkboxes may have been superseded. Do not declare List 1 finished, create List 2, or pause hourly work until all feasible software parity and deployment tasks are checked and physical tests are explicitly separated.
 
 1. [x] **Integrate #81/#82 lineage:** [#81](https://github.com/udeudeude/LightHouse/pull/81) merged as `3137f40d`; [#82](https://github.com/udeudeude/LightHouse/pull/82) closed unmerged and superseded by merged [#83](https://github.com/udeudeude/LightHouse/pull/83), `1250d69a`.
-2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed the public playable-board/exact-revision probe. [ ] Reverify the latest main revision after #161 and #162 ([#161](https://github.com/udeudeude/LightHouse/pull/161) and [#162](https://github.com/udeudeude/LightHouse/pull/162) now merged), and after the next integration.
+2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed its public playable-board/exact-revision probe. [x] **#164 main Pages deployment [48523773444](https://github.com/udeudeude/LightHouse/actions/runs/48523773444) verified:** build, staged Chromium/WebKit browser tests and deploy succeeded; the deployment log shows the published revision probe comparing `revision.txt` with exact main commit `2451c43cb438d7e75112ce3a23ae2c1a1b9a97b3`. [ ] Reverify after #165 and subsequent integrations.
 3. [ ] **Geometry, illumination, orientation, ruler calibration:** Upright/flat pyramids and wedges, full/wall illumination and calibration exist with software regressions; physical ruler, lighting edge cases, orientation and genuine old-iPad comparison are unverified.
 4. [ ] **Interactions:** Move, rotate, tip, size, nesting, stacking, snapping, pushing and gesture cancellation have baseline automated coverage. Offset-member, stale-tap and structure-ID corrections are merged through #162. [#163](https://github.com/udeudeude/LightHouse/pull/163) proposes transactional cancellation when controls interrupt gestures. Pushing chains, mixed poses and old touch-controller parity remain.
 5. [ ] **Persistence and board management:** New, Undo/Redo, autosave, damaged-save recovery, named boards and file import/export exist and have deterministic regressions. Verify real device storage failures and cross-version roundtrips; ensure #163's interrupted-import tests pass.
