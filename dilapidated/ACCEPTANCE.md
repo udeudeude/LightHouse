@@ -1,3 +1,11 @@
+## Encrypted Remote reconnect epoch and stale-message acceptance (hardware pending)
+
+Pair a real older iPad (record model, iOS and Safari versions) to a second device with a stable network, first as Controller, then as Table Display. Save/export the starting board. Have the Controller drag, rotate, Undo and Redo several distinct pyramids while briefly disabling its Wi-Fi or backgrounding Safari, then restore connectivity. Reconnect if needed and wait for a fresh authoritative Display seed. **The old updates must never reappear after the fresh seed**, and the final Display board must match the intended current board. Repeat with two lightweight peers and with one modern Lighthouse peer, recording any protocol incompatibility rather than marking it passed.
+
+With both peers connected, interrupt the network while receiving repeated board and control updates. Verify that a new session can pair and send fresh presence/board messages without remaining stuck at 'connecting', and that obsolete peer callbacks cannot disconnect a newly paired session. Wait ten minutes, checking diagnostics for errors and memory/paint times; export the final board and compare its identifiers, groups, positions and Undo state. The source-level tests simulate deferred encryption/decryption; they do not prove real Safari crypto timing or physical device compatibility.
+
+---
+
 ## Encrypted Remote packet ordering on older Safari (physical test pending)
 
 Use an iPad 2 with Safari on iOS 9.3.5, then an iPad mini 2 with iOS 12; record model, browser version, network and orientation. Pair each in turn as a Dilapidated Controller to a second device acting as Table Display. Add three pyramids and perform, in rapid succession, a piece movement, rotation, Undo and Redo. Confirm the Display receives the *final intended board* in order, not a stale intermediate pose. Reverse the roles and repeat with the real modern Lighthouse Remote peer. This exercises actual encrypted message transport and Safari's WebSocket/Blob behavior, unlike Node's deferred-FileReader test.
