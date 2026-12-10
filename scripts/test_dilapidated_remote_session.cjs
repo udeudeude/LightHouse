@@ -143,6 +143,32 @@ async function main(){
   'repeated joins must not trigger an infinite presence/join ping-pong');
  display.close();
  assert.equal(intervals.size,0);
+ // The relay reports network overload and malformed packets as fatal. These
+ // errors must invalidate peer ownership, retire the socket, and reconnect.
+ for(const fatal of ['network overload','protocol error']){
+  const session=sessionModule.create('ABC234','controller',{onStatus:s=>statuses.push(s)});
+  await session.ready;
+  const sock=sockets.at(-1);
+  sock.start();await pump();
+  sock.receive({sender:'authorized-display',sequence:1,kind:'presence',payload:{role:'display'}});
+  await pump();
+  assert.equal(session.connected(),true,'fixture should be paired before '+fatal);
+  const count=sockets.length;
+  sock.callbacks.onStatus(fatal);
+  await pump();
+  assert.equal(session.connected(),false,fatal+' must revoke local Remote authority');
+  assert.equal(session.status(),fatal,fatal+' must remain visible to the user');
+  assert.equal(sock.connected(),false,fatal+' must retire the underlying socket');
+  assert.equal(timeouts.size,1,fatal+' must schedule a fresh relay attempt');
+  const retry=Array.from(timeouts.values())[0];timeouts.clear();retry();
+  assert.equal(sockets.length,count+1,fatal+' must actually retry');
+  sockets.at(-1).start();await pump();
+  assert.equal(session.connected(),false,'reconnect must wait for a new Display seed');
+  await session.disconnect();await pump();
+  assert.equal(timeouts.size,0);
+  assert.equal(intervals.size,0);
+ }
+
  console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, reconnect and cleanup passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
