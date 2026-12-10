@@ -152,6 +152,18 @@ async function run(name,engine,origin){
     // A real canvas gesture must not move a distant member of an imported,
     // non-colocated stack. Verify the live board and a rollback in both engines.
     const unalignedGesture=await page.evaluate(()=>{
+      // Restoring a local snapshot can round-trip viewport/calibration
+      // coordinates through floating-point arithmetic. Compare the board's
+      // complete semantic state, not a byte-identical serialized float.
+      const sameBoard=(a,b)=>{
+        if(a===b)return true;
+        if(typeof a==='number'&&typeof b==='number')
+          return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-7;
+        if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+        const keysA=Object.keys(a),keysB=Object.keys(b);
+        return keysA.length===keysB.length&&keysA.every(k=>
+          Object.prototype.hasOwnProperty.call(b,k)&&sameBoard(a[k],b[k]));
+      };
       const adapter=window.DilapidatedRemoteBoard;
       const group='browser-split-group';
       const piece=(id,x,angle)=>({id,x,y:0,size:0,angle,outline:false,
@@ -179,17 +191,21 @@ async function run(name,engine,origin){
           after.elements[1].headingDegrees===45;
         const split=after.structures.length===0;
         document.getElementById('undo').click();
-        const undoRestores=JSON.stringify(adapter.exportState())===JSON.stringify(before);
+        const afterUndo=adapter.exportState();
+        const undoRestores=sameBoard(afterUndo,before);
         const savedBefore=localStorage.getItem('dilapidated-lighthouse-v1');
         c.onmousedown({clientX:x,clientY:y});
         window.onmousemove({clientX:x+30,clientY:y+12});
         window.dispatchEvent(new Event('blur'));
         window.onmouseup({clientX:x+30,clientY:y+12});
-        const canceled=JSON.stringify(adapter.exportState())===JSON.stringify(before);
+        const afterCancel=adapter.exportState();
+        const canceled=sameBoard(afterCancel,before);
         const autosaveUnchanged=localStorage.getItem('dilapidated-lighthouse-v1')===
           savedBefore;
         return {selected,movedNear,keptFar,split,undoRestores,canceled,
-          autosaveUnchanged};
+          autosaveUnchanged,
+          ...(undoRestores&&canceled?{}:{debugBefore:before,
+            debugUndo:afterUndo,debugCancel:afterCancel})};
       }finally{
         window.prompt=originalPrompt;
         window.alert=originalAlert;
