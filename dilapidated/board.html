@@ -244,7 +244,7 @@ if(window.addEventListener){
  window.addEventListener('pagehide',function(){cancelGesture();suspendToyAnimation();},false);
  window.addEventListener('pageshow',resumeToyAnimation,false);
 }
-function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim,lotteryWasActive=!!toyLottery;
+function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim,lotteryWasActive=!!toyLottery,timerWasActive=!!toyTimer;
 // Defence in depth: an already scheduled tick cannot delete a paired board.
 if(remotePaired&&(toyEntropy||toyFade)){toyEntropy=false;toyFade=null;}
 if(toyLottery){
@@ -271,9 +271,9 @@ if(toyLottery){
 if(toyTimer&&now>=toyTimer.end)toyTimer=null;
 if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-toyFade.started>=1080){checkpoint();for(i=0;i<s.length;i++)if(s[i].id===toyFade.id){detachPoseMember(s[i]);s.splice(i,1);sel=-1;break;}toyFade=null;save();}}
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
-// The final tick must paint the restored brightness even though the toy
-// has just become inactive. Otherwise the Canvas retains its dim last frame.
-refreshToys();if(lotteryWasActive||toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToyRuntime();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
+// Finishing Lottery or Turn Timer must repaint the board after removing the
+// effect. Otherwise the Canvas retains dimmed pieces or an expired border.
+refreshToys();if(lotteryWasActive||timerWasActive||toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToyRuntime();if(!toyLottery&&!toyTimer&&!toySweepAt&&!toyEntropy&&!toyFade)stopToyTicker();
 }
 // Display and Controller may both have local toy clocks. A received
 // runtime projection must not replace the receiver's own visual progress.
