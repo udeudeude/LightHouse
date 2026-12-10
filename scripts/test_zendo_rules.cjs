@@ -58,7 +58,7 @@ assert.equal(meta.zendoDifficulties.length,0);
 assert.equal(meta.zendoRuleIndex,-1);
 assert.equal(meta.zendoRuleVisible,false);
 assert.equal(node('zendoRuleCount').textContent,'0 eligible rules');
-assert.equal(node('zendoRuleNext').disabled,false); // Clicking must safely do nothing.
+assert.equal(node('zendoRuleNext').disabled,true,'no draw when no levels selected');
 api.choose();
 assert.equal(meta.zendoRuleIndex,-1);
 assert.equal(meta.zendoRuleVisible,false);
