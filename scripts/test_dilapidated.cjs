@@ -3105,3 +3105,133 @@ assert.equal(toyIntervals.size,0,'disconnecting Remote must stop unused projecte
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'disconnecting Remote must restore local illumination immediately');
 console.log('Dilapidated Lighthouse: Breathing and Nest Cycle geometry-safe, suspension-aware lighting and lightweight Remote parity.');
+
+
+// Radar and Heartbeat match the modern continuous-light equations while
+// keeping the exported table, Undo history and Safari suspension unchanged.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+manualFixture([
+ Object.assign(manualPiece('radar-east',0,false),{x:30,y:0}),
+ Object.assign(manualPiece('radar-west',0,false),{x:-30,y:0})
+]);
+const radarBaseline=JSON.stringify(exported());
+click('radar');
+assert.match(ui.radar.innerHTML,/Radar: on/);
+assert.equal(toyIntervals.size>0,true);
+drawing.lightAlphas=[];
+advanceToys(100);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
+ 'Radar starts illuminating its eastward beam, not the opposite footprint');
+const radarPositionsBeforePan=JSON.stringify(exported().elements);
+if(ui.rotateMode.innerHTML!=='Two-finger: pan')
+ for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
+events.touchstart(panTouches(40,40));
+events.touchmove(panTouches(70,45));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:70,clientY:45}]});
+drawing.lightAlphas=[];
+advanceToys(0);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
+ 'panning the camera must not rotate Radar relative to physical board coordinates');
+const positionsAfterPan=exported().elements;
+const positionsBeforePan=JSON.parse(radarPositionsBeforePan);
+assert.ok(positionsAfterPan.every((piece,i)=>
+ piece.position.xMm>positionsBeforePan[i].position.xMm+5 &&
+ piece.position.yMm>positionsBeforePan[i].position.yMm),
+ 'board pan must move physical piece positions across the table, not just the camera');
+// The inverse pan must restore both physical coordinates and the same Radar
+// beam relationship. A table-centered Radar follows the physical board.
+events.touchstart(panTouches(70,45));
+events.touchmove(panTouches(40,40));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:40,clientY:40}]});
+const positionsAfterReversePan=exported().elements;
+assert.ok(positionsAfterReversePan.every((piece,i)=>
+ Math.abs(piece.position.xMm-positionsBeforePan[i].position.xMm)<1e-8 &&
+ Math.abs(piece.position.yMm-positionsBeforePan[i].position.yMm)<1e-8),
+ 'reverse board pan must restore exported physical coordinates');
+
+drawing.lightAlphas=[];
+advanceToys(3300);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[.035,1],
+ 'Radar beam must travel approximately 180 degrees in 3.3 seconds');
+const radarAtHide=drawing.lightAlphas.slice(-2);
+document.hidden=true;
+events['document:visibilitychange']();
+assert.equal(toyIntervals.size,0,'hidden Safari must suspend Radar');
+advanceToys(7000);
+document.hidden=false;
+events['document:visibilitychange']();
+assert.deepEqual(drawing.lightAlphas.slice(-2),radarAtHide,
+ 'Radar resumes its former angle without jumping seven seconds');
+assert.equal(JSON.stringify(exported()),radarBaseline);
+click('radar');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'stopping Radar restores full brightness');
+manualFixture([
+ Object.assign(manualPiece('heartbeat-first',0,false),{x:-25}),
+ Object.assign(manualPiece('heartbeat-second',2,false),{x:25})
+]);
+const heartbeatBaseline=JSON.stringify(exported());
+click('heartbeat');
+const heartbeatFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(heartbeatFrame.activeToys.includes('heartbeat'));
+assert.ok(['heartbeat-first','heartbeat-second'].includes(heartbeatFrame.heartbeatOddId));
+drawing.lightAlphas=[];
+advanceToys(500);
+const heartTogether=drawing.lightAlphas.slice(-2);
+assert.ok(Math.abs(heartTogether[0]-heartTogether[1])<1e-10,
+ 'Heartbeat starts with synchronized illumination before the odd piece separates');
+drawing.lightAlphas=[];
+advanceToys(7000);
+const heartApart=drawing.lightAlphas.slice(-2);
+assert.ok(Math.abs(heartApart[0]-heartApart[1])>.05,
+ 'after four seconds the chosen pyramid must drift out of phase');
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(9000);
+document.hidden=false;
+events['document:visibilitychange']();
+assert.ok(drawing.lightAlphas.slice(-2).every((v,i)=>Math.abs(v-heartApart[i])<1e-8),
+ 'Heartbeat must preserve both the pulse and odd-piece drift during suspension');
+assert.equal(JSON.stringify(exported()),heartbeatBaseline);
+click('heartbeat');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'stopping Heartbeat restores both pyramids');
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['radar','heartbeat'],radarAngleDegrees:0,
+ heartbeatOddId:'heartbeat-first',heartbeatElapsedMs:8000
+}),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().radarActive,true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatActive,true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatOddId,'heartbeat-first');
+assert.ok(toyIntervals.size>0,'projected continuous lights require a live repaint timer');
+const acceptedState=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['radar'],radarAngleDegrees:720
+}),false,'invalid Remote angles must not mutate the previous valid frame');
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),acceptedState);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['heartbeat'],heartbeatOddId:'unknown-piece'
+}),false,'unknown Remote heartbeat IDs must be rejected');
+assert.equal(JSON.stringify(exported()),heartbeatBaseline,
+ 'projected toys must never change saved geometry');
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1]);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(toyIntervals.size,0,'disconnecting Remote must stop idle repaint intervals');
+// A peer may omit optional angle data on subsequent runtime frames.
+// Its Timer changes must not accelerate the existing Radar phase.
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:['radar']}),true);
+drawing.lightAlphas=[];
+advanceToys(800);
+const unframedRadarAngle=drawing.lightAlphas.slice(-2);
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['radar','turnTimer'],turnTimerProgress:.75
+}),true);
+assert.ok(drawing.lightAlphas.slice(-2).every((v,i)=>Math.abs(v-unframedRadarAngle[i])<1e-9),
+ 'unrelated Remote Timer updates must not double-count Radar elapsed time');
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+console.log('Dilapidated Lighthouse: Radar and Heartbeat light equations, suspension and guarded Remote regressions.');

@@ -1938,6 +1938,68 @@ async function run(name,engine,origin){
     if(Object.values(continuousLighting).some(value=>!value))
       throw Error('Chromium/WebKit Breathing and Nest Cycle Canvas regression: '+
         JSON.stringify(continuousLighting));
+    // Genuine Canvas pixel assertions on Chromium and WebKit, independent
+    // of the deterministic Node fake Canvas and without modifying board data.
+    const directionalLighting=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),g=canvas.getContext('2d'),
+        ppm=board.dimensions().pixelsPerMm,
+        x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const shape=(id,px)=>({id,size:'small',kind:'pyramid',pose:'upright',
+        position:{xMm:px/ppm,yMm:y/ppm},headingDegrees:0,illumination:'full'});
+      const seed={format:'lighthouse-board',version:4,title:'Direction light regression',
+        underlay:'none',elements:[
+          shape('direction-east',x+80),shape('direction-west',x-80)],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const baseline=JSON.stringify(board.exportState());
+      const originalNow=Date.now;
+      let now=originalNow();
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,180));
+      const pixels=()=>[x+80,x-80].map(px=>g.getImageData(px,y,1,1).data[0]);
+      const active=()=>board.localRuntimeState().activeToys;
+      try{
+        Date.now=()=>now;
+        board.setRemotePaired(false);
+        document.getElementById('radar').click();
+        now+=100;await wait();
+        const east=pixels();
+        const eastLit=east[0]>180&&east[1]<30;
+        now+=3300;await wait();
+        const west=pixels();
+        const westLit=west[0]<30&&west[1]>180;
+        document.getElementById('radar').click();
+        const radarStopped=pixels().every(v=>v>180);
+        document.getElementById('heartbeat').click();
+        now+=500;await wait();
+        const together=pixels();
+        const heartTogether=Math.abs(together[0]-together[1])<3;
+        now+=7000;await wait();
+        const apart=pixels();
+        const heartApart=Math.abs(apart[0]-apart[1])>35;
+        document.getElementById('heartbeat').click();
+        const heartStopped=pixels().every(v=>v>180);
+        board.setRemotePaired(true,'controller',false);
+        const accepted=board.applyRuntime({
+          activeToys:['radar'],radarAngleDegrees:0});
+        const projected=pixels(),remoteRadar=accepted&&
+          projected[0]>180&&projected[1]<30;
+        const rejected=!board.applyRuntime({
+          activeToys:['radar'],radarAngleDegrees:999});
+        const cleared=board.applyRuntime({activeToys:[]})&&
+          pixels().every(v=>v>180);
+        return {seeded:true,eastLit,westLit,radarStopped,
+          heartTogether,heartApart,heartStopped,remoteRadar,rejected,cleared,
+          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+      }finally{
+        Date.now=originalNow;
+        board.setRemotePaired(false);
+        if(active().includes('radar'))document.getElementById('radar').click();
+        if(active().includes('heartbeat'))document.getElementById('heartbeat').click();
+      }
+    });
+    if(Object.values(directionalLighting).some(value=>!value))
+      throw Error('Chromium/WebKit Radar and Heartbeat Canvas regression: '+
+        JSON.stringify(directionalLighting));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

@@ -1,3 +1,25 @@
+## December 10, 2026: integration evidence for List 1 (current run)
+
+- [x] **[#169](https://github.com/udeudeude/LightHouse/pull/169) merged** as [`769aed27f9e1b4d0f1ef78d908a5e75d39cb6bcc`](https://github.com/udeudeude/LightHouse/commit/769aed27f9e1b4d0f1ef78d908a5e75d39cb6bcc). The canceled iOS build was rerun and completed successfully, in addition to the earlier green JavaScript, Chromium/WebKit, HTML and Android checks. No physical older-Safari certification.
+- [x] **[#170](https://github.com/udeudeude/LightHouse/pull/170) merged** as [`cb5ffc2eb5bf4d5845efd6f9461bfc1d3f2f37b4`](https://github.com/udeudeude/LightHouse/commit/cb5ffc2eb5bf4d5845efd6f9461bfc1d3f2f37b4). Its existing exact-head CI, HTML, Chromium/WebKit, Android and iOS checks were green; it inherited #169 and has now integrated. Breathing/Nest Cycle are merged but **physical performance is still unverified**.
+- [x] **[#171](https://github.com/udeudeude/LightHouse/pull/171) opened and retargeted to main** with Radar/Heartbeat implementation, Remote packet forwarding and tests. A Node check exposed an incorrect assumption in the new pan regression: on this physical board, two-finger board panning actually translates the exported physical piece positions. Corrected the test to verify pan displacement and inverse restoration, and retained the modern table-centered Radar reference. Current-head CI remains necessary; do not merge on failed or pending checks.
+- [ ] **Deployment gates:** Verify public Pages exact revision and playable-board probe after the #169 and #170 main merges, and again after #171 merges. At the time of this record the main publishing workflows are still in progress or queued; do not call them verified.
+- [ ] **Remaining tasks:** Real older-iPad geometry/illumination calibration, gesture/pushing and storage edge cases, parity for further toys and modern Remote, historic Safari performance, and the complete physical acceptance matrix. No List 2; keep recurring work enabled.
+
+---
+
+## List 1 step 7: Radar and Heartbeat ambient lighting (December 10, 2026, proposed)
+
+- [x] **Modern source inspected:** `lib/ui/board_screen.dart` advances Radar 1.8 degrees per 33 milliseconds, retaining a 18-degree fully lit sector with 44-degree trailing fade to 3.5%. Heartbeat pulses at 0.85 cycles/second between 4% and 100%; after four seconds one randomly selected piece begins a phase drift, capped at pi radians.
+- [x] **Implemented in Dilapidated on this branch:** ES5 Canvas Radar and Heartbeat toggles, motion/pulse lighting, stopping/restoration, local elapsed-time suspension for Safari pagehide/visibility, and non-persistent toy state. Radar resumes its previous angle if restarted. Lottery has priority; Nest Cycle overrides other continuous effects for nested members.
+- [x] **Lightweight Remote projection added:** Outbound toy names plus Radar angle and Heartbeat odd piece/elapsed phase; receiver validates angles, elapsed times and authoritative piece IDs before changing visual state. Receiver clocks repaint without new packets. This is not evidence of exact cross-version wire compatibility or synchronized clocks on physical hardware.
+- [x] **Regression source committed:** deterministic Node tests and real Chromium/WebKit Canvas pixel tests cover directional beam, pulse divergence, full restoration, unchanged exports, invalid packets, and hidden-tab phase preservation. Source committed, but latest GitHub checks **must be inspected before claiming they passed**.
+- [ ] **Integration:** This is stacked on Breathing/Nest Cycle #170 (itself dependent on resize gesture #169). Merge in order after all required current-head checks succeed. Verify exact public Pages revision and board probe after each merge.
+- [ ] **Physical acceptance:** Run Radar and Heartbeat on an actual older iPad with a second paired modern Lighthouse device, following `ACCEPTANCE.md`. Record actual device/version/revision and any stutter, unsynchronized visuals or out-of-memory Safari reload. Do not certify old Safari from desktop WebKit.
+- [ ] **Remaining List 1:** Physical geometry/calibration, gesture and pushing corner cases, underlays, other modern toys (Ghost Paths, Random Event Zone, projectiles and more), Remote parity, storage and historical Safari memory testing, production verification, final acceptance matrix. No List 2 or pause yet.
+
+---
+
 ## List 1 step 7: Breathing and Nest Cycle illumination (December 10, 2026, proposed)
 
 - [x] **Modern source inspected:** `lib/ui/board_screen.dart` uses size-specific Breathing periods of 2.5, 3.6 and 5 seconds, with illumination from 0.035 to 1.0 and a per-piece phase. Nest Cycle selects Large, Medium and Small nest members in 580-millisecond steps, dimming other nest sizes to 0.025 while leaving stacks and ungrouped pieces alone.
