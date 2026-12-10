@@ -1,3 +1,12 @@
+## List 1 step 4: explicit structure edit and relabel parity, December 9, 2026
+
+- [x] **Verified modern behavior directly in `lib/application/board_controller.dart`:** `toggleStructureKind` changes a nest/stack label without moving members or checking material, size or pose. `ReplaceElementCommand` preserves structure membership for size, kind and illumination edits. `_commitPoseChange` detaches only a member whose pose changes. The existing Dilapidated editor contradicted these behaviors, rejecting unusual conversions, silently realigning imported structures, and detaching members after size/illumination changes.
+- [x] **Implemented parity fix in stacked branch:** Structure toggle now relabels the existing group without modifying coordinates, headings or sizes. Size, kind and illumination changes preserve group IDs; explicit pose changes detach as modern does. Conservative *creation* of physical nests is unchanged. Regressions assert source-preserving exports and Undo for unusual stacks and offset structures, plus pose detachment.
+- [ ] **Integration gates:** This branch depends on [#149](https://github.com/udeudeude/LightHouse/pull/149)'s validated imports and is proposed as a stacked pull request. Run Node, Chromium/WebKit, Android and iOS checks, merge #149 first, then retarget this PR to main and reverify exact-head before merging. No physical device parity claim.
+- [ ] **Further List 1 steps:** Nested group transforms, gestures, physical illumination, underlay visuals, toys, full modern Remote, hardware older Safari and production deployment all need further checks; do not prepare List 2 or pause.
+
+---
+
 ## List 1 session: Remote transport epoch fencing, December 9, 2026 (20:22 Eastern)
 
 - [x] **Inspected repository and current issues:** #81 merged; #82 superseded by merged #83. No standalone open issues. #148 merged at [4a6a7df](https://github.com/udeudeude/LightHouse/commit/4a6a7df3ded78c06b88f4d2531b2eef20ea2363e) with latest-head CI, staged browser, Android and iOS successful. Public main publication for this commit was still running at the time of writing, not claimed deployed.

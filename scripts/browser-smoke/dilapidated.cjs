@@ -108,6 +108,47 @@ async function run(name,engine,origin){
     if(Object.values(invalidLegacyGroup).some(value=>!value))
       throw Error('Browser orphaned-group import damaged the working board: '+
         JSON.stringify(invalidLegacyGroup));
+    // Test modern-equivalent structure relabel and member edits in both
+    // Chromium and WebKit, through the actual import/editor UI.
+    const structureParity=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const group='browser-offset-stack';
+      const piece=(id,x)=>({id,x,y:0,size:1,angle:0,outline:false,
+        flat:false,group,groupKind:'stack',kind:'block',face:'triangle'});
+      const fixture={shapes:[piece('browser-first',0),piece('browser-second',80)],
+        grid:'none',snap:false,ox:0,oy:0};
+      const originalPrompt=window.prompt,originalAlert=window.alert;
+      try{
+        window.prompt=()=>JSON.stringify(fixture);window.alert=()=>{};
+        document.getElementById('import').click();
+        const before=adapter.exportState();
+        const c=document.getElementById('c');
+        c.onmousedown({clientX:c.width/2,clientY:c.height/2});
+        window.onmouseup({clientX:c.width/2,clientY:c.height/2});
+        const selected=adapter.selectedId();
+        document.getElementById('structureKind').click();
+        const after=adapter.exportState();
+        document.getElementById('light').click();
+        const illuminated=adapter.exportState();
+        document.getElementById('undo').click();
+        document.getElementById('undo').click();
+        const restored=adapter.exportState();
+        return {
+          selected:selected==='browser-first',
+          relabeled:after.structures.length===1&&after.structures[0].kind==='nest',
+          positionsUnchanged:JSON.stringify(after.elements)===JSON.stringify(before.elements),
+          illuminationKeptGroup:illuminated.structures.length===1&&
+            illuminated.structures[0].kind==='nest',
+          undoRestores:JSON.stringify(restored.elements)===JSON.stringify(before.elements)&&
+            restored.structures.length===1&&restored.structures[0].kind==='stack'
+        };
+      }finally{
+        window.prompt=originalPrompt;window.alert=originalAlert;
+      }
+    });
+    if(Object.values(structureParity).some(value=>!value))
+      throw Error('Browser structure relabel/edit parity failed: '+
+        JSON.stringify(structureParity));
     const panelBounds=await page.locator('#panel').boundingBox();
     if(!panelBounds||panelBounds.x<0||panelBounds.x+panelBounds.width>320||
         panelBounds.y+panelBounds.height>568||panelBounds.y<narrow[0].bottom)
@@ -150,6 +191,13 @@ async function run(name,engine,origin){
     const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));
     if(!Object.prototype.hasOwnProperty.call(savedNames,'Browser recovery board'))
       throw Error('Named boards cannot be saved after an archived reset');
+    // The structure-parity fixture above deliberately imports two members.
+    // Start this independent keyboard test from a genuinely empty board so
+    // shapes[0] identifies the newly selected pyramid, not an old member.
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#clear').click();
+    const emptied=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length===0);
+    if(!emptied)throw Error('Keyboard smoke-test reset did not clear imported structure fixture');
     await page.locator('#add').click();
     await page.keyboard.press('ArrowRight');
     let keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));

@@ -1,3 +1,9 @@
+## Stack-to-nest relabel and edit acceptance on physical devices (pending)
+
+On an actual older Safari iPad, import a modern Lighthouse board containing two solid blocks of the same size explicitly grouped into a stack. Select a block and switch the group to a nest; verify both pieces retain their positions and headings, the export retains the same member identifiers with `kind: "nest"`, and Undo restores `stack` without movement. Repeat with an imported stack whose member positions and headings differ, and compare all coordinates before and after the toggle. Change one member's size and illumination and verify both remain in the explicitly named group; Undo each change. Finally tip one member; only the tipped element should detach and a remaining singleton group must be removed. Undo must restore the original group. Record actual model, operating system and browser versions, export files and any unexpected page reloads.
+
+---
+
 ## Encrypted Remote reconnect epoch and stale-message acceptance (hardware pending)
 
 Pair a real older iPad (record model, iOS and Safari versions) to a second device with a stable network, first as Controller, then as Table Display. Save/export the starting board. Have the Controller drag, rotate, Undo and Redo several distinct pyramids while briefly disabling its Wi-Fi or backgrounding Safari, then restore connectivity. Reconnect if needed and wait for a fresh authoritative Display seed. **The old updates must never reappear after the fresh seed**, and the final Display board must match the intended current board. Repeat with two lightweight peers and with one modern Lighthouse peer, recording any protocol incompatibility rather than marking it passed.
