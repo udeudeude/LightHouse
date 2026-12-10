@@ -1,3 +1,12 @@
+## December 10, 2026: #172 integration and current Ghost Paths work
+
+- [x] **[#172](https://github.com/udeudeude/LightHouse/pull/172) merged as [`d950502e`](https://github.com/udeudeude/LightHouse/commit/d950502e83286962219748172d1b503506428318).** Exact-head JavaScript, HTML, Chromium/WebKit, Android, and the retried iOS build are all green ([iOS run 48615222816](https://github.com/udeudeude/LightHouse/actions/runs/48615222816), attempt 2). The initial iOS check was cancelled and was **not** counted as a pass. [ ] Verify #172 public publishing [run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350), including the publicly served commit and playable board, once complete.
+- [x] [#173](https://github.com/udeudeude/LightHouse/pull/173) is retargeted to `main`. Ghost Paths board-local trail and pan bug corrected; both deterministic canvas and real Chromium/WebKit pan regressions added. Additionally, discovered that **Remote display hiding pyramids did not hide ghost trails**, exposing their past positions; corrected Ghost Paths rendering to honor `displayShapesVisible`. Tests assert trails are invisible while hidden and reappear without data loss when visibility is restored.
+- [ ] **#173 integration gate:** run current-head Node, HTML, browser, Android and iOS checks after the visibility fix; merge only on success; then verify public exact-revision deployment. [ ] Actual older-iPad gesture, light, memory and cross-device Remote verification still require physical devices. An activity flag is not modern Remote Ghost Paths synchronization.
+- [ ] List 1 steps 3–10 remain materially incomplete. Do not create List 2 or disable the hourly task.
+
+---
+
 ## December 10, 2026: Ghost Paths pan parity correction and verification
 
 - [x] Reproduced by source inspection: the original Ghost Paths implementation sampled screen-derived positions `(canvas/2 + pan)/pixelsPerMm + piecePosition` and rendered those samples without applying the current board offset. Two-finger panning therefore left trails behind the pyramids and created fake movement samples. **This contradicted the physical-board acceptance requirement.**
