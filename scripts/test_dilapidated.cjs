@@ -3122,6 +3122,19 @@ drawing.lightAlphas=[];
 advanceToys(100);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
  'Radar starts illuminating its eastward beam, not the opposite footprint');
+const radarPositionsBeforePan=JSON.stringify(exported().elements);
+if(ui.rotateMode.innerHTML!=='Two-finger: pan')
+ for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
+events.touchstart(panTouches(40,40));
+events.touchmove(panTouches(70,45));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:70,clientY:45}]});
+drawing.lightAlphas=[];
+advanceToys(0);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
+ 'panning the camera must not rotate Radar relative to physical board coordinates');
+assert.equal(JSON.stringify(exported().elements),radarPositionsBeforePan,
+ 'camera panning for Radar must not mutate physical positions');
+
 drawing.lightAlphas=[];
 advanceToys(3300);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[.035,1],
