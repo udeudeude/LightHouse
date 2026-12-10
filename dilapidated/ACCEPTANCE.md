@@ -1,3 +1,9 @@
+## Public deployment identity check (no physical hardware required)
+
+The active GitHub Pages deployment publishes `/LightHouse/dilapidated/revision.txt` with the full Git commit hash. The deployment workflow must fetch this exact file after uploading and reject a mismatch to the workflow's commit, even if the board HTML and JavaScript files are present from a previous release. This verifies static publication identity only; it does not establish playable interaction on a historical iPad.
+
+---
+
 ## Stack-to-nest relabel and edit acceptance on physical devices (pending)
 
 On an actual older Safari iPad, import a modern Lighthouse board containing two solid blocks of the same size explicitly grouped into a stack. Select a block and switch the group to a nest; verify both pieces retain their positions and headings, the export retains the same member identifiers with `kind: "nest"`, and Undo restores `stack` without movement. Repeat with an imported stack whose member positions and headings differ, and compare all coordinates before and after the toggle. Change one member's size and illumination and verify both remain in the explicitly named group; Undo each change. Finally tip one member; only the tipped element should detach and a remaining singleton group must be removed. Undo must restore the original group. Record actual model, operating system and browser versions, export files and any unexpected page reloads.
