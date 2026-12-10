@@ -1,3 +1,14 @@
+## List 1 steps 7–8: projected Remote Red Sweep illumination (December 10, 2026, proposed)
+
+- [x] **Found and corrected a specific parity defect:** A Remote Red Sweep packet painted the red scan line on a paired display but did not dim the receiver's off-beam pyramids. The Canvas lighting path used only the local sweep clock. It now uses the validated projected normalized beam position when no local sweep is running; an independently running local sweep retains precedence, and either local or projected Lottery suppresses sweep illumination.
+- [x] **Deterministic regression added:** With a paired Remote projection at mid-screen, an intersected pyramid remains at 100% illumination while another is at 3.5%. Clearing the Remote frame immediately restores full brightness. Verify the exported board is unchanged. The new assertions are proposed pending fresh-head CI.
+- [x] **#166 publication verified:** Main Pages [48555327466](https://github.com/udeudeude/LightHouse/actions/runs/48555327466) completed with its public playable-board and exact-revision checks for commit `b7c2fad38e719ec3f2f1ad21a18c98a6515ee8b4`.
+- [x] **#167 integrated:** [#167](https://github.com/udeudeude/LightHouse/pull/167) merged as `af1f2a5d99a7626fc188240cd72f92b2a56f6a0e` after CI, staged Chromium/WebKit, HTML, Android retry and iOS checks succeeded. [ ] Merge the projected-lighting branch after fresh checks. [ ] Recheck Pages exact revision for the #167 and subsequent merges.
+- [ ] **Physical test:** On genuine older Safari and a modern Controller, verify synchronized Red Sweep brightness on both screens, including switching off and concurrent local sweeps. Browser automation is not evidence of physical interoperability.
+- [ ] **Remaining List 1:** Geometry and calibration, gesture and pushing edge cases, persistence, underlay coverage, every toy, Remote negotiation, old Safari longevity/performance and physical acceptance still need work. Do not start List 2 or pause hourly development.
+
+---
+
 ## List 1 steps 4, 7 and 9: Dice Bubble suspension and touch identity (December 10, 2026, proposed)
 
 - [x] **Found and patched real control defects:** Dice Bubble's 85-millisecond roll interval continued to run when its page was hidden, consuming results offscreen and retaining a timer on old Safari. It now suspends on visibility loss or pagehide, preserves face results and unfinished tick count, and resumes only when visible; closing while suspended cancels it. A touch drag now pins its initiating touch identifier and cancels on multi-touch, touch cancellation, browser blur or navigation instead of jumping to an unrelated finger.
