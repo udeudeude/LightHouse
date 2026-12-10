@@ -2978,3 +2978,130 @@ assert.equal(JSON.stringify(board().shapes),JSON.stringify(JSON.parse(resizeHist
  'resizing mid-gesture must not dirty persisted piece positions');
 remoteBridge.onChange(null);
 console.log('Dilapidated Lighthouse: Safari resize cancels pending move/pan before Remote publication.');
+
+
+// Modern Lighthouse illumination toys: each pyramid breathes with a size-
+// specific period and Nest Cycle lights Large, Medium, Small in 580 ms steps.
+// Their effects are transient Canvas state, not edits to board files.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+click('stopLottery');
+click('stopTurnTimer');
+if(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('redSweep'))
+ click('redSweep');
+manualFixture([
+ Object.assign(manualPiece('breath-small',0,false),{x:-14}),
+ Object.assign(manualPiece('breath-large',2,false),{x:12})
+]);
+const breathingBaseline=JSON.stringify(exported());
+click('breathing');
+assert.match(ui.breathing.innerHTML,/Breathing: on/);
+assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('breathing'));
+drawing.lightAlphas=[];
+advanceToys(350);
+const breathFirst=drawing.lightAlphas.slice(-2);
+assert.equal(breathFirst.length,2);
+assert.ok(breathFirst.every(value=>value>=.035&&value<=1));
+drawing.lightAlphas=[];
+advanceToys(620);
+const breathSecond=drawing.lightAlphas.slice(-2);
+assert.ok(breathSecond.some((value,i)=>Math.abs(value-breathFirst[i])>.01),
+ 'size-specific breathing must change actual pyramid illumination over time');
+const breathAtHide=breathSecond.slice();
+document.hidden=true;
+events['document:visibilitychange']();
+assert.equal(toyIntervals.size,0,'hidden Safari must not continue breathing paints');
+advanceToys(7000);
+document.hidden=false;
+events['document:visibilitychange']();
+const breathResumed=drawing.lightAlphas.slice(-2);
+assert.ok(breathResumed.every((v,i)=>Math.abs(v-breathAtHide[i])<1e-8),
+ 'breathing resumes its paused phase instead of jumping seven seconds ahead');
+assert.equal(JSON.stringify(exported()),breathingBaseline,
+ 'Breathing must not change exported board geometry or history');
+click('breathing');
+assert.equal(ui.breathing.innerHTML,'Breathing: off');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'stopping Breathing restores fully illuminated pieces');
+
+// Verify nested structures only: a stack or ordinary piece never cycles.
+// Use solid upright shapes for a single measurable Canvas fill per piece.
+manualFixture([
+ manualPiece('cycle-large',2,false,'cycle-group','pyramid','nest'),
+ manualPiece('cycle-medium',1,false,'cycle-group','pyramid','nest'),
+ manualPiece('cycle-small',0,false,'cycle-group','pyramid','nest'),
+ Object.assign(manualPiece('cycle-free',0,false),{x:18,y:22})
+]);
+const cycleBaseline=JSON.stringify(exported());
+click('nestCycle');
+assert.match(ui.nestCycle.innerHTML,/Nest Cycle: on/);
+assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('nestCycle'));
+drawing.lightAlphas=[];
+advanceToys(100);
+assert.deepEqual(drawing.lightAlphas.slice(-4),[1,.025,.025,1],
+ 'the first 580 ms phase illuminates only the Large nested member');
+drawing.lightAlphas=[];
+advanceToys(580);
+assert.deepEqual(drawing.lightAlphas.slice(-4),[.025,1,.025,1],
+ 'the second phase illuminates the Medium nested member');
+drawing.lightAlphas=[];
+advanceToys(580);
+assert.deepEqual(drawing.lightAlphas.slice(-4),[.025,.025,1,1],
+ 'the third phase illuminates the Small nested member');
+click('breathing');
+drawing.lightAlphas=[];
+advanceToys(100);
+assert.deepEqual(drawing.lightAlphas.slice(-3,-1).map(x=>x===1||x===.025),[true,true],
+ 'Nest Cycle must override Breathing for nested members');
+click('breathing');
+click('nestCycle');
+assert.deepEqual(drawing.lightAlphas.slice(-4),[1,1,1,1],
+ 'stopping both toys must clear all illumination changes');
+assert.equal(JSON.stringify(exported()),cycleBaseline,
+ 'Nest Cycle must not change physical coordinates or structures');
+
+// Imported stacks are not nests; even same-size grouped members stay lit.
+manualFixture([
+ manualPiece('cycle-stack-large',2,false,'stack-only','pyramid','stack'),
+ manualPiece('cycle-stack-small',0,false,'stack-only','pyramid','stack')
+]);
+click('nestCycle');
+drawing.lightAlphas=[];
+advanceToys(700);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'Nest Cycle must never dim members of a Stack structure');
+click('nestCycle');
+
+// Lightweight Remote frames preserve active toy names and animate only
+// projected light, never the authoritative board or persistence.
+manualFixture([
+ manualPiece('remote-cycle-large',2,false,'remote-nest','pyramid','nest'),
+ manualPiece('remote-cycle-small',0,false,'remote-nest','pyramid','nest')
+]);
+const projectedCycleBaseline=JSON.stringify(exported());
+window.DilapidatedRemoteBoard.setRemotePaired(true,'controller',false);
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+ activeToys:['nestCycle','breathing']
+}),true);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.025],
+ 'a projected Nest Cycle must light its Large member initially');
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().nestCycleActive,true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().breathingActive,true);
+assert.ok(toyIntervals.size>0,
+ 'a projected continuous toy must keep repainting without new Remote frames');
+drawing.lightAlphas=[];
+advanceToys(1200);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[.025,1],
+ 'a projected Nest Cycle must advance to Medium/Small phases on its own clock');
+drawing.lightAlphas=[];
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'stopping remote illumination restores both physical footprints');
+assert.equal(JSON.stringify(exported()),projectedCycleBaseline);
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:['breathing']}),true);
+assert.ok(toyIntervals.size>0,'projected Breathing requires an animation interval');
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(toyIntervals.size,0,'disconnecting Remote must stop unused projected clocks');
+assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
+ 'disconnecting Remote must restore local illumination immediately');
+console.log('Dilapidated Lighthouse: Breathing and Nest Cycle geometry-safe, suspension-aware lighting and lightweight Remote parity.');
