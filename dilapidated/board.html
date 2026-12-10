@@ -264,8 +264,10 @@ function breathingOpacity(a,now,start){
 function radarPosition(now,start,offset){
  return normalizeHeading(offset+(now-start)*1.8/33);
 }
-function radarOpacity(px,py,angle){
- var elementAngle=normalizeHeading(Math.atan2(py-c.height/2,px-c.width/2)*180/Math.PI);
+function radarOpacity(a,angle){
+ // Aim at physical board coordinates, not pixels. Camera panning and Safari
+ // chrome changes must not rotate or distort a toy's illumination sector.
+ var elementAngle=normalizeHeading(Math.atan2(a.y,a.x)*180/Math.PI);
  var behind=normalizeHeading(angle-elementAngle);
  if(behind<=18)return 1;
  if(behind<=62)return 1-(behind-18)/44*.965;
@@ -684,7 +686,7 @@ if(!lotteryActive){
  if(breathingAt)continuousOpacity=Math.min(continuousOpacity,
   breathingOpacity(a,now,breathingAt));
  if(radarAngle!==null)continuousOpacity=Math.min(continuousOpacity,
-  radarOpacity(px,py,radarAngle));
+  radarOpacity(a,radarAngle));
  if(heartbeatAt)continuousOpacity=Math.min(continuousOpacity,
   heartbeatOpacity(a,now,heartbeatAt,heartbeatOddId));
  if(sweepLineY!==null){
