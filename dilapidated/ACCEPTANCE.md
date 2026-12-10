@@ -1,3 +1,9 @@
+## Imported offset stack: keyboard and rotation-control test (hardware pending)
+
+On a real iPad with physical keyboard support, import an explicit two-member stack containing one small upright block at the center and another 80 mm to its right at a 45-degree heading. Select the centered block. Press the right-arrow key once. Only the centered block should move by 1 mm; the group must dissolve, with the distant member unchanged. Undo once: the exact group identifier, both positions and both headings must return. Repeat with the right bracket (`]`) rotation key and with the visible Rotate Right button; the distant block must not rotate. On an aligned pair, the same actions must preserve the group and transform both members. Record the device, Safari and operating system versions, and before/after exports. These steps have not been physically verified.
+
+---
+
 ## Imported-board tap isolation (physical Safari hardware pending)
 
 On a genuine older iPad, tap a small pyramid once, then immediately import a different board containing a small pyramid at the same screen location. Tap the new pyramid once within 400 milliseconds of the old tap. Its size and exported piece data must not change; it should only be selected. Repeat by re-importing the identical board and tapping once immediately; the piece must still not resize or disappear. Undo must not acquire an invisible piece edit. Record the device model, operating system, Safari version and exported boards. The Node and current Chromium/WebKit checks do not prove this on historical hardware.
