@@ -1,3 +1,13 @@
+## Adjacent tap identity and repeated structure actions (older-Safari physical acceptance pending)
+
+Use an actual older iPad, not a desktop WebKit emulation. On the Dilapidated board, make two small upright pyramids adjacent without overlapping, separated by roughly 15 mm center to center. Tap near the right edge of the left pyramid, then within 400 milliseconds tap near the left edge of the right pyramid, keeping tap positions within 35 logical screen pixels. The second pyramid **must select without changing size**. Tap the right pyramid again quickly; only that pyramid must enlarge, and one Undo must restore its original size. Repeat first tapping blank canvas just outside the footprint, then a nearby spot inside a pyramid; the nearby piece must select, not resize or disappear. Confirm a true double-tap on empty canvas still creates a piece.
+
+Next, import a two-member nest with distinct sizes and record the exported member IDs, group ID, positions and headings. Press Nest again without adding another piece. Export: every recorded value must be identical; Undo must return to the board before the import, not an invented intermediate state. Repeat with a two-member stack whose members intentionally have different coordinates; pressing Stack again must not move either member or change the group ID. Finally, overlap a third piece with the same stack, press Stack and confirm the new piece joins the structure and Undo reverses the regrouping.
+
+Record iPad model, iOS/Safari version, calibration (logical pixels/mm), video of the taps, before/after JSON and whether other long-session interactions still function. The existing Chromium/WebKit and JavaScript regressions are provisional until this physical acceptance is completed.
+
+---
+
 ## Active-gesture replacement and Remote Snap lock (hardware pending)
 
 On a real older iPad, import a board with a single upright small pyramid. Begin dragging it with a finger while a paired Controller causes an authoritative replacement board to arrive, then finish the original gesture. The replacement pyramid must remain unmodified; no phantom Undo entry or error should appear. Repeat by starting a drag and pressing Clear from another input (if practical) and by disconnecting Remote mid-drag. Clear must produce an empty board, and one Undo must recover the exact original pose. A canceled or disconnected drag must never commit a partial move. Also import a different named or file-based board during an unfinished drag; one Undo must restore the original board's exact pose from before that drag, not the temporary position under the finger.
