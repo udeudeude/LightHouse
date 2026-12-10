@@ -1,3 +1,30 @@
+## Integration and Lottery regression repair (December 10, 2026)
+
+- [x] **Red Sweep merged:** [#165](https://github.com/udeudeude/LightHouse/pull/165) merged to `main` at [`9e865df1`](https://github.com/udeudeude/LightHouse/commit/9e865df1bdc3a041d77e65bab5118d98d054e1bf) after its current-head CI, Android, iOS and staged publishing checks all succeeded.
+- [x] **Lottery CI failures diagnosed:** [#166](https://github.com/udeudeude/LightHouse/pull/166) exposed a genuine Canvas defect: the last animation tick removed Lottery before painting the restored full-brightness board, so both Chromium and WebKit retained a dimmed frame. Its Node regression also erroneously expected no active toys even though Dice Bubble was intentionally left active by earlier tests.
+- [x] **Fixes committed to #166:** Force the final Lottery frame to repaint even when Lottery is no longer active; require that the Lottery toy alone stops and that both shapes' Canvas illumination alphas return to 1. The test no longer misidentifies a continuing Dice Bubble as a failure. Also found and repaired the same final-frame defect in Turn Timer: expiry now repaints the board without the stale timer border, with a deterministic regression.
+- [ ] **Integration gate:** Require the fresh-head full Node, Chromium/WebKit, HTML compatibility, Android and iOS checks to succeed before merging #166. Independently verify actual main Pages exact-commit publishing and playable board for the #165 merge and any later #166 merge.
+- [ ] **Physical hardware:** Real historical iPad Safari illumination, gesture behavior and long-session performance remain unverified; follow `ACCEPTANCE.md`. Other List 1 feature-parity tasks are still outstanding, so do not start List 2 or pause the hourly task.
+
+---
+
+## Public main deployment verification, December 10, 2026
+
+- [x] [Main Pages deployment 48523773444](https://github.com/udeudeude/LightHouse/actions/runs/48523773444) completed successfully for #164's merge commit `2451c43c`. The deploy job executed the exact public revision-content probe and the staged browser jobs succeeded. This is an actual deployed-revision attestation, **not** an older Safari hardware test. Next publication must be checked separately after #165 merges.
+
+---
+
+## List 1 step 7: Light Lottery blackout/reveal parity (December 10, 2026, proposed)
+
+- [x] **Compared actual modern source:** `lib/ui/board_screen.dart` `_runLightRandomizer` begins with a 120-millisecond all-dark lead-in, runs 120-millisecond contestant illumination beats, then a 240-millisecond all-dark pause, an 840-millisecond winner burst, and a 1296-millisecond gradual restoration. The Dilapidated version previously jumped immediately from chase to winner, then kept every losing piece black until a 2500-millisecond timeout.
+- [x] **Implemented on this branch:** Add the opening 120-millisecond blackout and retain the chase beats; insert the final blackout; animate real per-piece opacity for the winner reveal and restoration using the same local and lightweight-Remote progress timeline. Do not let Red Sweep dim the Lottery winner while the randomizer owns illumination. Retain existing toy visibility suspension, no board-history changes, and older-Safari-compatible JavaScript.
+- [x] **Added deterministic Canvas regression coverage:** Observe all pieces dark during the blackout, an illuminated winner with dark losing pieces during the burst, intermediate losing-piece opacities during restoration, completion, and unchanged board exports. Previous Remote frame tests continue to apply. An independent V8 Canvas smoke run observed opening darkness, winner chase, final blackout, intermediate restoration alpha (0.0926 after 960 ms), and inactive completion. Full repository and Chromium/WebKit workflows are still pending; this is not hardware evidence.
+- [ ] **Integration dependency:** [#165](https://github.com/udeudeude/LightHouse/pull/165) must first merge after its required Android retry and other gates; then require fresh-head JavaScript, desktop Chromium/WebKit, HTML compatibility, Android and iOS results for this branch. After merge, verify public Pages exact-commit publication and playable board independently.
+- [ ] **Genuine historical-Safari acceptance:** Follow the Light Lottery hardware test at the top of `ACCEPTANCE.md`; the desktop harness does not prove iOS 9/12 draw timing, illumination, or stability.
+- [ ] **Remaining List 1:** Physical geometry, calibration and light, touch gestures and pushing, comprehensive underlay/toy parity, mixed modern Remote peers, historical Safari memory/performance and a full acceptance matrix. Do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 step 7: Red Sweep motion and lighting parity (December 10, 2026, proposed)
 
 - [x] **Prior Zendo integration:** [#164](https://github.com/udeudeude/LightHouse/pull/164) merged at [`2451c43c`](https://github.com/udeudeude/LightHouse/commit/2451c43cb438d7e75112ce3a23ae2c1a1b9a97b3) after current-head Node, Chromium/WebKit, HTML, Android and iOS checks succeeded. The main deployment must be checked independently.
@@ -27,7 +54,7 @@
 **Source of truth for the remaining scope:** A checked box below represents the cited submilestone, not completion of an entire parity category. Older dated entries below are a historical development journal; their pending checkboxes may have been superseded. Do not declare List 1 finished, create List 2, or pause hourly work until all feasible software parity and deployment tasks are checked and physical tests are explicitly separated.
 
 1. [x] **Integrate #81/#82 lineage:** [#81](https://github.com/udeudeude/LightHouse/pull/81) merged as `3137f40d`; [#82](https://github.com/udeudeude/LightHouse/pull/82) closed unmerged and superseded by merged [#83](https://github.com/udeudeude/LightHouse/pull/83), `1250d69a`.
-2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed the public playable-board/exact-revision probe. [ ] Reverify the latest main revision after #161 and #162 ([#161](https://github.com/udeudeude/LightHouse/pull/161) and [#162](https://github.com/udeudeude/LightHouse/pull/162) now merged), and after the next integration.
+2. [x] **Playable board and publication baseline:** [#160 main Pages run 48497399918](https://github.com/udeudeude/LightHouse/actions/runs/48497399918) passed its public playable-board/exact-revision probe. [x] **#164 main Pages deployment [48523773444](https://github.com/udeudeude/LightHouse/actions/runs/48523773444) verified:** build, staged Chromium/WebKit browser tests and deploy succeeded; the deployment log shows the published revision probe comparing `revision.txt` with exact main commit `2451c43cb438d7e75112ce3a23ae2c1a1b9a97b3`. [ ] Reverify after #165 and subsequent integrations.
 3. [ ] **Geometry, illumination, orientation, ruler calibration:** Upright/flat pyramids and wedges, full/wall illumination and calibration exist with software regressions; physical ruler, lighting edge cases, orientation and genuine old-iPad comparison are unverified.
 4. [ ] **Interactions:** Move, rotate, tip, size, nesting, stacking, snapping, pushing and gesture cancellation have baseline automated coverage. Offset-member, stale-tap and structure-ID corrections are merged through #162. [#163](https://github.com/udeudeude/LightHouse/pull/163) proposes transactional cancellation when controls interrupt gestures. Pushing chains, mixed poses and old touch-controller parity remain.
 5. [ ] **Persistence and board management:** New, Undo/Redo, autosave, damaged-save recovery, named boards and file import/export exist and have deterministic regressions. Verify real device storage failures and cross-version roundtrips; ensure #163's interrupted-import tests pass.

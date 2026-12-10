@@ -1,3 +1,17 @@
+## Light Lottery blackout, winner burst and restore (physical iPad test pending)
+
+On a real older iPad, record its model, operating system and Safari versions. Create or import three widely separated luminous pyramids, including a flat piece, and export the board as a baseline. Start Light Lottery and record a screen video with the whole board visible.
+
+1. All pieces should first go dark for approximately 120 milliseconds. During the subsequent approximately 3-to-10-second contestant chase, only one piece should glow at a time; the lit choice should change about every 120 milliseconds without immediately repeating when multiple pieces exist.
+2. Just before the winner appears, **all** pieces should go dark for approximately 240 milliseconds. The winning piece must then light up and show a ring expanding for approximately 840 milliseconds, while losers stay dark.
+3. Once the ring vanishes, the losing pyramids should **gradually** brighten for approximately 1296 milliseconds, rather than switching on simultaneously. The winner should remain bright. Check this under normal and full/wall illumination; selected outlines must remain usable.
+4. Repeat with Red Sweep active. While the Lottery is choosing or revealing, Sweep must not override Lottery's illumination. Hide Safari mid-Lottery for 20 seconds and restore it: animation should resume without jumping to a winner. Test Stop Lottery during the chase, burst and restoration. If a second Dilapidated peer is available, confirm the remote projected winner and fade; record any difference with a modern Lighthouse peer rather than asserting interoperability.
+5. Export again and compare every element's identifier, size, pose, position, heading, illumination and structure membership against baseline. No toy animation should modify or add Undo history. Record diagnostic paint times, dropped frames, errors, any forced reload and before/after files.
+
+The source and desktop Chromium/WebKit tests do not constitute physical compatibility evidence.
+
+---
+
 ## Red Sweep return stroke and pyramid lighting (actual older Safari; pending)
 
 On a real older iPad, identify the exact hardware, operating system and Safari version. Export a board containing at least three separated pyramids at different vertical positions, including a rotated flat triangle and an upright pyramid, then run **Red Sweep** with a two-second cycle.
