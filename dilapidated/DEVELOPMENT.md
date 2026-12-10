@@ -1,9 +1,50 @@
+## List 1 checkpoint, December 9, 2026 (23:18 Eastern session)
+
+- [x] **[#153](https://github.com/udeudeude/LightHouse/pull/153) merged** as `23d37514` after its exact-head JavaScript, Chromium/WebKit, Android and iOS checks passed. Main-branch public deployment of this merge still requires separate verification; real historical iPads remain untested.
+- [x] **Reconciled #155 publication-attestation PR against merged #153:** Kept both sets of development and hardware-acceptance instructions, and adopted the exact-commit Pages revision probe without modifying modern or Abandoned Lighthouse source.
+- [ ] **#155 integration and published revision:** Require all exact-head checks after reconciliation, merge, then inspect the main Pages run and public `dilapidated/revision.txt` content. A successful HTTP probe alone does not establish historical Safari compatibility.
+- [ ] **List 1 still outstanding:** visual geometry/illumination parity, underlay fidelity, toys, Remote interoperability, long-play Safari reliability, physical ruler and touch testing. Do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 step 2 / step 10: deployed revision attestation (December 9, 2026)
 
 - [x] **Identified a publication verification gap:** The existing Pages probe only asserted stable board HTML and script markers, so an older, successfully cached deploy would pass even when the current commit had not arrived.
 - [x] **Implemented on this proposed branch:** Stage a plain-text `dilapidated/revision.txt` carrying the exact workflow commit and require the public Pages URL to serve precisely that commit after deployment, using a cache-busting query parameter and existing network retry policy. This compares the *deployed revision*, rather than merely static asset existence. No edits to modern Lighthouse or Abandoned Lighthouse.
 - [ ] **Integration gates:** Run the changed Pages workflow's staged Chromium/WebKit and publication checks, plus existing CI and platform workflows; merge only when required checks pass. Following the main push, inspect the actual Pages deployment result and its revision proof. This remains HTTP publication evidence, not physical older-Safari testing.
 - [ ] **Remaining List 1:** hardware geometry/illumination, actual Remote peers, comprehensive feature parity, historical Safari memory/performance and other autonomous source work. No List 2 or pause.
+
+---
+
+
+## List 1 integration checkpoint, December 9, 2026 (22:15 Eastern session)
+
+- [x] **#154 merged:** [PR #154](https://github.com/udeudeude/LightHouse/pull/154) merged at `ed3fc3bc`; JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS all succeeded at exact PR head `0f8c73be`. Main-branch Pages publishing [48463037652](https://github.com/udeudeude/LightHouse/actions/runs/48463037652) passed, including its public playable-board probe; physical old-iPad compatibility remains unverified.
+- [x] **#153 browser regression identified and source corrected (fresh checks pending):** [Browser run 48463214099](https://github.com/udeudeude/LightHouse/actions/runs/48463214099) found an actual size discrepancy, not harmless floating-point drift: after an import, a single selection was mistaken for a second tap from the *previous board*, resizing the newly imported piece from small to medium. The gesture Undo correctly restored that already-altered piece, which fooled the original test. A successful changed import now resets the double-tap timer. Added a deterministic Node cross-import tap regression and a Chromium/WebKit assertion that merely selecting a new board cannot mutate it; the stronger semantic rollback comparator remains. Do not merge without passing exact-head checks.
+- [x] **Integration work:** Combined #154's flat illumination no-op, regression tests and acceptance instructions into #153's imported-structure gesture work, maintaining both histories through a merge commit. No modern Lighthouse or Abandoned Lighthouse source modified.
+- [ ] **Merge and deployment:** Require #153 refreshed exact-head JavaScript, Chromium/WebKit, Android, iOS and HTML compatibility checks after this combined commit; merge only if required checks pass. Independently verify public Pages deployment. Historical Safari and real Remote/geometry still require physical tests.
+- [ ] **Substantial feasible List 1 remains:** underlay fidelity, full gesture and toy parity, multi-peer Remote interoperability and older browser performance. Do not create List 2 or pause hourly work.
+
+---
+
+## List 1 integration checkpoint, December 9, 2026 (21:30 Eastern onward)
+
+- [x] **[#150](https://github.com/udeudeude/LightHouse/pull/150) merged** as `edc07aef` after exact-head JavaScript CI, Chromium/WebKit, Android and iOS success. Its [public Pages publishing run 48455712569](https://github.com/udeudeude/LightHouse/actions/runs/48455712569) subsequently passed, including the deployed playable-board URL probe. This proves publication and staged browser checks, not actual older-iPad Remote connectivity.
+- [x] **[#151](https://github.com/udeudeude/LightHouse/pull/151) merged** as `eac8bb09` after fixing a browser test's preexisting imported fixture and integrating #150. Refreshed exact-head JavaScript CI [48456225514](https://github.com/udeudeude/LightHouse/actions/runs/48456225514), [Chromium/WebKit 48456225374](https://github.com/udeudeude/LightHouse/actions/runs/48456225374), [Android 48456225426](https://github.com/udeudeude/LightHouse/actions/runs/48456225426), [iOS 48456225376](https://github.com/udeudeude/LightHouse/actions/runs/48456225376) passed. Main Pages publication for #151 must be checked independently.
+- [x] **Offset-structure gesture fix now on [#153](https://github.com/udeudeude/LightHouse/pull/153):** #152's four-file patch and passed previous-head checks were reapplied over merged #151 without discarding any upstream source or checklist. The old #152 was closed as superseded because its ref could not be advanced. This is one implementation, not two different fixes.
+- [ ] **#153 latest-head gate and main publication:** Require new JavaScript CI, staged Chromium/WebKit, Android, iOS success before merging #153. Then confirm its main Pages deployment, browser tests and public URL probe. Do not infer physical old-iPad reliability.
+- [ ] **Remaining substantial List 1:** older Safari physical geometry/light, fidelity of underlays/gestures/Remote and toys, actual older Safari performance and memory, live pairing, further software parity and tests. Continue; do not prepare List 2 or disable hourly work.
+
+---
+
+## List 1 step 4: misaligned imported structure gesture parity, December 9, 2026 (night run)
+
+- [x] **Inspected live repository and open work:** No standalone open issues. #81 merged; #82's intended behavior was superseded by merged #83. #150's final-head CI, staged Chromium/WebKit, Android and iOS passed and [#150](https://github.com/udeudeude/LightHouse/pull/150) merged as `edc07ae`. Main publishing for that merge was running at inspection, so production verification is separately pending.
+- [x] **Localized [#151](https://github.com/udeudeude/LightHouse/pull/151)'s staged browser failure:** Chromium and WebKit failed the keyboard nudge at a test fixture that had just imported two grouped blocks; `#add` selected the third element, but the test asserted `shapes[0]` moved. Corrected the test to clear the imported structure before its independent keyboard scenario in commit `823043c`. #151 exact-head staged browser/CI verification and merge remain pending, not falsely reported complete.
+- [x] **Compared modern `BoardController.beginTransform` against this editor:** Modern removes a structure before transforming if any member is flat, more than 0.05 millimeters apart, or has a relative heading exceeding 0.1 degrees. Dilapidated previously moved/rotated *every* member of an offset imported group together, potentially displacing an untouched distant pyramid. This branch now dissolves the entire unaligned group at the first material one-finger drag, Shift-mouse rotation or two-finger rotation/translation. A mere selection does not destroy grouping; cancellation and Undo restore the original members. Aligned upright structures remain rigid.
+- [x] **Committed deterministic regression cases** for distant imported group one-finger drag, two-finger rotation, Shift rotation, no-motion touch, gesture cancel, Undo/Redo and aligned nest rigid movement, in `scripts/test_dilapidated.cjs`. These are implementation and test additions, not passing-workflow or hardware claims.
+- [ ] **Required gates for this PR:** latest-head JavaScript CI, staged Chromium/WebKit, Android, iOS; merge once protected requirements pass; separately verify the successful main publication and public board probe. Follow the exact physical protocol in `ACCEPTANCE.md`. Modern Lighthouse and Abandoned Lighthouse source stay unchanged.
+- [ ] **List 1 remains substantial:** calibrated physical geometry/illumination, advanced gestures, user-visible underlay parity, Remote cross-edition pairing and toys, older Safari memory/long-play measurements, additional automated deployment acceptance. No List 2 or pause.
 
 ---
 
@@ -470,6 +511,7 @@ On the actual older iPad(s), load both diagnostic and playable URLs on Wi-Fi; ca
 - [x] **List 1 step 5, malformed backup atomicity, merged in #141:** Previous local-format JSON accepts any finite pyramid size and silently rounds/clamps it to Small/Medium/Large, and may accept duplicate piece IDs or malformed group metadata. Preserve genuine older files that omit IDs and metadata, but reject fractional/out-of-range sizes, empty/duplicate IDs, and invalid group IDs or kinds *before changing the board*. This patch adds explicit validation and seven deterministic import regressions. The original board and Undo stack must survive a rejected import.
 - [x] **Integration gate:** Latest-head JavaScript, Chromium/WebKit, Android and iOS passed before merging #141. Its public deployment is tracked separately above; these checks are not evidence of actual older-Safari file handling. Modern and Abandoned Lighthouse remain unchanged.
 - [ ] **Outstanding feasible List 1:** Underlay fidelity, comprehensive gesture parity, physical illumination/ruler tests, live Remote interoperability, browser longevity and older Safari performance; do not create List 2 or pause the scheduled work.
+
 
 ## List 1 step 3: flat-pose illumination edit parity, December 9, 2026 (night)
 
