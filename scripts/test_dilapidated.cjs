@@ -2351,3 +2351,50 @@ click('undo');
 assert.equal(JSON.stringify(board()),initialOffset,
  'one Undo restores group membership and orientation after toolbar rotation');
 console.log('Dilapidated Lighthouse: keyboard and toolbar transforms detach offset imported structures atomically.');
+
+
+// A board replacement is a new tap sequence even if it occurs less than
+// 400 ms after the preceding selection. This covers every load() caller,
+// not only file imports, and new/clear which does not use load().
+function tapAt(position){
+ canvas.onmousedown({clientX:position.x,clientY:position.y});
+ window.onmouseup({clientX:position.x,clientY:position.y});
+}
+manualFixture([manualPiece('tap-undo-boundary',0,false)]);
+click('size');
+advanceToys(500);
+let loadBoundaryPosition=gesturePosition('tap-undo-boundary');
+tapAt(loadBoundaryPosition);
+click('undo');
+const undoBoundary=JSON.stringify(board());
+tapAt(gesturePosition('tap-undo-boundary'));
+assert.equal(JSON.stringify(board()),undoBoundary,
+ 'first tap after Undo must select, not resize the restored board');
+click('redo');
+const redoBoundary=JSON.stringify(board());
+tapAt(gesturePosition('tap-undo-boundary'));
+assert.equal(JSON.stringify(board()),redoBoundary,
+ 'first tap after Redo must not count against the previous board');
+
+manualFixture([manualPiece('tap-old-remote',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-old-remote'));
+const remoteTapSeed=exported();
+remoteTapSeed.elements[0].id='tap-new-remote';
+remoteTapSeed.title='Fresh Remote authority';
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(remoteTapSeed,'seed'),true);
+const remoteTapBoundary=JSON.stringify(board());
+tapAt(gesturePosition('tap-new-remote'));
+assert.equal(JSON.stringify(board()),remoteTapBoundary,
+ 'the first tap after a Remote seed must not resize/delete its replacement');
+assert.equal(exported().elements[0].size,'small');
+
+manualFixture([manualPiece('tap-clear-boundary',0,false)]);
+advanceToys(500);
+tapAt(gesturePosition('tap-clear-boundary'));
+click('clear');
+assert.equal(board().shapes.length,0);
+tapAt({x:canvas.width/2,y:canvas.height/2});
+assert.equal(board().shapes.length,0,
+ 'first blank tap after New/Clear must not add a piece from the old double-tap');
+console.log('Dilapidated Lighthouse: Undo, Redo, Remote seed and New/Clear expire prior double-tap state.');
