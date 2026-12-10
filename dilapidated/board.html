@@ -745,8 +745,12 @@ function manualGroup(kind){
  for(i=0;i<s.length;i++){
   if(seen[i])continue;
   other=s[i];
-  // Actual rotated footprint contact, not a center-distance approximation.
-  if(!separation(origin,other))continue;
+  // Imported structures may have offset member poses. A new piece can
+  // overlap any member, not merely the selected anchor. Retain the rotated
+  // polygon narrow-phase check for wedges and other angled footprints.
+  var contact=false;
+  for(k=0;k<members.length;k++)if(separation(s[members[k]],other)){contact=true;break;}
+  if(!contact)continue;
   candidate=structureMembers(other);
   proposal=members.slice();
   for(j=0;j<candidate.length;j++)if(!seen[candidate[j]])proposal.push(candidate[j]);
