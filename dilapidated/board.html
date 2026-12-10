@@ -101,8 +101,7 @@ function localRuntimeState(){
   frame.turnTimerProgress=Math.max(0,Math.min(1,(toyTimer.end-now)/duration));
  }
  if(toySweepAt){
-  duration=toySweepSeconds*1000;
-  position=((now-toySweepAt)%duration+duration)%duration/duration;
+  position=redSweepPosition(now);
   toys.push('redSweep');
   frame.redSweepY=position;
  }
@@ -195,6 +194,15 @@ function remoteRuntimeState(){
   diceActive:remoteRuntime.diceActive,diceFaces:remoteRuntime.diceFaces}:null;
 }
 function toyNow(){return Date.now();}
+// Match modern Lighthouse: a complete Red Sweep cycle descends and returns.
+// One period contains both traversals, with no discontinuous jump at the edge.
+// Use this same phase for local Canvas paint and outbound Remote runtime.
+function redSweepPosition(now){
+ if(!toySweepAt)return null;
+ var period=toySweepSeconds*1000;
+ var phase=(((now-toySweepAt)%period+period)%period)/period*2;
+ return phase<=1?phase:2-phase;
+}
 function toyPiece(id){for(var i=0;i<s.length;i++)if(s[i].id===id)return s[i];return null;}
 function randomToyPiece(exclude){if(!s.length)return null;var list=[],i;for(i=0;i<s.length;i++)if(s[i].id!==exclude)list.push(s[i]);if(!list.length)return s[0];return list[Math.floor(Math.random()*list.length)];}
 function stopToyTicker(){if(toyTicker!==null){clearInterval(toyTicker);toyTicker=null;}}
@@ -297,8 +305,7 @@ function drawToyOverlay(){
    (toyTimer.seconds*1000))),20,false);
  if(remote&&remote.redSweepY!==null)drawSweepLine(remote.redSweepY,true);
  if(toySweepAt)
-  drawSweepLine(((now-toySweepAt)%(toySweepSeconds*1000))/
-   (toySweepSeconds*1000),false);
+  drawSweepLine(redSweepPosition(now),false);
 }
 // Persist the logical viewport that defines the physical board origin.
  // Without it, rotating an iPad shifts every exported pyramid by half the
@@ -508,9 +515,21 @@ function boardDiagnostics(){
  var memory=window.performance&&window.performance.memory,heap=memory&&isFinite(memory.usedJSHeapSize)?'\nJavaScript heap (if available): '+Math.round(memory.usedJSHeapSize/1048576)+' MiB':'';
  return 'Browser: '+navigator.userAgent+'\nViewport: '+window.innerWidth+' x '+window.innerHeight+'\nCanvas: '+c.width+' x '+c.height+'\nDevice pixel ratio: '+(window.devicePixelRatio||1)+'\nCalibration: '+ppm.toFixed(2)+' logical pixels/mm'+'\nPieces: '+s.length+'\nVisible pieces: '+paintRendered+'\nOffscreen skipped: '+paintSkipped+'\nRepaints this session: '+paintFrames+'\nLast paint: '+paintLast.toFixed(1)+' ms'+'\nSlowest paint: '+paintSlowest.toFixed(1)+' ms'+'\nMean paint: '+(paintFrames?paintTotal/paintFrames:0).toFixed(1)+' ms'+'\nRecent paints sampled: '+recentPaints.length+' / 120'+'\nRecent paint p95: '+recentPaintPercentile(.95).toFixed(1)+' ms'+'\nSlow paints (>33 ms): '+slowPaints+'\nVery slow paints (>100 ms): '+longPaints+'\nRuntime errors this session: '+diagnosticErrorCount+(diagnosticErrors.length?'\nLast errors (up to 8):\n'+diagnosticErrors.join('\n'):'')+'\nGeometry broad-phase rejects: '+collisionBroadRejects+'\nGeometry narrow-phase checks: '+collisionNarrowChecks+'\nHit-test broad-phase rejects: '+hitBroadRejects+heap;
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var lotteryChoice=toyLottery?toyLottery.choice:(remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryChoiceId:null);drawGrid(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var lotteryChoice=toyLottery?toyLottery.choice:(remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryChoiceId:null),sweepLineY=toySweepAt?c.height*redSweepPosition(toyNow()):null;drawGrid(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
-visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle=lotteryChoice&&lotteryChoice!==a.id?'#000':'white';if(toyFade&&toyFade.id===a.id)g.globalAlpha=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();g.fill();if(i===sel)g.stroke();}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel)g.strokeRect(-half,-length/2,half*2,length);} }else if(a.outline){
+visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle=lotteryChoice&&lotteryChoice!==a.id?'#000':'white';
+// The sweep illuminates only pieces intersected by its horizontal line,
+// using each rotated physical footprint, not just its center.
+if(sweepLineY!==null){
+ var sweepFootprint=polygon(a),topY=Infinity,bottomY=-Infinity,j;
+ for(j=0;j<sweepFootprint.length;j++){
+  var vertexY=cy+sweepFootprint[j][1]*ppm;
+  if(vertexY<topY)topY=vertexY;
+  if(vertexY>bottomY)bottomY=vertexY;
+ }
+ if(sweepLineY<topY||sweepLineY>bottomY)g.globalAlpha*=.035;
+}
+if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();g.fill();if(i===sel)g.stroke();}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel)g.strokeRect(-half,-length/2,half*2,length);} }else if(a.outline){
  // A hollow upright pyramid is four luminous walls, not a white square
  // followed by a black cutout. Painting black into the center would erase
  // any solid pyramid or underlay beneath it, unlike the modern even-odd ring.
@@ -521,7 +540,7 @@ visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=
   g.fillRect(-half,-half+band,band,inner);
   g.fillRect(half-band,-half+band,band,inner);
  }
- }else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
+ }else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.globalAlpha=1;g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
 for(var markerId in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,markerId)){
  var marker=toyPiece(markerId);if(!marker)continue;
  var rx=cx+marker.x*ppm,ry=cy+marker.y*ppm,rad=sizes[marker.size]*ppm/2+(remoteRipples[markerId]===2?13:7);
