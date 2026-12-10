@@ -2782,3 +2782,22 @@ click('undo');
 assert.equal(JSON.stringify(board()),beforeAtomicImport,
  'one Undo of import must restore the coherent pre-drag board');
 console.log('Dilapidated Lighthouse: commands, underlays, Zendo and file imports are atomic gesture boundaries.');
+
+const beforeAtomicCalibration=exported().elements[0].position.xMm;
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:184,clientY:240});
+ui.ppm.value='5.5';ui.ppm.onchange();
+window.onmouseup({clientX:184,clientY:240});
+assert.equal(board().ppm,5.5,
+ 'physical calibration change must use the requested value, not the value restored during cancellation');
+assert.equal(board().shapes[0].x,0,
+ 'calibration must not preserve a tentative drag');
+assert.ok(Math.abs(exported().elements[0].position.xMm-beforeAtomicCalibration)<0.00001,
+ 'calibration must keep the exported physical origin fixed');
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmousemove({clientX:181,clientY:240});
+ui.rotationSnap.value='30';ui.rotationSnap.onchange();
+window.onmouseup({clientX:181,clientY:240});
+assert.equal(saved['dilapidated-rotation-snap-v1'],'30',
+ 'rotation preference must keep the chosen value through a gesture cancellation');
+console.log('Dilapidated Lighthouse: physical calibration and rotation preferences preserve requested values across cancellation.');
