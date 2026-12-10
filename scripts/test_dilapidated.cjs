@@ -2886,9 +2886,13 @@ drawing.lightAlphas=[];
 advanceToys(480);
 assert.ok(drawing.lightAlphas.some(alpha=>alpha>0&&alpha<1),
  'after the burst, losing pyramids must fade back in gradually');
+drawing.lightAlphas=[];
 advanceToys(1300);
-assert.deepEqual(Array.from(window.DilapidatedRemoteBoard.localRuntimeState().activeToys),[],
- 'the lottery should end after the modern 840+1296 ms reveal');
+assert.ok(drawing.lightAlphas.length>=2&&
+ drawing.lightAlphas.slice(-2).every(alpha=>alpha===1),
+ 'the final Lottery tick must repaint both pieces at full brightness');
+assert.ok(!Array.from(window.DilapidatedRemoteBoard.localRuntimeState().activeToys).includes('lightLottery'),
+ 'the lottery must finish after the modern 840+1296 ms reveal, independently of other toys');
 assert.equal(JSON.stringify(exported().elements),lotteryBaseline,
  'Light Lottery animation must not mutate the saved pyramid board');
 console.log('Dilapidated Lighthouse: Lottery blackout, burst and gradual restoration match modern light timing.');
