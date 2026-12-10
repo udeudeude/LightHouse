@@ -1363,6 +1363,60 @@ async function run(name,engine,origin){
     if(Object.values(touchTarget).some(value=>!value))
       throw Error('Browser two-finger touch targeting/blank pan regression: '+
         JSON.stringify(touchTarget));
+
+    // Browser-engine confirmation of the other transform paths missed by
+    // two-finger gesture coverage. This is modern WebKit, not Safari 9.
+    const offsetCommands=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,canvas=document.getElementById('c');
+      const pause=()=>new Promise(resolve=>setTimeout(resolve,460));
+      const fireSelect=()=>{
+        const options={bubbles:true,clientX:canvas.width/2,clientY:canvas.height/2};
+        canvas.dispatchEvent(new MouseEvent('mousedown',options));
+        window.dispatchEvent(new MouseEvent('mouseup',options));
+      };
+      const checks={};
+      for(const mode of ['arrow','bracket','button']){
+        const scale=board.dimensions().pixelsPerMm;
+        const x=canvas.width/(2*scale),y=canvas.height/(2*scale);
+        const seed={format:'lighthouse-board',version:4,title:'Offset command check',
+          underlay:'none',elements:[
+            {id:'offset-command-left',size:'small',pose:'upright',
+              position:{xMm:x,yMm:y},headingDegrees:0,
+              illumination:'wall',kind:'pyramid'},
+            {id:'offset-command-right',size:'small',pose:'upright',
+              position:{xMm:x+80,yMm:y},headingDegrees:45,
+              illumination:'wall',kind:'pyramid'}
+          ],structures:[{id:'offset-command-stack',kind:'stack',
+            memberIds:['offset-command-left','offset-command-right']}]};
+        if(!board.applyProposal(seed,'seed')){checks[mode]=false;continue;}
+        await pause(); // A prior single-tap must not count as a double-tap.
+        fireSelect();
+        const before=board.exportState();
+        if(mode==='arrow')
+          window.dispatchEvent(new KeyboardEvent('keydown',
+            {key:'ArrowRight',bubbles:true,cancelable:true}));
+        else if(mode==='bracket')
+          window.dispatchEvent(new KeyboardEvent('keydown',
+            {key:']',bubbles:true,cancelable:true}));
+        else document.getElementById('right').click();
+        const after=board.exportState();
+        const anchorChanged=mode==='arrow'
+          ? Math.abs(after.elements[0].position.xMm-before.elements[0].position.xMm-1)<.001
+          : after.elements[0].headingDegrees!==before.elements[0].headingDegrees;
+        const bystanderUnchanged=
+          JSON.stringify(after.elements[1])===JSON.stringify(before.elements[1]);
+        document.getElementById('undo').click();
+        const reverted=board.exportState();
+        checks[mode]=anchorChanged&&bystanderUnchanged&&
+          after.structures.length===0&&
+          JSON.stringify(reverted.elements)===JSON.stringify(before.elements)&&
+          JSON.stringify(reverted.structures)===JSON.stringify(before.structures);
+      }
+      return checks;
+    });
+    if(Object.values(offsetCommands).some(value=>!value))
+      throw Error('Offset imported structure keyboard/toolbar browser regression: '+
+        JSON.stringify(offsetCommands));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
