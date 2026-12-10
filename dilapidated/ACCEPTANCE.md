@@ -1,3 +1,14 @@
+## Misaligned structure gesture acceptance (physical Safari hardware, pending)
+
+1. On a genuine older iPad, first export a backup. Import a modern board with two explicitly grouped upright blocks 80 millimeters apart and with headings of 0 and 45 degrees. Confirm both remain in one stack and that simply tapping the first piece preserves that stack.
+2. Drag only the first block by approximately 10 millimeters. The other block must neither move nor turn, and the group must dissolve. Undo must recover the exact coordinates, headings and structure identifier; Redo must separate again.
+3. Repeat with Shift-drag rotation using a mouse if supported and with two-finger rotation using touch. Only the touched block should turn, the distant member should remain unchanged, and Undo must restore the original grouping.
+4. During a drag, send a genuine touch cancellation or background the page. The in-progress split and movement must roll back; no partially separated group may remain in autosave or Remote.
+5. Import two upright pyramids in the same nest at the same physical position and heading. Drag or rotate one; both must transform together, and the original nest must persist. Repeat with a flat member in an explicitly imported stack: its transformation should dissolve the non-aligned group.
+6. Record iPad model, operating system and Safari version, an exported before/after board, physical ruler measurements, actual screen lighting and any interruptions or memory reloads. Automated Chromium/WebKit tests cannot establish historical Safari hardware compatibility.
+
+---
+
 ## Encrypted Remote reconnect epoch and stale-message acceptance (hardware pending)
 
 Pair a real older iPad (record model, iOS and Safari versions) to a second device with a stable network, first as Controller, then as Table Display. Save/export the starting board. Have the Controller drag, rotate, Undo and Redo several distinct pyramids while briefly disabling its Wi-Fi or backgrounding Safari, then restore connectivity. Reconnect if needed and wait for a fresh authoritative Display seed. **The old updates must never reappear after the fresh seed**, and the final Display board must match the intended current board. Repeat with two lightweight peers and with one modern Lighthouse peer, recording any protocol incompatibility rather than marking it passed.
