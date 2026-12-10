@@ -129,19 +129,56 @@
    },10000);
    status('handshaking');
   };
+  // Older Safari may deliver WebSocket binary messages as Blobs even when
+  // binaryType is arraybuffer. FileReader completes asynchronously. Without
+  // an ordered queue, a later packet can overtake an earlier one, causing
+  // Remote replay protection to discard a legitimate control/board message.
+  // Bound buffered data to avoid retaining unbounded Blobs on small iPads.
+  var incoming=[],bufferedBytes=0,readingBlob=false,maxBuffered=4*maximum,maxQueuedPackets=128;
+  function drainIncoming(){
+   if(closed||readingBlob)return;
+   while(incoming.length&&!closed){
+    var next=incoming.shift(),data=next.data;
+    if(data instanceof ArrayBuffer||data&&typeof data.byteLength==='number'){
+     bufferedBytes-=next.size;
+     try{decode(new Uint8Array(data));}catch(e){status('invalid packet');}
+     continue;
+    }
+    if(root.FileReader&&data&&typeof data.size==='number'){
+     readingBlob=true;
+     var reader=new root.FileReader();
+     reader.onload=function(){
+      readingBlob=false;
+      if(!closed){
+       bufferedBytes-=next.size;
+       try{decode(new Uint8Array(reader.result));}catch(e){status('invalid packet');}
+       drainIncoming();
+      }
+     };
+     reader.onerror=function(){
+      readingBlob=false;
+      if(!closed){bufferedBytes-=next.size;status('unreadable message');drainIncoming();}
+     };
+     // Safari can abort a pending Blob read during memory pressure or page
+     // suspension. Treat it as an unreadable frame and advance the queue.
+     reader.onabort=reader.onerror;
+     try{reader.readAsArrayBuffer(data);}
+     catch(e){readingBlob=false;bufferedBytes-=next.size;status('invalid packet');continue;}
+     return;
+    }
+    bufferedBytes-=next.size;
+   }
+  }
   socket.onmessage=function(message){
    if(closed)return;
    var data=message.data;
-   try{
-    if(data instanceof ArrayBuffer){decode(new Uint8Array(data));return;}
-    if(data&&typeof data.byteLength==='number'){decode(new Uint8Array(data));return;}
-    if(root.FileReader&&data&&typeof data.size==='number'){
-     var reader=new root.FileReader();
-     reader.onload=function(){if(!closed)decode(new Uint8Array(reader.result));};
-     reader.onerror=function(){status('unreadable message');};
-     reader.readAsArrayBuffer(data);
-    }
-   }catch(e){status('invalid packet');}
+   var size=data&&typeof data.byteLength==='number'?data.byteLength:
+    root.FileReader&&data&&typeof data.size==='number'?data.size:-1;
+   if(!isFinite(size)||size<0)return;
+   if(size>maximum+1024){fail('protocol error');return;}
+   if(bufferedBytes+size>maxBuffered||incoming.length>=maxQueuedPackets){fail('network overload');return;}
+   incoming.push({data:data,size:size});bufferedBytes+=size;
+   drainIncoming();
   };
   socket.onerror=function(){fail('network error');};
   socket.onclose=function(){

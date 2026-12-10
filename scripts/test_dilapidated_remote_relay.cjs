@@ -74,6 +74,55 @@ assert.deepEqual(socket.sent.at(-1),Buffer.from([0x40,0x02,0,7]),
  'incoming QoS1 packet must be acknowledged');
 socket.receive(frame(0x30,Buffer.concat([prefix('another/topic'),Buffer.from('Ignored')])));
 assert.equal(messages.length,1,'unrelated topics are discarded');
+
+// On historical Safari, FileReader may asynchronously complete a Blob after
+// the next WebSocket message has arrived. Preserve original packet order.
+const pendingReads=[];
+root.FileReader=class DeferredReader {
+ readAsArrayBuffer(blob){pendingReads.push({reader:this,blob});}
+};
+function finishRead(error){
+ const item=pendingReads.shift();
+ assert(item,'expected pending FileReader');
+ if(error){item.reader.onerror();return;}
+ item.reader.result=Uint8Array.from(item.blob.bytes).buffer;
+ item.reader.onload();
+}
+function encryptedFrame(value){
+ return frame(0x30,Buffer.concat([prefix(topic),Buffer.from(value)]));
+}
+function receivedBlob(bytes){
+ socket.onmessage({data:{size:bytes.length,bytes:Array.from(bytes)}});
+}
+receivedBlob(encryptedFrame('Blob_First'));
+socket.receive(encryptedFrame('Array_Second'));
+assert.equal(pendingReads.length,1,'one Blob read is in flight');
+assert.equal(messages.length,1,'later ArrayBuffer cannot overtake earlier Blob');
+finishRead();
+assert.deepEqual(messages.slice(-2),['Blob_First','Array_Second'],
+ 'encrypted packets are delivered in wire arrival order');
+receivedBlob(encryptedFrame('Blob_Third'));
+receivedBlob(encryptedFrame('Blob_Fourth'));
+assert.equal(pendingReads.length,1,'only one FileReader runs at a time');
+finishRead();
+assert.equal(pendingReads.length,1,'second Blob read starts only after first');
+finishRead();
+assert.deepEqual(messages.slice(-2),['Blob_Third','Blob_Fourth']);
+receivedBlob(encryptedFrame('Unreadable'));
+socket.receive(encryptedFrame('After_Error'));
+finishRead(true);
+assert.equal(states.at(-1),'unreadable message');
+assert.equal(messages.at(-1),'After_Error',
+ 'unreadable Blob does not block subsequent authenticated packets');
+receivedBlob(encryptedFrame('Aborted'));
+socket.receive(encryptedFrame('After_Abort'));
+assert.equal(pendingReads.length,1);
+const aborted=pendingReads.shift();
+aborted.reader.onabort();
+assert.equal(states.at(-1),'unreadable message');
+assert.equal(messages.at(-1),'After_Abort',
+ 'an aborted FileReader must release its queue and deliver subsequent frames');
+
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
 assert.equal(timeouts.size,1,'PINGREQ starts a response deadline');
@@ -122,4 +171,29 @@ assert.equal(fourth.readyState,3,'missing PINGRESP forcibly retires stale socket
 assert.equal(states.at(-1),'network error');
 assert.equal(timers.size,0,'failure cancels keepalive interval');
 assert.equal(timeouts.size,0,'failure cancels ping watchdog');
+// A stalled FileReader must not pin arbitrarily many inbound Blobs on an
+// older tablet; retire the connection and let Remote reconnect safely.
+const overloaded=relay.connect(topic,{onStatus(value){states.push(value);}});
+const fifth=sentSockets.at(-1);
+fifth.open();
+fifth.receive([0x20,0x02,0,0]);
+fifth.receive([0x90,0x03,0,1,1]);
+assert.equal(overloaded.connected(),true);
+for(let i=0;i<5;i++)fifth.onmessage({data:{size:900000,bytes:[]}});
+assert.equal(overloaded.connected(),false,'buffered input has a finite cap');
+assert.equal(fifth.readyState,3,'oversized inbound backlog closes the connection');
+assert.equal(states.at(-1),'network overload');
+assert.equal(timers.size,0,'overload closes ping interval');
+assert.equal(timeouts.size,0,'overload clears handshake timeout');
+
+const tinyFlood=relay.connect(topic,{onStatus(value){states.push(value);}});
+const sixth=sentSockets.at(-1);
+sixth.open();
+sixth.receive([0x20,0x02,0,0]);
+sixth.receive([0x90,0x03,0,1,1]);
+sixth.onmessage({data:{size:1,bytes:[0]}}); // Keep one Blob read stalled.
+for(let i=0;i<129;i++)sixth.receive([0]); // Tiny packets also need a cap.
+assert.equal(tinyFlood.connected(),false,'queued frame count is bounded independently of bytes');
+assert.equal(sixth.readyState,3);
+assert.equal(states.at(-1),'network overload');
 console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and liveness deadlines passed.');

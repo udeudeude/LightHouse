@@ -9,7 +9,23 @@
 - [ ] **Still feasible List 1:** modern peer protocol parity, underlays, gestures, toys, Safari performance and live publishing verification. Older-iPad timing, calibration, illumination and actual peer pairing remain physical tests. Do not mark List 1 finished or create List 2.
 
 ---
+## List 1 session: Remote recovery and older Safari reliability, December 9, 2026 (evening)
 
+- [x] **Inspected main, open PRs, standalone issues and latest automated runs.** #81 merged; #82 superseded by #83. Main was 643a34c when the session began; no standalone open GitHub issues returned. [#146](https://github.com/udeudeude/LightHouse/pull/146) passed CI, staged Chromium/WebKit, Android and iOS, then merged as [feabee6](https://github.com/udeudeude/LightHouse/commit/feabee668a5bd65eede2d8f9c85c36ee70d5f119). Public publication after #146 needs independent confirmation; #147's preceding [public deployment](https://github.com/udeudeude/LightHouse/actions/runs/48429632253) passed.
+- [x] **Updated #148 against #146 and corrected an additional state-machine failure.** The ordered encrypted MQTT frame fix now includes #146's main changes. Previously remote-relay.js closed overload/protocol-error connections but remote-session.js did not recognize either fatal status, retaining a paired peer and never reconnecting. Both are now fatal: revoke authority, retire the socket and retry with a fresh authoritative seed. An aborted Safari FileReader now releases the queued messages. Only Dilapidated source changed; modern and Abandoned Lighthouse were preserved.
+- [x] **Deterministic tests committed on [#148](https://github.com/udeudeude/LightHouse/pull/148).** Relay tests simulate an aborted Blob read, while session tests verify both fatal statuses revoke the established peer, close the socket, reconnect and require fresh seeding. Passing exact-head automated checks and real broker/device testing remain independent gates.
+- [ ] **Next:** exact-head CI, Chromium/WebKit, Android, iOS; merge #148 only once required gates pass; independently verify main public deployment of #146 and #148 (board and Remote assets, not just staged artifacts). Physical old Safari, ruler, illumination and modern-to-lightweight Remote are unverified.
+- [ ] **Substantial remaining List 1 work:** toy/runtime parity, underlays, advanced gestures, saved-board interoperability, complex Remote semantics, older-Safari memory/render performance and broad browser coverage. Do not declare List 1 complete, create List 2 or pause hourly work.
+
+---
+## List 1 session: ordered Remote packets on historical Safari, December 9, 2026 (18:20 Eastern)
+
+- [x] **Repository and open issue inspection:** #147's exact-head CI, browser, Android and iOS checks passed and [#147](https://github.com/udeudeude/LightHouse/pull/147) merged at `643a34c`; no open standalone GitHub issues were returned. Historical #81 merged; #82 was superseded by merged #83.
+- [x] **Older-Safari Remote reliability improvement proposed:** Unlike ArrayBuffer packets, Safari's Blob WebSocket packets need asynchronous FileReader conversion. Previously each Blob started an independent read, allowing a later frame to overtake a control/board frame, which the Remote session's sequence-number replay protection would then discard. `dilapidated/remote-relay.js` now serializes Blob and ArrayBuffer packet processing in arrival order and caps retained inbound data to four mebibytes and queued frames to 128 (fail/reconnect rather than accumulate unbounded Blobs or tiny packets).
+- [x] **New deterministic regression tests written:** `scripts/test_dilapidated_remote_relay.cjs` simulates a pending Blob preceding an ArrayBuffer, two successive Blobs, and a failed Blob read followed by a valid packet, excess buffered bytes, and a flood of tiny frames. Tests target the actual relay transport, not a mocked board.
+- [ ] **Verification gates:** These commits need fresh exact-head Node/CI and browser results, and merge plus independent main-branch deployment. Old iPad/old Safari, real network broker, physical calibration, and live Remote interoperability remain unverified.
+- [ ] **[#146](https://github.com/udeudeude/LightHouse/pull/146) integration:** Existing head `e92e422` passed tests but was behind protected main. A merge-parent refresh at `e864c4a` includes #147's changes; exact-head CI and platform workflows must finish before #146 merges. Do not bypass branch protections.
+- [ ] **Remaining work:** Continue other List 1 parity, optimization, and deployed/browser checks; this session does not justify List 2 or pausing hourly development.
 
 ## List 1 active session: imported piece identity and backup fidelity, December 9, 2026 (17:15 Eastern)
 
