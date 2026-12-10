@@ -1,3 +1,14 @@
+## List 1, structure-import integrity, December 9, 2026 (evening session)
+
+- [x] **Implemented on branch `fix/dilapidated-import-structure-integrity-20261209` (not yet merged):** Import now checks that each local or modern structure has at least two members and one consistent kind; nested members must be upright, wall-illuminated pyramids of distinct physical sizes. Explicit stacks retain their permissive piece types and sizes. Historic missing group kinds still mean nests; older slightly misaligned coordinates remain loadable. Invalid data is rejected before altering board state, including Remote seed/state proposals.
+- [x] **Added deterministic regression coverage** in `scripts/test_dilapidated.cjs` for valid local/modern nests, invalid local singleton or mixed-kind groups, duplicate-size/opaque/flat/wedge nests, malformed modern nests and invalid Remote proposals. CI/browser/platform results must be checked separately before merge.
+- [ ] **Current-head checks and merge:** The branch needs its JavaScript/Chromium/WebKit, Android and iOS gates, then a merge and public deployed verification. Do not count proposed code or passing staged builds as deployed.
+- [x] **Earlier step 9 integration:** [#146](https://github.com/udeudeude/LightHouse/pull/146) is merged into main at `feabee668a` (December 9, 2026). Historical Safari dice layout now uses explicit margins instead of unsupported flex-gap. Hardware compatibility remains unverified.
+- [ ] **Concurrent Remote work:** [#148](https://github.com/udeudeude/LightHouse/pull/148) is open with required checks queued; ordered encrypted Blob processing is not yet merged. This structure patch deliberately does not touch its Remote transport files.
+- [ ] **Still feasible List 1:** actual modern peer protocol parity, underlays, gestures, toys, Safari performance, staged and public publishing verification, plus outstanding usability issues. Older-iPad timing, calibration, illumination and live-device pairing remain physical tests. Do not declare List 1 finished or prepare List 2.
+
+---
+
 ## List 1 active session: imported piece identity and backup fidelity, December 9, 2026 (17:15 Eastern)
 
 - [x] **Step 1 integration confirmed from GitHub:** [#81](https://github.com/udeudeude/LightHouse/pull/81) is merged. [#82](https://github.com/udeudeude/LightHouse/pull/82) was closed without merge after its replacement [#83](https://github.com/udeudeude/LightHouse/pull/83) merged; do not reopen or duplicate it.
