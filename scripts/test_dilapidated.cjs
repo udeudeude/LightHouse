@@ -2844,9 +2844,17 @@ assert.equal(exported().elements.length,2);
 click('lightLottery');
 assert.equal(window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
  null, 'the lottery should begin with a 120 ms all-dark beat');
-advanceToys(120);
+document.hidden=true;
+events['document:visibilitychange']();
+advanceToys(60000);
+document.hidden=false;
+events['document:visibilitychange']();
+advanceToys(119);
+assert.equal(window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
+ null, 'a hidden Safari tab must not consume the opening 120 ms beat');
+advanceToys(1);
 assert.equal(typeof window.DilapidatedRemoteBoard.localRuntimeState().lotteryChoiceId,
- 'string', 'the lottery should light a contestant after 120 ms');
+ 'string', 'the lottery should light a contestant after 120 visible ms');
 let lotteryBlackout=false;
 for(let lotteryStep=0;lotteryStep<96;lotteryStep++){
  drawing.lightAlphas=[];
