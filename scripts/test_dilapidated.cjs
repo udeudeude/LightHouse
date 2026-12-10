@@ -3254,6 +3254,9 @@ function toyFixture(shapes){
   'accept valid toy test fixture from the authoritative board adapter');
  assert.deepEqual(exported().elements.map(e=>e.id),shapes.map(e=>e.id),
   'lighting test must render fresh imported element identities, not a stale board');
+ click('resetView');
+ assert.equal(board().ox,0,'reset test viewport to see center pieces');
+ assert.equal(board().oy,0,'reset test viewport to see center pieces');
 }
 
 // Triangle Bounce scans the clipped triangular footprint, not the square
