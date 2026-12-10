@@ -1865,6 +1865,79 @@ async function run(name,engine,origin){
     if(Object.values(lotteryPhases).some(value=>!value))
       throw Error('Chromium/WebKit real Canvas Lottery fade regression: '+
         JSON.stringify(lotteryPhases));
+    // Real Canvas pixels in both Chromium and Safari WebKit: nested wall
+    // bands must illuminate Large, Medium, Small in separate 580-ms phases,
+    // with Breathing pulsing an independent piece and Remote frames repainting
+    // even when the sender has no new runtime data to transmit.
+    const continuousLighting=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),g=canvas.getContext('2d'),
+        ppm=board.dimensions().pixelsPerMm,
+        x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const shape=(id,size,px,illumination='wall')=>({
+        id,size,kind:'pyramid',pose:'upright',
+        position:{xMm:px/ppm,yMm:y/ppm},
+        headingDegrees:0,illumination
+      });
+      const seed={format:'lighthouse-board',version:4,title:'Lighting toy pixels',
+        underlay:'none',
+        elements:[shape('browser-nest-large','large',x),
+          shape('browser-nest-medium','medium',x),
+          shape('browser-nest-small','small',x),
+          shape('browser-breath','small',x+110,'full')],
+        structures:[{id:'browser-illumination-nest',kind:'nest',
+          memberIds:['browser-nest-large','browser-nest-medium',
+            'browser-nest-small']}]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const baseline=JSON.stringify(board.exportState());
+      const originalNow=Date.now;
+      let now=originalNow();
+      const wait=()=>new Promise(resolve=>setTimeout(resolve,175));
+      const pixel=px=>g.getImageData(Math.round(px),y,1,1).data[0];
+      // Three distinct hollow wall rings; no overlapping white pixels.
+      const rings=()=>[11,8.3,5.5].map(mm=>pixel(x+mm*ppm)>150);
+      const all=(values,expected)=>JSON.stringify(values)===JSON.stringify(expected);
+      const active=()=>board.localRuntimeState().activeToys;
+      try{
+        Date.now=()=>now;
+        if(active().includes('redSweep'))document.getElementById('redSweep').click();
+        document.getElementById('nestCycle').click();
+        const large=all(rings(),[true,false,false]);
+        now+=620;await wait();
+        const medium=all(rings(),[false,true,false]);
+        now+=620;await wait();
+        const small=all(rings(),[false,false,true]);
+        document.getElementById('nestCycle').click();
+        const restored=all(rings(),[true,true,true]);
+        document.getElementById('breathing').click();
+        const values=[pixel(x+110)];
+        for(let i=0;i<4;i++){
+          now+=625;await wait();
+          values.push(pixel(x+110));
+        }
+        const breathing=Math.max(...values)-Math.min(...values)>70;
+        document.getElementById('breathing').click();
+        const breathRestored=pixel(x+110)>180;
+        board.setRemotePaired(true,'controller',false);
+        const accepted=board.applyRuntime({activeToys:['nestCycle']});
+        const remoteLarge=accepted&&all(rings(),[true,false,false]);
+        now+=1200;await wait();
+        const remoteSmall=all(rings(),[false,false,true]);
+        const stopped=board.applyRuntime({activeToys:[]});
+        const remoteRestored=stopped&&all(rings(),[true,true,true]);
+        return {seeded:true,large,medium,small,restored,breathing,
+          breathRestored,remoteLarge,remoteSmall,remoteRestored,
+          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+      }finally{
+        Date.now=originalNow;
+        if(active().includes('breathing'))document.getElementById('breathing').click();
+        if(active().includes('nestCycle'))document.getElementById('nestCycle').click();
+        board.setRemotePaired(false);
+      }
+    });
+    if(Object.values(continuousLighting).some(value=>!value))
+      throw Error('Chromium/WebKit Breathing and Nest Cycle Canvas regression: '+
+        JSON.stringify(continuousLighting));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
