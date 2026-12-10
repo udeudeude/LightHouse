@@ -1,3 +1,15 @@
+## List 1 step 7: Breathing and Nest Cycle illumination (December 10, 2026, proposed)
+
+- [x] **Modern source inspected:** `lib/ui/board_screen.dart` uses size-specific Breathing periods of 2.5, 3.6 and 5 seconds, with illumination from 0.035 to 1.0 and a per-piece phase. Nest Cycle selects Large, Medium and Small nest members in 580-millisecond steps, dimming other nest sizes to 0.025 while leaving stacks and ungrouped pieces alone.
+- [x] **Implemented in Dilapidated on this branch:** Added local Breathing and Nest Cycle controls, bounded shared 100-millisecond animation ticker, elapsed-phase preservation across Safari visibility/page suspension, stable element-ID breathing offsets, and Canvas lighting composition. Nest Cycle overrides continuous sweep/breath effects for valid multi-member nests; a running Lottery retains priority over ambient effects.
+- [x] **Extended lightweight Remote frames:** Broadcast both toy names and recognize incoming projected states without changing saved board files or structure identities; reset visual state when a peer stops either effect. Remote clock phases start on receipt; cross-device phase lock and modern-peer interoperability remain **unverified**, not certified.
+- [x] **Regression source added:** Node Canvas checks cover size-dependent changes, seven-second hidden-tab suspension, Large/Medium/Small cycling, exclusion of stacks and ungrouped pieces, projected Remote illumination, restoration on stop and byte-identical exported board content.
+- [ ] **Current-head integration:** Require the full Node/Flutter, Chromium/WebKit, HTML, Android and iOS checks for this branch. This branch currently builds on #169; merge #169 first after all required checks succeed, then rebase or retarget this branch to current main and merge only with green current-head checks. Independently verify the resulting public Pages exact revision and playable board.
+- [ ] **Physical acceptance:** On a real older iPad, verify continuous illumination, visibility suspension and nested structures, then pair a modern Controller and confirm only actually supported Remote behavior; record model, Safari version, board revision and any phase differences. Procedure in `ACCEPTANCE.md`.
+- [ ] **Broader List 1 still open:** Geometry/calibration on hardware, pushing and gesture edge cases, parity for additional modern toys, advanced Remote, screen and menu layouts, old Safari memory performance and final acceptance matrix. Do not create List 2 or pause hourly work.
+
+---
+
 ## List 1 steps 3–5 and 8–9: resize as a gesture boundary (December 10, 2026, proposed)
 
 - [x] **Fixed another concrete Remote and orientation defect:** When Safari changed the viewport during an unfinished drag, pan or rotation, the existing resize callback published the transient, uncommitted board to Remote. The revised callback cancels a pending gesture before resizing and notifying Remote, but only if actual dimensions changed. That preserves physical coordinates and prevents late mouseup/touchend from committing the interrupted edit.
