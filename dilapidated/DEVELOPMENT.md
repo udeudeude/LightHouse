@@ -1,3 +1,15 @@
+## List 1 steps 7 and 10: Zendo difficulty parity (December 10, 2026, proposed)
+
+- [x] **Repository integration at start of session:** [#163](https://github.com/udeudeude/LightHouse/pull/163) merged as [`3d5461de`](https://github.com/udeudeude/LightHouse/commit/3d5461de24b4511ae2778354ca00b77d43daa1a6) after exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks passed. Public main-branch publishing is a separate gate; do not substitute branch tests for a deployed revision check.
+- [x] **Modern behavior compared with source:** `board_screen.dart` permits the final Zendo difficulty to be unchecked, persists an empty difficulty set, and chooses a replacement eligible rule when filters make the current rule incompatible. Dilapidated instead silently restored Easy or refused to uncheck it, and cleared a rule without selecting a replacement.
+- [x] **Proposed lightweight implementation:** Preserve explicit `zendoDifficulties: []` on import and user interaction, default to Easy only when metadata is absent, disable the Next button with no eligible cards, and automatically select a compatible replacement after a difficulty or piece-mode change. Never reveal an imported out-of-filter secret rule merely because its saved visibility bit was true.
+- [x] **Regression coverage committed:** Node tests exercise empty selection, reload, incompatible imported secret-rule visibility, replacement selection and missing legacy field; real Chromium/WebKit smoke coverage checks checkbox events and persisted board metadata. Only `dilapidated/zendo-rules.js`, Zendo-specific tests, and documentation changed.
+- [ ] **Integration and publishing:** Require latest-head Node, staged Chromium/WebKit, HTML, Android and iOS checks; merge only after passes. Then verify the main GitHub Pages workflow and published exact-revision check. This remains distinct from physical testing.
+- [ ] **Physical acceptance:** Follow the Zendo filter procedure in `dilapidated/ACCEPTANCE.md` using an actual older iPad and record exports, device details and behavior; desktop WebKit cannot substitute.
+- [ ] **List 1 still substantial:** physical geometry, illumination, calibration, gesture/pushing feel, additional underlay and toy fidelity, actual Remote peer interoperability, older Safari longevity and performance. No List 2 or hourly pause.
+
+---
+
 # List 1: authoritative live checklist (updated December 10, 2026)
 
 **Source of truth for the remaining scope:** A checked box below represents the cited submilestone, not completion of an entire parity category. Older dated entries below are a historical development journal; their pending checkboxes may have been superseded. Do not declare List 1 finished, create List 2, or pause hourly work until all feasible software parity and deployment tasks are checked and physical tests are explicitly separated.
