@@ -1513,7 +1513,7 @@ async function run(name,engine,origin){
       };
       const nestSeed={format:'lighthouse-board',version:4,title:'Preserved nest',
         underlay:'none',elements:[element('nest-large','large',0),
-          element('nest-small','small',0)],structures:[{id:'original-nest',kind:'nest',
+          element('nest-small','small',8)],structures:[{id:'original-nest',kind:'nest',
           memberIds:['nest-large','nest-small']}]};
       if(!board.applyProposal(nestSeed,'seed'))return {nestSeeded:false};
       tap(0);
