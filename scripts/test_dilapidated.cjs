@@ -735,7 +735,11 @@ assert.match(ui.toyStatus.innerHTML,/Turn Timer: 5s/);
 const midTimerFrame=localRuntimeBoard.localRuntimeState();
 assert.ok(midTimerFrame.turnTimerProgress>.49&&midTimerFrame.turnTimerProgress<.51);
 const timerUpdates=localRuntimeUpdates;
+// Regression: an expired timer cannot leave its border frozen on the Canvas.
+drawing.lightAlphas=[];
 advanceToys(6000);
+assert.ok(drawing.lightAlphas.length>0,
+ 'the last Turn Timer tick must repaint the unframed board');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
  'expired timer emits an empty frame');
