@@ -1,3 +1,15 @@
+## List 1 step 7: Red Sweep motion and lighting parity (December 10, 2026, proposed)
+
+- [x] **Prior Zendo integration:** [#164](https://github.com/udeudeude/LightHouse/pull/164) merged at [`2451c43c`](https://github.com/udeudeude/LightHouse/commit/2451c43cb438d7e75112ce3a23ae2c1a1b9a97b3) after current-head Node, Chromium/WebKit, HTML, Android and iOS checks succeeded. The main deployment must be checked independently.
+- [x] **Modern-source comparison:** `board_screen.dart` computes Red Sweep position with a triangular (down-and-back) phase over the selected period and reduces all non-intersecting pyramid opacities to 0.035. Dilapidated previously moved only downward and jumped instantly to the top, while leaving every piece fully illuminated. This is an observable, nontrivial toy-parity defect.
+- [x] **Proposed code:** Share a normalized, bidirectional Red Sweep phase between local Canvas and Remote runtime; apply the modern 0.035 opacity outside the swept horizontal band using each pyramid's rotated footprint, leaving the selection outline usable. Keep periodic retiming continuous, compose with Entropy fading, and preserve visibility suspension.
+- [x] **Regression source committed:** Deterministic timing, return-stroke, period adjustment, local-to-Remote frame and dimmed-paint tests, plus real Chromium/WebKit phase-motion checks. These are committed test cases, not yet proof of a successful required workflow.
+- [ ] **Merge and deployment:** Review latest-head Node, Chromium/WebKit, HTML compatibility, Android and iOS checks, then merge the pull request only if all pass. Independently verify the main Pages deployed exact revision and playable board. Actual older Safari still needs hardware testing.
+- [ ] **Physical acceptance:** Test both strokes and illuminated pyramid intersection on genuine older Safari, including rotate/tip, pause/resume and a second Remote peer, following `ACCEPTANCE.md`; capture device/version details and before/after exports.
+- [ ] **Remaining List 1:** physical geometry/illumination/calibration, gestures and pushing, underlays/layout, other toys and full modern-feature parity, Remote interoperability, and older Safari memory/performance. No List 2 and no hourly pause.
+
+---
+
 ## List 1 steps 7 and 10: Zendo difficulty parity (December 10, 2026, proposed)
 
 - [x] **Repository integration at start of session:** [#163](https://github.com/udeudeude/LightHouse/pull/163) merged as [`3d5461de`](https://github.com/udeudeude/LightHouse/commit/3d5461de24b4511ae2778354ca00b77d43daa1a6) after exact-head JavaScript, Chromium/WebKit, HTML compatibility, Android and iOS checks passed. Public main-branch publishing is a separate gate; do not substitute branch tests for a deployed revision check.
@@ -25,7 +37,7 @@
 9. [ ] **Historical Safari and performance:** ES5 static checks, browser regressions, memory bounds and diagnostics exist. Genuine older iPad and prolonged-session memory/performance/visibility tests remain outstanding.
 10. [ ] **Comprehensive testing, deployment and documentation:** Node, Chromium, modern WebKit, Flutter, Android/iOS builds and Pages exact-revision checks are configured. Finish full acceptance matrix and continue verifying each post-merge deployment. Automated WebKit does not certify older Safari.
 
-**Current integration:** #161 merged at `8f8d8c7d`; #162 merged at `37abe6d2`. #163 source, tests and acceptance steps are committed on a pull-request branch; its latest checks must pass before merging. Modern Lighthouse and Abandoned Lighthouse source must remain untouched.
+**Current integration:** #161 through #164 are merged, most recently #164 at `2451c43c` after required checks passed. The Red Sweep parity branch above is proposed, not merged; its checks and subsequent Pages revision verification remain separate gates. Modern Lighthouse and Abandoned Lighthouse source must remain untouched.
 
 ---
 
