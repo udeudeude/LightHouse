@@ -1,3 +1,13 @@
+## December 10, 2026: Ghost Paths browser gate diagnosis
+
+- [x] [#172 publishing run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350) completed successfully. Its build, Chromium/WebKit smoke tests, public playable board and GitHub Pages deploy check all passed for merge commit `d950502e`.
+- [x] Reproduced the [#173 failed browser gate](https://github.com/udeudeude/LightHouse/actions/runs/48627825632): Chromium and WebKit reported **only** `togglingDoesNotEdit: false`; 12 other Ghost Paths pixel, pan, visibility and memory assertions passed. The test captured `committed` before an intentional two-finger pan, but compared it to export **after** the pan. The existing export format incorporates the viewport origin; this is not an effect of toggling Ghost Paths. Fixed the browser assertion to capture `committedAfterPan` immediately after the pan. Node, HTML, Android and iOS checks passed on the failing head; rerun all checks on this correction.
+- [ ] Merge #173 only when current-head Chromium/WebKit, Node/HTML, Android and iOS checks pass, then verify an exact-revision production deployment.
+- [ ] Review board export's pan-relative coordinates for modern interoperability separately; do not confuse stable Ghost Paths-local sampling with absolute export coordinates. Real older Safari and paired devices remain unverified.
+- [ ] Significant List 1 work remains. Keep hourly development enabled.
+
+---
+
 ## December 10, 2026: #172 integration and current Ghost Paths work
 
 - [x] **[#172](https://github.com/udeudeude/LightHouse/pull/172) merged as [`d950502e`](https://github.com/udeudeude/LightHouse/commit/d950502e83286962219748172d1b503506428318).** Exact-head JavaScript, HTML, Chromium/WebKit, Android, and the retried iOS build are all green ([iOS run 48615222816](https://github.com/udeudeude/LightHouse/actions/runs/48615222816), attempt 2). The initial iOS check was cancelled and was **not** counted as a pass. [ ] Verify #172 public publishing [run 48627409350](https://github.com/udeudeude/LightHouse/actions/runs/48627409350), including the publicly served commit and playable board, once complete.

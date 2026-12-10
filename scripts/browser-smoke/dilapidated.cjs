@@ -2128,6 +2128,10 @@ async function run(name,engine,origin){
         firePan('touchend',[]);
         const pannedTrail=JSON.stringify(board.ghostTrailState().trails['ghost-browser']);
         const noPhantomSamples=pannedTrail===trailBeforePan;
+        // A completed two-finger pan deliberately changes the board's viewport
+        // origin in its current export format. Compare against the board AFTER
+        // panning, rather than a pre-pan snapshot, when testing cosmetic toggles.
+        const committedAfterPan=JSON.stringify(board.exportState());
         const panFollowsPiece=sampleAt(35)>22&&sampleAt(10)<12;
         board.setRemotePaired(true,'display');
         const hideAccepted=board.applyControlCommand({
@@ -2143,7 +2147,7 @@ async function run(name,engine,origin){
           noPhantomSamples,panFollowsPiece,hideAccepted,hiddenTrailDark,
           revealAccepted,revealedTrailBright,
           originalWasUnchanged:stationary&&before!==committed,
-          togglingDoesNotEdit:committed===JSON.stringify(board.exportState()),
+          togglingDoesNotEdit:committedAfterPan===JSON.stringify(board.exportState()),
           releasedMemory:Object.keys(board.ghostTrailState().trails).length===0};
       }finally{
         if(active)ghostButton.click();
