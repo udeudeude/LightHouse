@@ -1,3 +1,13 @@
+## List 1 step 4: keyboard and toolbar transforms of offset structures (December 9, 2026)
+
+- [x] **Found another unaligned-group transform path:** After the gesture fix in merged [#153](https://github.com/udeudeude/LightHouse/pull/153), keyboard arrow nudges, bracket rotations and the Rotate Left/Right buttons still transformed all members of a physically offset imported group. This moved or rotated an untouched member as far as 80 mm away.
+- [x] **Implemented in this branch:** Use the same begin-transform alignment validation before keyboard translation, keyboard rotation, and toolbar rotation. Detach only at a real command, with the existing checkpoint captured first so a single Undo restores original grouping, coordinates and headings. Aligned upright groups still move and rotate rigidly. No changes to modern Lighthouse or Abandoned Lighthouse source.
+- [x] **Added targeted regressions:** The JavaScript harness imports an offset two-member stack, applies an arrow, bracket rotation and toolbar rotation in separate scenarios, verifies only the selected member changes, and verifies one-step full Undo. Existing aligned-group tests remain. Physical device acceptance is documented separately.
+- [ ] **Integration evidence pending:** Require exact-head JavaScript, Chromium/WebKit, Android, iOS and publishing checks before merge. The separate [#155](https://github.com/udeudeude/LightHouse/pull/155) revision-attestation PR is being integrated independently; after it merges, preserve its checklist and merge content when reconciling this branch.
+- [ ] **List 1 remains:** physical geometry, illumination, snapping/pushing, underlay and toy fidelity, Remote interoperability, historical Safari memory/performance. List 2 and hourly pause are not yet appropriate.
+
+---
+
 ## List 1 integration checkpoint, December 9, 2026 (22:15 Eastern session)
 
 - [x] **#154 merged:** [PR #154](https://github.com/udeudeude/LightHouse/pull/154) merged at `ed3fc3bc`; JavaScript, staged Chromium/WebKit, HTML compatibility, Android and iOS all succeeded at exact PR head `0f8c73be`. Main-branch Pages publishing [48463037652](https://github.com/udeudeude/LightHouse/actions/runs/48463037652) passed, including its public playable-board probe; physical old-iPad compatibility remains unverified.
