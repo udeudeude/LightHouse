@@ -1,3 +1,9 @@
+## Imported-board tap isolation (physical Safari hardware pending)
+
+On a genuine older iPad, tap a small pyramid once, then immediately import a different board containing a small pyramid at the same screen location. Tap the new pyramid once within 400 milliseconds of the old tap. Its size and exported piece data must not change; it should only be selected. Repeat by re-importing the identical board and tapping once immediately; the piece must still not resize or disappear. Undo must not acquire an invisible piece edit. Record the device model, operating system, Safari version and exported boards. The Node and current Chromium/WebKit checks do not prove this on historical hardware.
+
+---
+
 ## Misaligned structure gesture acceptance (physical Safari hardware, pending)
 
 1. On a genuine older iPad, first export a backup. Import a modern board with two explicitly grouped upright blocks 80 millimeters apart and with headings of 0 and 45 degrees. Confirm both remain in one stack and that simply tapping the first piece preserves that stack.
