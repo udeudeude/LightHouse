@@ -3252,7 +3252,7 @@ assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes(
 drawing.lightAlphas=[];drawing.bounceRects=[];
 advanceToys(100);
 assert.ok(drawing.lightAlphas.some(v=>Math.abs(v-.045)<1e-9),
- 'flat pyramid must retain a 4.5% dark background under the moving band');
+ 'flat pyramid must retain a 4.5% dark background under the moving band; alphas='+JSON.stringify(drawing.lightAlphas.slice(-12))+' shapes='+JSON.stringify(board().shapes)+' runtime='+JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState())+' clipRects='+JSON.stringify(drawing.bounceRects));
 assert.equal(drawing.bounceRects.length,1,
  'only flat pyramid triangles, not wedges, may receive a bounce band');
 const bounceY=drawing.bounceRects[0].y;
