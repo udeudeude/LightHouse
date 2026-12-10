@@ -169,6 +169,98 @@ async function main(){
   assert.equal(intervals.size,0);
  }
 
+
+ // Safari encryption can finish AFTER a connection drops and its retry
+ // subscribes. A stale edit must not leak onto the replacement connection.
+ const originalSeal=root.DilapidatedRemoteWire.seal;
+ let releaseSeal=null;
+ root.DilapidatedRemoteWire.seal=(secret,message)=>{
+  if(message.kind==='app'&&message.payload.kind==='delayedProposal')
+   return new Promise(resolve=>{releaseSeal=()=>resolve(JSON.stringify(message));});
+  return originalSeal(secret,message);
+ };
+ const sendSession=sessionModule.create('ABC234','controller',{onStatus:s=>statuses.push(s)});
+ await sendSession.ready;
+ const oldSendSocket=sockets.at(-1);
+ oldSendSocket.start();await pump();
+ oldSendSocket.receive({sender:'transport-a',sequence:1,kind:'presence',payload:{role:'display'}});
+ await pump();
+ assert.equal(sendSession.connected(),true);
+ const delayedSend=sendSession.sendApp('delayedProposal',{state:{title:'OLD'}});
+ await pump();
+ assert.equal(typeof releaseSeal,'function','send fixture must pause during encryption');
+ const beforeRetry=sockets.length;
+ oldSendSocket.end();await pump();
+ const retrySend=Array.from(timeouts.values())[0];
+ assert.equal(typeof retrySend,'function');
+ timeouts.clear();retrySend();
+ assert.equal(sockets.length,beforeRetry+1);
+ const newSendSocket=sockets.at(-1);
+ newSendSocket.start();await pump();
+ releaseSeal();await delayedSend;await pump();
+ assert.equal(newSendSocket.sent.some(m=>m.kind==='app'&&
+  m.payload.kind==='delayedProposal'),false,
+  'stale encrypted board edits must never publish on a replacement connection');
+ assert.deepEqual(newSendSocket.sent.map(m=>m.kind),['presence','join'],
+  'replacement connection announces independently of discarded old edits');
+ await sendSession.disconnect();await pump();
+ root.DilapidatedRemoteWire.seal=originalSeal;
+ assert.equal(timeouts.size,0);
+ assert.equal(intervals.size,0);
+
+ // Safari decryption can also outlive a socket. A decrypted old Display
+ // state must not restore peer authority or reach the board after reconnect.
+ const originalOpen=root.DilapidatedRemoteWire.open;
+ let releaseOpen=null,receivedAfterRetry=[];
+ root.DilapidatedRemoteWire.open=(secret,encoded)=>{
+  const message=JSON.parse(encoded);
+  if(message.kind==='app'&&message.payload.kind==='delayedSeed')
+   return new Promise(resolve=>{releaseOpen=()=>resolve(message);});
+  return originalOpen(secret,encoded);
+ };
+ const readSession=sessionModule.create('ABC234','controller',{
+  onApp:(kind,payload)=>receivedAfterRetry.push([kind,payload]),
+  onStatus:s=>statuses.push(s)
+ });
+ await readSession.ready;
+ const oldReadSocket=sockets.at(-1);
+ oldReadSocket.start();await pump();
+ oldReadSocket.receive({sender:'transport-a',sequence:1,kind:'presence',payload:{role:'display'}});
+ await pump();
+ assert.equal(readSession.connected(),true);
+ oldReadSocket.receive({sender:'transport-a',sequence:2,kind:'app',
+  payload:{kind:'delayedSeed',payload:{title:'STALE'}}});
+ await pump();
+ assert.equal(typeof releaseOpen,'function','read fixture must pause during decryption');
+ const beforeReadRetry=sockets.length;
+ oldReadSocket.end();await pump();
+ const retryRead=Array.from(timeouts.values())[0];
+ assert.equal(typeof retryRead,'function');
+ timeouts.clear();retryRead();
+ assert.equal(sockets.length,beforeReadRetry+1);
+ const newReadSocket=sockets.at(-1);
+ newReadSocket.start();await pump();
+ newReadSocket.receive({sender:'transport-b',sequence:1,kind:'presence',payload:{role:'display'}});
+ releaseOpen();await pump();
+ assert.equal(receivedAfterRetry.length,0,
+  'late decrypt from retired socket must not deliver an old Display seed');
+ assert.equal(readSession.connected(),true,'new transport can pair after old decrypt is discarded');
+ newReadSocket.receive({sender:'transport-b',sequence:2,kind:'app',
+  payload:{kind:'seed',payload:{title:'FRESH'}}});
+ await pump();
+ assert.equal(receivedAfterRetry.length,1);
+ assert.equal(receivedAfterRetry[0][1].title,'FRESH',
+  'fresh authenticated Display state remains deliverable');
+ // A late callback from the retired socket must not revoke the new pairing.
+ oldReadSocket.callbacks.onStatus('network error');
+ await pump();
+ assert.equal(readSession.connected(),true,
+  'late status from a retired transport must not close its replacement');
+ await readSession.disconnect();await pump();
+ root.DilapidatedRemoteWire.open=originalOpen;
+ assert.equal(timeouts.size,0);
+ assert.equal(intervals.size,0);
+
  console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, reconnect and cleanup passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
