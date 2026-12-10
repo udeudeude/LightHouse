@@ -191,6 +191,13 @@ async function run(name,engine,origin){
     const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));
     if(!Object.prototype.hasOwnProperty.call(savedNames,'Browser recovery board'))
       throw Error('Named boards cannot be saved after an archived reset');
+    // The structure-parity fixture above deliberately imports two members.
+    // Start this independent keyboard test from a genuinely empty board so
+    // shapes[0] identifies the newly selected pyramid, not an old member.
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#clear').click();
+    const emptied=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length===0);
+    if(!emptied)throw Error('Keyboard smoke-test reset did not clear imported structure fixture');
     await page.locator('#add').click();
     await page.keyboard.press('ArrowRight');
     let keyBoard=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')));
