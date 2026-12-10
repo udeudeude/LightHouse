@@ -148,6 +148,20 @@ async function main(){
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.diceFaces)),
   {kinds:['d12'],results:[11]});
  assert.equal(messages.at(-1).payload.lotteryChoiceId,'pyramid-1');
+ // Radar and Heartbeat require exact transient phase fields, rather than
+ // merely advertising a toy name while the peer paints the wrong phase.
+ localToyFrame={activeToys:['radar','heartbeat'],
+  radarAngleDegrees:118.25,heartbeatOddId:'pyramid-1',
+  heartbeatElapsedMs:9400};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),
+  ['radar','heartbeat']);
+ assert.equal(messages.at(-1).payload.radarAngleDegrees,118.25);
+ assert.equal(messages.at(-1).payload.heartbeatOddId,'pyramid-1');
+ assert.equal(messages.at(-1).payload.heartbeatElapsedMs,9400);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'projected light clocks cannot change authoritative board state');
  localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
   'Display stopping toys must explicitly clear remote projections');
