@@ -4,6 +4,14 @@ On an actual older Safari iPad, import a modern Lighthouse board containing two 
 
 ---
 
+## Encrypted Remote reconnect epoch and stale-message acceptance (hardware pending)
+
+Pair a real older iPad (record model, iOS and Safari versions) to a second device with a stable network, first as Controller, then as Table Display. Save/export the starting board. Have the Controller drag, rotate, Undo and Redo several distinct pyramids while briefly disabling its Wi-Fi or backgrounding Safari, then restore connectivity. Reconnect if needed and wait for a fresh authoritative Display seed. **The old updates must never reappear after the fresh seed**, and the final Display board must match the intended current board. Repeat with two lightweight peers and with one modern Lighthouse peer, recording any protocol incompatibility rather than marking it passed.
+
+With both peers connected, interrupt the network while receiving repeated board and control updates. Verify that a new session can pair and send fresh presence/board messages without remaining stuck at 'connecting', and that obsolete peer callbacks cannot disconnect a newly paired session. Wait ten minutes, checking diagnostics for errors and memory/paint times; export the final board and compare its identifiers, groups, positions and Undo state. The source-level tests simulate deferred encryption/decryption; they do not prove real Safari crypto timing or physical device compatibility.
+
+---
+
 ## Legacy group integrity and modern structure parity (not yet tested on hardware)
 
 On an actual Safari 9/12 iPad, export a working board and named-board catalogue first. Import a historical local backup with two members of the same group and compatible nest kinds, then export to modern `lighthouse-board` JSON and verify member identifiers and Undo. Next import two deliberately malformed local backups: one with an orphaned single-member group, one with members sharing a group identifier but disagreeing about `nest` versus `stack`. Both must refuse without changing the working board, Undo history or saved-board catalogue.
