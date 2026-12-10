@@ -109,7 +109,7 @@ function localRuntimeState(){
   toys.push('lightLottery');
   frame.lotteryChoiceId=toyLottery.choice;
   frame.lotteryWinnerAge=toyLottery.finished?
-   Math.max(0,Math.min(1,(now-toyLottery.finished)/2500)):null;
+   Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
  }
  var dice=window.DilapidatedDiceBubble;
  var diceFrame=dice&&dice.localRuntimeState?dice.localRuntimeState():null;
@@ -246,7 +246,24 @@ if(window.addEventListener){
 function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim;
 // Defence in depth: an already scheduled tick cannot delete a paired board.
 if(remotePaired&&(toyEntropy||toyFade)){toyEntropy=false;toyFade=null;}
-if(toyLottery){if(!s.length){toyLottery=null;}else if(!toyLottery.finished&&now<toyLottery.end){if(now-toyLottery.last>=120){victim=randomToyPiece(toyLottery.choice);toyLottery.choice=victim?victim.id:null;toyLottery.last=now;}}else if(!toyLottery.finished){victim=randomToyPiece(null);toyLottery.choice=victim?victim.id:null;toyLottery.finished=now;}else if(!toyPiece(toyLottery.choice)||now-toyLottery.finished>=2500){toyLottery=null;}}
+if(toyLottery){
+ if(!s.length){toyLottery=null;}
+ else if(!toyLottery.finished&&now<toyLottery.end){
+  if(now-toyLottery.last>=120){
+   victim=randomToyPiece(toyLottery.choice);
+   toyLottery.choice=victim?victim.id:null;toyLottery.last=now;
+  }
+ }else if(!toyLottery.finished&&now<toyLottery.end+240){
+  // Modern Lighthouse turns every piece dark for 240 ms before the winner.
+  toyLottery.choice=null;
+ }else if(!toyLottery.finished){
+  victim=randomToyPiece(null);
+  toyLottery.choice=victim?victim.id:null;toyLottery.finished=now;
+ }else if(!toyPiece(toyLottery.choice)||now-toyLottery.finished>=2136){
+  // 840 ms expanding winner burst, followed by 1296 ms of light restoration.
+  toyLottery=null;
+ }
+}
 if(toyTimer&&now>=toyTimer.end)toyTimer=null;
 if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-toyFade.started>=1080){checkpoint();for(i=0;i<s.length;i++)if(s[i].id===toyFade.id){detachPoseMember(s[i]);s.splice(i,1);sel=-1;break;}toyFade=null;save();}}
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
@@ -254,9 +271,28 @@ refreshToys();if(toyLottery||toyTimer||toySweepAt||toyFade)draw();notifyLocalToy
 }
 // Display and Controller may both have local toy clocks. A received
 // runtime projection must not replace the receiver's own visual progress.
+function lotteryElementOpacity(id,now){
+ var choice,age;
+ if(toyLottery){
+  // The blackout between the chase and the winner is deliberately unlit.
+  if(!toyLottery.finished&&now>=toyLottery.end)return 0;
+  choice=toyLottery.choice;
+  if(choice===id)return 1;
+  if(!toyLottery.finished)return 0;
+  age=now-toyLottery.finished;
+ }else if(remoteRuntime&&remoteRuntime.lotteryActive){
+  choice=remoteRuntime.lotteryChoiceId;
+  if(choice===id)return 1;
+  if(remoteRuntime.lotteryWinnerAge===null)return 0;
+  age=remoteRuntime.lotteryWinnerAge*2136;
+ }else return null;
+ // During the burst only the winner glows; the others return gradually.
+ return Math.max(0,Math.min(1,(age-840)/1296));
+}
 function drawLotteryRing(id,age,isRemote,showChoosing){
- if(!id||!toyPiece(id)||(age===null&&!showChoosing))return;
- var a=toyPiece(id),progress=age===null?0:Math.max(0,Math.min(1,age));
+ // Modern's expanding ring lasts 42 frames at 20 ms, not the entire fade.
+ if(!id||!toyPiece(id)||age===null||age>840/2136)return;
+ var a=toyPiece(id),progress=Math.max(0,Math.min(1,age*2136/840));
  var radius=(sizes[a.size]*ppm/2)+(isRemote?19:12)+progress*45;
  g.beginPath();
  g.strokeStyle=isRemote?'rgba(255,255,255,.43)':
@@ -295,7 +331,7 @@ function drawToyOverlay(){
  if(remote&&remote.lotteryActive)
   drawLotteryRing(remote.lotteryChoiceId,remote.lotteryWinnerAge,true,!!toyLottery);
  if(toyLottery){
-  age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2500)):null;
+  age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
   drawLotteryRing(toyLottery.choice,age,false,false);
  }
  if(remote&&remote.turnTimerProgress!==null)
@@ -515,9 +551,9 @@ function boardDiagnostics(){
  var memory=window.performance&&window.performance.memory,heap=memory&&isFinite(memory.usedJSHeapSize)?'\nJavaScript heap (if available): '+Math.round(memory.usedJSHeapSize/1048576)+' MiB':'';
  return 'Browser: '+navigator.userAgent+'\nViewport: '+window.innerWidth+' x '+window.innerHeight+'\nCanvas: '+c.width+' x '+c.height+'\nDevice pixel ratio: '+(window.devicePixelRatio||1)+'\nCalibration: '+ppm.toFixed(2)+' logical pixels/mm'+'\nPieces: '+s.length+'\nVisible pieces: '+paintRendered+'\nOffscreen skipped: '+paintSkipped+'\nRepaints this session: '+paintFrames+'\nLast paint: '+paintLast.toFixed(1)+' ms'+'\nSlowest paint: '+paintSlowest.toFixed(1)+' ms'+'\nMean paint: '+(paintFrames?paintTotal/paintFrames:0).toFixed(1)+' ms'+'\nRecent paints sampled: '+recentPaints.length+' / 120'+'\nRecent paint p95: '+recentPaintPercentile(.95).toFixed(1)+' ms'+'\nSlow paints (>33 ms): '+slowPaints+'\nVery slow paints (>100 ms): '+longPaints+'\nRuntime errors this session: '+diagnosticErrorCount+(diagnosticErrors.length?'\nLast errors (up to 8):\n'+diagnosticErrors.join('\n'):'')+'\nGeometry broad-phase rejects: '+collisionBroadRejects+'\nGeometry narrow-phase checks: '+collisionNarrowChecks+'\nHit-test broad-phase rejects: '+hitBroadRejects+heap;
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var lotteryChoice=toyLottery?toyLottery.choice:(remoteRuntime&&remoteRuntime.lotteryActive?remoteRuntime.lotteryChoiceId:null),sweepLineY=toySweepAt?c.height*redSweepPosition(toyNow()):null;drawGrid(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),lotteryActive=!!toyLottery||!!(remoteRuntime&&remoteRuntime.lotteryActive),sweepLineY=!lotteryActive&&toySweepAt?c.height*redSweepPosition(now):null;drawGrid(cx,cy);if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
-visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle=lotteryChoice&&lotteryChoice!==a.id?'#000':'white';
+visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
 // The sweep illuminates only pieces intersected by its horizontal line,
 // using each rotated physical footprint, not just its center.
 if(sweepLineY!==null){
