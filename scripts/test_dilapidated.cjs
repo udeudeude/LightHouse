@@ -4403,3 +4403,59 @@ click('fullscreenGuide');
 assert.match(ui.displayGuideStatus.textContent,/Add to Home Screen/);
 assert.equal(ui.displayGuideStatus.style.display,'block');
 console.log('Dilapidated Lighthouse: sharp/rounded triangle parity, Undo/Redo and Safari display guidance passed.');
+
+
+// Saved boards now have a visible, searchable browser. The old prompt-based
+// fallback remains usable when no row has been selected.
+const libraryKey='dilapidated-named-boards-v1';
+const savedCopyName='Boards & <Z>';
+prompts.push('  '+savedCopyName+'  ');
+click('saveNamed');
+assert.ok(Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),savedCopyName));
+assert.match(ui.namedPicker.innerHTML,/Boards &amp; &lt;Z&gt;/,
+  'stored board names must render as text, not arbitrary HTML');
+assert.equal(ui.namedPicker.value,savedCopyName,
+  'newly saved board is selected without requiring another prompt');
+assert.match(ui.namedPickerStatus.textContent,/saved boards shown/);
+ui.namedFilter.value='nomatch';
+ui.namedFilter.oninput();
+assert.doesNotMatch(ui.namedPicker.innerHTML,/Boards &amp;/,
+  'filter should hide names that do not match');
+ui.namedFilter.value='boards';
+ui.namedFilter.oninput();
+assert.match(ui.namedPicker.innerHTML,/Boards &amp; &lt;Z&gt;/);
+ui.namedFilter.value='';
+ui.namedFilter.oninput();
+ui.namedPicker.value=savedCopyName;
+const libraryShapes=JSON.parse(JSON.parse(saved[libraryKey])[savedCopyName]).shapes.length;
+click('add');
+click('saveOverNamed');
+assert.equal(JSON.parse(JSON.parse(saved[libraryKey])[savedCopyName]).shapes.length,libraryShapes+1,
+  'save over selected must persist the current board, not another copy');
+click('clear');
+assert.equal(exported().elements.length,0);
+ui.namedPicker.value=savedCopyName;
+click('loadNamed');
+assert.equal(exported().elements.length,libraryShapes+1,
+  'opening a selected saved board must not require the name prompt');
+ui.namedPicker.value=savedCopyName;
+prompts.push('  Restored & <Z>  ');
+click('renameSaved');
+const renamedCopy='Restored & <Z>';
+assert.ok(Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),renamedCopy));
+assert.ok(!Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),savedCopyName),
+  'renaming must remove the old directory entry');
+assert.equal(ui.namedPicker.value,renamedCopy);
+ui.namedPicker.value=renamedCopy;
+prompts.push('Restored copy');
+click('duplicateSaved');
+assert.ok(Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),'Restored copy'));
+assert.equal(ui.namedPicker.value,'Restored copy');
+click('deleteNamed');
+assert.ok(!Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),'Restored copy'));
+assert.ok(Object.prototype.hasOwnProperty.call(JSON.parse(saved[libraryKey]),renamedCopy),
+  'deletion of selected copy must preserve its original');
+ui.namedPicker.value='';
+click('saveOverNamed');
+assert.match(ui.namedStatus.textContent,/Select an existing saved board/);
+console.log('Dilapidated Lighthouse: searchable saved-board library, HTML safety, direct open, overwrite, rename, duplicate and delete passed.');
