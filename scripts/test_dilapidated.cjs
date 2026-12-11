@@ -4047,6 +4047,21 @@ assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
 assert.equal(privateBridge.applyProposal(privateSeed,'state'),true);
 assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
   'reimporting an id must not resurrect its previous owner marker');
+// A tipped, rotated wedge uses a real triangle rather than the old circular
+// marker. Its path must rotate with its physical shape, not the screen.
+const rotatedSeed=Object.assign({},privateSeed,{elements:[Object.assign(
+  {},privateSeed.elements[0],{kind:'wedge',pose:'flat',
+    wedgeFlatFace:'triangle',headingDegrees:37})]});
+assert.equal(privateBridge.applyProposal(rotatedSeed,'state'),true);
+const rotatedPath=captureRipplePaths(()=>privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:2}));
+assert.equal(rotatedPath.length,1);
+assert.equal(rotatedPath[0].points.length,3,
+  'flat wedge Ripple must trace the three true polygon vertices');
+assert.ok(Math.abs(rotatedPath[0].points[1][1]-rotatedPath[0].points[0][1])>.2,
+  'rotated triangular Ripple edge must not remain horizontal');
+assert.equal(privateBridge.applyControlCommand({
+  command:'clearRipples'}),true);
 privateBridge.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: hidden Remote ripple/Lottery privacy and stale-marker cleanup.');
 
