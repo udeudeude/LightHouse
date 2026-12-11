@@ -68,7 +68,7 @@ assert.equal(elements.bench.disabled,true);
 for(let i=0;i<30;i++)step(20);
 assert.ok(elements.output.textContent.includes('Canvas exercise: running'));
 document.hidden=true;
-handlers['document:visibilitychange']();
+handlers['document:webkitvisibilitychange']();
 const paintAtPause=paintCount;
 const stale=scheduled.shift();
 time+=300000;
@@ -82,6 +82,10 @@ assert.ok(elements.output.textContent.includes('Worst visible frame gap: 20.0 ms
   'background time must not become a frame stall');
 assert.ok(!elements.output.textContent.includes('Gaps over 150 ms: 1'));
 elements.stop.onclick();
+const paintedBeforeStoppedCallback=paintCount;
+while(scheduled.length)scheduled.shift()();
+assert.equal(paintCount,paintedBeforeStoppedCallback,
+  'cancelled animations must not draw another frame');
 assert.equal(elements.stop.disabled,true);
 assert.ok(elements.status.textContent.includes('stopped by user'));
 assert.ok(elements.output.textContent.includes('Canvas exercise: stopped'));
