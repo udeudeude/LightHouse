@@ -723,8 +723,13 @@ ui.grid.value='wheel';ui.grid.onchange();
 const wheelX=(236.159564-147.6495)*127/141.2275;
 const wheelY=(173.468715-146.4045)*127/141.2275;
 const atWheel=dragTo(wheelX+2,wheelY+2);
-assert.ok(Math.abs(atWheel.x-wheelX)<.001&&Math.abs(atWheel.y-wheelY)<.001,
-  'Wheel must snap to the reference region centroid');
+const wheelElement=board().shapes[0];
+const wheelLength=[25.4,34.925,44.45][wheelElement.size];
+const wheelOffset=wheelElement.flat?wheelLength/6:0;
+const wheelAngle=wheelElement.angle*Math.PI/180;
+assert.ok(Math.abs(atWheel.x-(wheelX+Math.sin(wheelAngle)*wheelOffset))<.001 &&
+          Math.abs(atWheel.y-(wheelY-Math.cos(wheelAngle)*wheelOffset))<.001,
+  'Wheel must align a flat piece centroid, or an upright origin, to the reference region');
 const beforeFlatWheel=exported();
 const flatWheel=JSON.parse(JSON.stringify(beforeFlatWheel));
 flatWheel.elements[0].kind='pyramid';
