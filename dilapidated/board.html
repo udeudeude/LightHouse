@@ -16,7 +16,10 @@
 #keyboardHelp .helpBox{max-width:620px;margin:6vh auto;padding:16px;background:#202020;border:1px solid #999;line-height:1.5}
 #keyboardHelp kbd{display:inline-block;border:1px solid #888;border-radius:3px;padding:0 4px;font:inherit}
 #keyboardHelp button{min-height:44px}
-</style></head><body><canvas id="c"></canvas><div id="saveWarning" role="status" aria-live="assertive"></div><div id="recoveryPanel" role="alertdialog" aria-labelledby="recoveryTitle" aria-modal="true"><div class="recoveryBox"><h2 id="recoveryTitle">Saved board needs recovery</h2><p id="recoveryReason">The current autosave could not be read. It has not been overwritten. Choose how to proceed before editing.</p><button id="recoverPreviousStartup">Restore the previous autosave</button><button id="copyDamaged">Copy the damaged autosave text</button><button id="discardDamaged">Archive damaged autosave and start empty</button><p>When possible, copy the damaged text before discarding. The archived copy will remain on this device; it is not uploaded.</p></div></div><div id="keyboardHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="helpBox"><h2 id="helpTitle">Controls and shortcuts</h2><h3>Touch</h3><p>Tap a piece to select it; drag to move it. Double-tap empty space to add a Small pyramid. Double-tap a pyramid to change its size and, after Large, remove it. Draw a closed loop around an upright pyramid to toggle its illumination. The one-finger menu switches between moving and tipping/standing pieces. Two-finger mode switches between panning, rotating, and moving plus rotating. Use Undo to reverse a completed gesture.</p><h3>Keyboard</h3><p><kbd>?</kbd> or <kbd>F1</kbd>: this help. <kbd>Esc</kbd>: close help/menu or cancel a gesture. <kbd>Ctrl/⌘ Z</kbd>: Undo; <kbd>Ctrl/⌘ Shift Z</kbd> or <kbd>Ctrl Y</kbd>: Redo. <kbd>← ↑ → ↓</kbd>: move selected pieces 1 mm; hold <kbd>Shift</kbd> for 5 mm. <kbd>[</kbd> and <kbd>]</kbd>: rotate a selected piece by 15°, or by the configured rotation increment. <kbd>Delete</kbd>: remove the selected piece.</p><h3>Board safety</h3><p>Boards autosave locally, but private browsing and storage limits can erase them. Export a Lighthouse board file for a durable copy. The physical ruler is 50 mm: calibrate with an actual ruler for meaningful pyramid sizes. This edition is not yet verified on older physical iPads. Experimental Remote supports Table Display or Controller over an encrypted relay. Choose opposite roles and wait for the Display's authoritative board before editing as Controller. Live cross-device verification and full toy runtime parity remain pending. Remote Turn Timer, Red Sweep, Lottery, lightweight Dice Bubble, and bounded Ghost Paths visuals can be mirrored without saving them. A lightweight Controller broadcasts its local toy frames; modern Dice Bubble wire parity is not yet available.</p><button id="helpClose">Close help</button></div></div><div id="toolbar"><button id="menu" aria-label="Open Dilapidated Lighthouse menu" aria-controls="panel" aria-expanded="false">☰ Dilapidated Lighthouse (early playable build)</button><button id="undo">Undo</button><button id="redo">Redo</button></div><div id="panel"><h3>Dilapidated Lighthouse (early playable build)</h3><button id="helpToggle">Help and keyboard shortcuts</button><p>This is an early playable foundation adapted from Abandoned Lighthouse, not yet feature-complete. Its saves are separate. Export a board before switching editions. The previous local autosave is available under Restore previous autosave, when one exists.</p><button id="add">Add</button><button id="clear">New</button><button id="renameBoard">Rename board</button><button id="save">Save</button><button id="load">Load</button><button id="restorePrevious">Restore previous autosave</button><button id="saveNamed">Save named board</button><button id="loadNamed">Open named board</button><button id="deleteNamed">Delete named board</button><button id="copyNamedData">Copy saved-board archive</button><button id="archiveDamagedNamed">Archive damaged saved-board list and reset</button><p id="namedStatus" role="status" aria-live="polite"></p><button id="size">Cycle size</button><button id="kind">Piece: pyramid</button><button id="face">Wedge face: triangle</button><button id="light">Full / outline</button><button id="flat">Upright / flat</button><button id="gestureMode">One-finger: move</button><button id="left">↶ 45°</button><button id="right">↷ 45°</button><button id="del">Delete</button><button id="snap">Snap: off</button><button id="collision">Pushing: off</button><button id="rotateMode">Two-finger: pan</button><label>Rotation snap <select id="rotationSnap"><option value="0">Off</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label><button id="stack">Nest selected with overlapping</button><button id="stackSolid">Stack selected with overlapping</button><p id="structureStatus" role="status" aria-live="polite"></p><button id="structureKind">Toggle nest / stack</button><button id="detach">Detach selected</button><label>Grid <select id="grid"><option value="none">None</option><option value="square">Infinite square grid</option><option value="checker">Checker grid</option><option value="infiniteHex">Infinite hex grid</option><option value="grid3x3">3×3</option><option value="grid3x4">3×4</option><option value="grid4x4">4×4</option><option value="grid5x5">5×5</option><option value="grid5x6">5×6</option><option value="martian">Martian Chess 4×8</option><option value="martianHalf">Martian Chess half 4×4</option><option value="chess8x8">Chess 8×8</option><option value="lunarInvaders1">Lunar Invaders: one moon</option><option value="lunarInvaders2">Lunar Invaders: two moons</option><option value="petalBattle">Petal Battle</option><option value="launchpad23">Launchpad 23</option><option value="twinWin">Twin Win</option><option value="looneyLudo1">Looney Ludo: single board</option><option value="looneyLudo4">Looney Ludo: four-board start</option><option value="volcano">Volcano 5×5</option><option value="wheel">The Wheel</option><option value="sandships">Sandships</option><option value="martianBackgammon">Martian Backgammon</option><option value="worldWar5">World War 5</option></select></label><button id="checkerUnderlays">Checker overlay: off</button><p id="unrendered" style="display:none;color:#ddd">This imported board uses an underlay not yet supported here. Its selection will be preserved in exported files unless you choose another underlay.</p><label>Pixels per mm <input id="ppm" type="number" min="1" max="30" step=".05" value="4"></label><label>Fine physical calibration <input id="ppmSlider" type="range" min="2" max="8" step=".05" value="4" style="width:100%"></label><p id="calibrationStatus" aria-live="polite"></p><p>Match this white line against a physical ruler from 0 to 50 mm. Alternatively match the square to a Large upright pyramid (25.4 mm).</p><div style="overflow-x:auto;max-width:100%;padding:10px 0"><div id="rulerReference" style="background:#fff;width:200px;height:7px"></div></div><button id="auto">Use iPad 2 calibration (132 pixels/inch)</button><button id="ref">Show 25.4 mm calibration square</button><div id="reference" style="display:none;background:#fff;width:101.6px;height:101.6px"></div><button id="export">Export Lighthouse board</button><button id="import">Paste Lighthouse board JSON</button><label>Open Lighthouse JSON file <input id="importFile" type="file" accept=".json,application/json" style="width:100%"></label><p id="importStatus" aria-live="polite"></p><button id="legacyExport">Export legacy backup</button><button id="resetView">Center board</button><button id="diagnostics">Board performance diagnostics</button><button id="copyDiagnostics">Copy diagnostics</button><pre id="diagnosticOutput" style="display:none;white-space:pre-wrap;overflow-wrap:break-word;font:13px monospace" aria-live="polite"></pre><h4>Remote (experimental)</h4><p>Pair with modern Lighthouse using the same six-character code. Select the opposite role on the other device. The Table Display owns the board; the Controller waits for its seed before allowing edits. Encrypted relay only. Controllers can request Table Display input locking, pyramid visibility, and steady ripple indicators, but animated ripples, most toys and role switching are not yet synchronized. Turn Timer and Red Sweep visual frames from a modern peer can be mirrored without saving them. A lightweight Controller can also broadcast timer, sweep, and recent Ghost Paths trails (16 pieces, 42 points each) to a paired lightweight Table Display; real-device interoperability still needs testing.</p><label>Remote role <select id="remoteRole"><option value="display">Table Display</option><option value="controller">Controller</option></select></label><label>Pairing code <input id="remoteCode" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Six characters"></label><button id="remoteConnect">Connect Remote</button><button id="remoteDisconnect">Disconnect Remote</button><p id="remoteStatus" role="status" aria-live="polite">Remote disconnected.</p><div id="remoteControllerControls" role="group" aria-label="Table Display controls" style="display:none"><p>Controller commands apply to the connected Table Display. Select a pyramid here before adding a ripple. Commands do not change saved board files.</p><button id="remoteAllowInput" disabled>Table input: locked</button><button id="remoteShowShapes" disabled>Table pyramids: visible</button><button id="remoteRippleSelected" disabled>Normal ripple on selected</button><button id="remoteRippleDimSelected" disabled>Dim ripple on selected</button><button id="remoteClearRipples" disabled>Clear table ripples</button><p id="remoteControlStatus" role="status" aria-live="polite">Display controls unlock after an authoritative board seed.</p></div><h4>Toys</h4><button id="diceToggle">Dice Bubble: show</button><button id="zendoToggle">Zendo Stones: show</button><button id="lightLottery">Light Lottery</button><button id="stopLottery">Stop lottery</button><button id="hotPotato">Hot Potato</button><button id="stopPotato">Stop Hot Potato</button><button id="entropy">Entropy Delete: off</button><label>Turn Timer, seconds <input id="timerSeconds" type="number" min="10" max="300" step="1" value="30"></label><button id="turnTimer">Start Turn Timer</button><button id="stopTurnTimer">Stop timer</button><label>Red Sweep period, seconds <input id="sweepSeconds" type="number" min="2" max="60" step=".01" value="13.33"></label><button id="redSweep">Red Sweep: off</button><button id="breathing">Breathing: off</button><button id="nestCycle">Nest Cycle: off</button><button id="radar">Radar: off</button><button id="heartbeat">Heartbeat: off</button><button id="triangleBounce">Triangle Bounce: off</button><button id="squareChase">Square Chase: off</button><button id="ghostPaths">Ghost Paths: off</button><button id="eventZone">Random Event Zone</button><button id="constellation">Constellation Draw: off</button><button id="cornerRicochet">Corner Ricochet: launch</button><button id="stopRicochet">Stop ricochets</button><p id="toyStatus" aria-live="polite">Toys inactive.</p><p>Geometry: exact prototype2025 base widths (14.2875 / 19.84375 / 25.4 mm), flat lengths (25.4 / 34.925 / 44.45 mm), and 3.175 mm wall bands, ported from Lighthouse source.</p><p>On desktop, hold Shift and drag a pyramid to rotate it. Double tap empty space to add. Double tap a pyramid to cycle Small, Medium, Large, then remove. Drag to move; tap to select. To tip an upright pyramid, choose One-finger: tip / stand and swipe from inside its footprint across any edge. To stand a flat piece, swipe across its short base edge. Switch back to One-finger: move for dragging. A tip or stand is one undoable action, including when it detaches a nested piece. Two fingers can pan the board, rotate a selected piece, or move and rotate it together. Cycle the two-finger mode in the menu. Choose 15°, 30°, 45° or 90° rotation snapping for mouse and touch rotations. Calibrate using a ruler and the reference square.</p><button id="close">Close</button></div><div id="diceBubble" role="region" aria-label="Dice Bubble"><div id="diceHeader">Dice Bubble <button id="diceClose" aria-label="Close Dice Bubble">Close</button></div><div id="diceFaces" aria-live="polite"></div><label for="diceChoice">Add a die <select id="diceChoice"></select></label><div><button id="diceAdd">Add die</button><button id="diceRemove">Remove last</button><button id="diceRoll">Roll</button></div><p id="diceStatus" aria-live="polite"></p></div><div id="remoteDiceBubble" role="status" aria-label="Remote Dice Bubble" style="display:none"><strong>Remote Dice Bubble (read-only)</strong><div id="remoteDiceFaces"></div></div><div id="zendoLayer" role="group" aria-label="Zendo Stones" style="display:none"><div id="zendoSurface"></div><div id="zendoTray"><span>Zendo</span><button id="zendoWhite" class="zendo-white" aria-label="Add white marking stone">White</button><button id="zendoBlack" class="zendo-black" aria-label="Add black marking stone">Black</button><button id="zendoGreen" class="zendo-green" aria-label="Add green guessing stone">Green</button><button id="zendoRemove" disabled>Remove selected</button><button id="zendoRulesToggle">Rule cards</button><span id="zendoStatus" aria-live="polite">0 marking stones.</span></div><div id="zendoRulesPanel" role="region" aria-label="Secret Zendo rule cards" style="display:none"><strong>Secret rule (Master)</strong> <button id="zendoRulesClose" aria-label="Close Zendo rules">Close</button><label>Piece mode <select id="zendoRuleMode"><option value="classic">Classic</option><option value="zendo20">Zendo 2.0</option><option value="both">Classic + Zendo 2.0</option></select></label><div>Difficulty:</div><label><input id="zendoDifficulty_easy" type="checkbox" checked> Easy</label><label><input id="zendoDifficulty_medium" type="checkbox"> Medium</label><label><input id="zendoDifficulty_mediumHard" type="checkbox"> Medium Hard</label><label><input id="zendoDifficulty_hard" type="checkbox"> Hard</label><label><input id="zendoDifficulty_crazyHard" type="checkbox"> Crazy Hard</label><div id="zendoRuleCount"></div><button id="zendoRuleNext">Different rule</button><button id="zendoRuleReveal">Reveal secret rule</button><p id="zendoRuleText" aria-live="polite">Choose a rule.</p><small>Rule cards are drawn from the same 122-card library as modern Lighthouse. Hide before showing the board to students.</small></div></div><script>
+#gunLayer{display:none;position:absolute;inset:0;z-index:4;pointer-events:none}
+#gunLayer .gunTarget{position:absolute;width:132px;height:132px;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
+#gun0{top:0;left:0}#gun1{top:0;right:0}#gun2{bottom:0;left:0}#gun3{bottom:0;right:0}
+</style></head><body><canvas id="c"></canvas><div id="gunLayer" role="group" aria-label="Side Guns aiming regions"><div id="gun0" class="gunTarget" aria-label="Top left gun"></div><div id="gun1" class="gunTarget" aria-label="Top right gun"></div><div id="gun2" class="gunTarget" aria-label="Bottom left gun"></div><div id="gun3" class="gunTarget" aria-label="Bottom right gun"></div></div><div id="saveWarning" role="status" aria-live="assertive"></div><div id="recoveryPanel" role="alertdialog" aria-labelledby="recoveryTitle" aria-modal="true"><div class="recoveryBox"><h2 id="recoveryTitle">Saved board needs recovery</h2><p id="recoveryReason">The current autosave could not be read. It has not been overwritten. Choose how to proceed before editing.</p><button id="recoverPreviousStartup">Restore the previous autosave</button><button id="copyDamaged">Copy the damaged autosave text</button><button id="discardDamaged">Archive damaged autosave and start empty</button><p>When possible, copy the damaged text before discarding. The archived copy will remain on this device; it is not uploaded.</p></div></div><div id="keyboardHelp" role="dialog" aria-modal="true" aria-labelledby="helpTitle"><div class="helpBox"><h2 id="helpTitle">Controls and shortcuts</h2><h3>Touch</h3><p>Tap a piece to select it; drag to move it. Double-tap empty space to add a Small pyramid. Double-tap a pyramid to change its size and, after Large, remove it. Draw a closed loop around an upright pyramid to toggle its illumination. The one-finger menu switches between moving and tipping/standing pieces. Two-finger mode switches between panning, rotating, and moving plus rotating. Use Undo to reverse a completed gesture.</p><h3>Keyboard</h3><p><kbd>?</kbd> or <kbd>F1</kbd>: this help. <kbd>Esc</kbd>: close help/menu or cancel a gesture. <kbd>Ctrl/⌘ Z</kbd>: Undo; <kbd>Ctrl/⌘ Shift Z</kbd> or <kbd>Ctrl Y</kbd>: Redo. <kbd>← ↑ → ↓</kbd>: move selected pieces 1 mm; hold <kbd>Shift</kbd> for 5 mm. <kbd>[</kbd> and <kbd>]</kbd>: rotate a selected piece by 15°, or by the configured rotation increment. <kbd>Delete</kbd>: remove the selected piece.</p><h3>Board safety</h3><p>Boards autosave locally, but private browsing and storage limits can erase them. Export a Lighthouse board file for a durable copy. The physical ruler is 50 mm: calibrate with an actual ruler for meaningful pyramid sizes. This edition is not yet verified on older physical iPads. Experimental Remote supports Table Display or Controller over an encrypted relay. Choose opposite roles and wait for the Display's authoritative board before editing as Controller. Live cross-device verification and full toy runtime parity remain pending. Remote Turn Timer, Red Sweep, Lottery, lightweight Dice Bubble, and bounded Ghost Paths visuals can be mirrored without saving them. A lightweight Controller broadcasts its local toy frames; modern Dice Bubble wire parity is not yet available.</p><button id="helpClose">Close help</button></div></div><div id="toolbar"><button id="menu" aria-label="Open Dilapidated Lighthouse menu" aria-controls="panel" aria-expanded="false">☰ Dilapidated Lighthouse (early playable build)</button><button id="undo">Undo</button><button id="redo">Redo</button></div><div id="panel"><h3>Dilapidated Lighthouse (early playable build)</h3><button id="helpToggle">Help and keyboard shortcuts</button><p>This is an early playable foundation adapted from Abandoned Lighthouse, not yet feature-complete. Its saves are separate. Export a board before switching editions. The previous local autosave is available under Restore previous autosave, when one exists.</p><button id="add">Add</button><button id="clear">New</button><button id="renameBoard">Rename board</button><button id="save">Save</button><button id="load">Load</button><button id="restorePrevious">Restore previous autosave</button><button id="saveNamed">Save named board</button><button id="loadNamed">Open named board</button><button id="deleteNamed">Delete named board</button><button id="copyNamedData">Copy saved-board archive</button><button id="archiveDamagedNamed">Archive damaged saved-board list and reset</button><p id="namedStatus" role="status" aria-live="polite"></p><button id="size">Cycle size</button><button id="kind">Piece: pyramid</button><button id="face">Wedge face: triangle</button><button id="light">Full / outline</button><button id="flat">Upright / flat</button><button id="gestureMode">One-finger: move</button><button id="left">↶ 45°</button><button id="right">↷ 45°</button><button id="del">Delete</button><button id="snap">Snap: off</button><button id="collision">Pushing: off</button><button id="rotateMode">Two-finger: pan</button><label>Rotation snap <select id="rotationSnap"><option value="0">Off</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label><button id="stack">Nest selected with overlapping</button><button id="stackSolid">Stack selected with overlapping</button><p id="structureStatus" role="status" aria-live="polite"></p><button id="structureKind">Toggle nest / stack</button><button id="detach">Detach selected</button><label>Grid <select id="grid"><option value="none">None</option><option value="square">Infinite square grid</option><option value="checker">Checker grid</option><option value="infiniteHex">Infinite hex grid</option><option value="grid3x3">3×3</option><option value="grid3x4">3×4</option><option value="grid4x4">4×4</option><option value="grid5x5">5×5</option><option value="grid5x6">5×6</option><option value="martian">Martian Chess 4×8</option><option value="martianHalf">Martian Chess half 4×4</option><option value="chess8x8">Chess 8×8</option><option value="lunarInvaders1">Lunar Invaders: one moon</option><option value="lunarInvaders2">Lunar Invaders: two moons</option><option value="petalBattle">Petal Battle</option><option value="launchpad23">Launchpad 23</option><option value="twinWin">Twin Win</option><option value="looneyLudo1">Looney Ludo: single board</option><option value="looneyLudo4">Looney Ludo: four-board start</option><option value="volcano">Volcano 5×5</option><option value="wheel">The Wheel</option><option value="sandships">Sandships</option><option value="martianBackgammon">Martian Backgammon</option><option value="worldWar5">World War 5</option></select></label><button id="checkerUnderlays">Checker overlay: off</button><p id="unrendered" style="display:none;color:#ddd">This imported board uses an underlay not yet supported here. Its selection will be preserved in exported files unless you choose another underlay.</p><label>Pixels per mm <input id="ppm" type="number" min="1" max="30" step=".05" value="4"></label><label>Fine physical calibration <input id="ppmSlider" type="range" min="2" max="8" step=".05" value="4" style="width:100%"></label><p id="calibrationStatus" aria-live="polite"></p><p>Match this white line against a physical ruler from 0 to 50 mm. Alternatively match the square to a Large upright pyramid (25.4 mm).</p><div style="overflow-x:auto;max-width:100%;padding:10px 0"><div id="rulerReference" style="background:#fff;width:200px;height:7px"></div></div><button id="auto">Use iPad 2 calibration (132 pixels/inch)</button><button id="ref">Show 25.4 mm calibration square</button><div id="reference" style="display:none;background:#fff;width:101.6px;height:101.6px"></div><button id="export">Export Lighthouse board</button><button id="import">Paste Lighthouse board JSON</button><label>Open Lighthouse JSON file <input id="importFile" type="file" accept=".json,application/json" style="width:100%"></label><p id="importStatus" aria-live="polite"></p><button id="legacyExport">Export legacy backup</button><button id="resetView">Center board</button><button id="diagnostics">Board performance diagnostics</button><button id="copyDiagnostics">Copy diagnostics</button><pre id="diagnosticOutput" style="display:none;white-space:pre-wrap;overflow-wrap:break-word;font:13px monospace" aria-live="polite"></pre><h4>Remote (experimental)</h4><p>Pair with modern Lighthouse using the same six-character code. Select the opposite role on the other device. The Table Display owns the board; the Controller waits for its seed before allowing edits. Encrypted relay only. Controllers can request Table Display input locking, pyramid visibility, and steady ripple indicators, but animated ripples, most toys and role switching are not yet synchronized. Turn Timer and Red Sweep visual frames from a modern peer can be mirrored without saving them. A lightweight Controller can also broadcast timer, sweep, and recent Ghost Paths trails (16 pieces, 42 points each) to a paired lightweight Table Display; real-device interoperability still needs testing.</p><label>Remote role <select id="remoteRole"><option value="display">Table Display</option><option value="controller">Controller</option></select></label><label>Pairing code <input id="remoteCode" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Six characters"></label><button id="remoteConnect">Connect Remote</button><button id="remoteDisconnect">Disconnect Remote</button><p id="remoteStatus" role="status" aria-live="polite">Remote disconnected.</p><div id="remoteControllerControls" role="group" aria-label="Table Display controls" style="display:none"><p>Controller commands apply to the connected Table Display. Select a pyramid here before adding a ripple. Commands do not change saved board files.</p><button id="remoteAllowInput" disabled>Table input: locked</button><button id="remoteShowShapes" disabled>Table pyramids: visible</button><button id="remoteRippleSelected" disabled>Normal ripple on selected</button><button id="remoteRippleDimSelected" disabled>Dim ripple on selected</button><button id="remoteClearRipples" disabled>Clear table ripples</button><p id="remoteControlStatus" role="status" aria-live="polite">Display controls unlock after an authoritative board seed.</p></div><h4>Toys</h4><button id="diceToggle">Dice Bubble: show</button><button id="zendoToggle">Zendo Stones: show</button><button id="lightLottery">Light Lottery</button><button id="stopLottery">Stop lottery</button><button id="hotPotato">Hot Potato</button><button id="stopPotato">Stop Hot Potato</button><button id="entropy">Entropy Delete: off</button><label>Turn Timer, seconds <input id="timerSeconds" type="number" min="10" max="300" step="1" value="30"></label><button id="turnTimer">Start Turn Timer</button><button id="stopTurnTimer">Stop timer</button><label>Red Sweep period, seconds <input id="sweepSeconds" type="number" min="2" max="60" step=".01" value="13.33"></label><button id="redSweep">Red Sweep: off</button><button id="breathing">Breathing: off</button><button id="nestCycle">Nest Cycle: off</button><button id="radar">Radar: off</button><button id="heartbeat">Heartbeat: off</button><button id="triangleBounce">Triangle Bounce: off</button><button id="squareChase">Square Chase: off</button><button id="ghostPaths">Ghost Paths: off</button><button id="eventZone">Random Event Zone</button><button id="constellation">Constellation Draw: off</button><button id="sideGuns">Side Guns: load five rounds</button><button id="stopGuns">Unload Side Guns</button><button id="cornerRicochet">Corner Ricochet: launch</button><button id="stopRicochet">Stop ricochets</button><p id="toyStatus" aria-live="polite">Toys inactive.</p><p>Geometry: exact prototype2025 base widths (14.2875 / 19.84375 / 25.4 mm), flat lengths (25.4 / 34.925 / 44.45 mm), and 3.175 mm wall bands, ported from Lighthouse source.</p><p>On desktop, hold Shift and drag a pyramid to rotate it. Double tap empty space to add. Double tap a pyramid to cycle Small, Medium, Large, then remove. Drag to move; tap to select. To tip an upright pyramid, choose One-finger: tip / stand and swipe from inside its footprint across any edge. To stand a flat piece, swipe across its short base edge. Switch back to One-finger: move for dragging. A tip or stand is one undoable action, including when it detaches a nested piece. Two fingers can pan the board, rotate a selected piece, or move and rotate it together. Cycle the two-finger mode in the menu. Choose 15°, 30°, 45° or 90° rotation snapping for mouse and touch rotations. Calibrate using a ruler and the reference square.</p><button id="close">Close</button></div><div id="diceBubble" role="region" aria-label="Dice Bubble"><div id="diceHeader">Dice Bubble <button id="diceClose" aria-label="Close Dice Bubble">Close</button></div><div id="diceFaces" aria-live="polite"></div><label for="diceChoice">Add a die <select id="diceChoice"></select></label><div><button id="diceAdd">Add die</button><button id="diceRemove">Remove last</button><button id="diceRoll">Roll</button></div><p id="diceStatus" aria-live="polite"></p></div><div id="remoteDiceBubble" role="status" aria-label="Remote Dice Bubble" style="display:none"><strong>Remote Dice Bubble (read-only)</strong><div id="remoteDiceFaces"></div></div><div id="zendoLayer" role="group" aria-label="Zendo Stones" style="display:none"><div id="zendoSurface"></div><div id="zendoTray"><span>Zendo</span><button id="zendoWhite" class="zendo-white" aria-label="Add white marking stone">White</button><button id="zendoBlack" class="zendo-black" aria-label="Add black marking stone">Black</button><button id="zendoGreen" class="zendo-green" aria-label="Add green guessing stone">Green</button><button id="zendoRemove" disabled>Remove selected</button><button id="zendoRulesToggle">Rule cards</button><span id="zendoStatus" aria-live="polite">0 marking stones.</span></div><div id="zendoRulesPanel" role="region" aria-label="Secret Zendo rule cards" style="display:none"><strong>Secret rule (Master)</strong> <button id="zendoRulesClose" aria-label="Close Zendo rules">Close</button><label>Piece mode <select id="zendoRuleMode"><option value="classic">Classic</option><option value="zendo20">Zendo 2.0</option><option value="both">Classic + Zendo 2.0</option></select></label><div>Difficulty:</div><label><input id="zendoDifficulty_easy" type="checkbox" checked> Easy</label><label><input id="zendoDifficulty_medium" type="checkbox"> Medium</label><label><input id="zendoDifficulty_mediumHard" type="checkbox"> Medium Hard</label><label><input id="zendoDifficulty_hard" type="checkbox"> Hard</label><label><input id="zendoDifficulty_crazyHard" type="checkbox"> Crazy Hard</label><div id="zendoRuleCount"></div><button id="zendoRuleNext">Different rule</button><button id="zendoRuleReveal">Reveal secret rule</button><p id="zendoRuleText" aria-live="polite">Choose a rule.</p><small>Rule cards are drawn from the same 122-card library as modern Lighthouse. Hide before showing the board to students.</small></div></div><script>
 (function(){'use strict';var c=document.getElementById('c'),g=c.getContext&&c.getContext('2d');if(!g){document.body.innerHTML='HTML5 Canvas required';return;}var s=[],sel=-1,h=[],redo=[],ppm=devicePpm()||(/iPad.*OS 9_/.test(navigator.userAgent)?132/25.4:4),grid='none',ox=0,oy=0,start=null,last=0,lastX=0,lastY=0,lastTargetId=null,pan=null,key='dilapidated-lighthouse-v1',sizes=[14.2875,19.84375,25.4],flatLengths=[25.4,34.925,44.45],wallBand=3.175,snap=false,rotateMode=false,tipMode=false,collision=false,checkerUnderlays=false,title='Untitled Table',tableData={},nextPieceId=0,unrenderedUnderlay='';function E(id){return document.getElementById(id);}var remoteBoardChange=null,remoteApplying=false;
 var remotePaired=false,remoteInteractionsEnabled=true,remoteShapesVisible=true,remoteRipples=Object.create(null),remoteAccessGeneration=0;
 function remoteControlState(){
@@ -89,7 +92,9 @@ function applyRemoteControlCommand(payload){
  draw();return true;
 }
 var calibrationKey='dilapidated-display-ppm-v1';function devicePpm(){try{var raw=localStorage.getItem('dilapidated-display-ppm-v1'),v=Number(raw);return raw!==null&&isFinite(v)&&v>=1&&v<=30?v:null;}catch(e){return null;}}function rememberPpm(v){try{localStorage.setItem(calibrationKey,String(v));}catch(e){}}
-var toyLottery=null,toyEntropy=false,toyFade=null,toyEntropyAt=0,toyTimer=null,toySweepAt=0,toyBreathingAt=0,toyNestCycleAt=0,toyRadarAt=0,toyRadarOffset=0,toyHeartbeatAt=0,toyHeartbeatOddId=null,toyTriangleAt=0,toySquareAt=0,toySquareSeed=0,toyTicker=null,toyTickerStep=0,toyTimerSeconds=30,toySweepSeconds=13.33,toyHiddenAt=null,toyEventZone=null,toyPotato=null,toyConstellationIds=[],toyRicochets=[],toyRicochetAt=0;
+var toyLottery=null,toyEntropy=false,toyFade=null,toyEntropyAt=0,toyTimer=null,toySweepAt=0,toyBreathingAt=0,toyNestCycleAt=0,toyRadarAt=0,toyRadarOffset=0,toyHeartbeatAt=0,toyHeartbeatOddId=null,toyTriangleAt=0,toySquareAt=0,toySquareSeed=0,toyTicker=null,toyTickerStep=0,toyTimerSeconds=30,toySweepSeconds=13.33,toyHiddenAt=null,toyEventZone=null,toyPotato=null,toyConstellationIds=[],toyRicochets=[],toyRicochetAt=0,
+ gunActive=false,gunAngles=[45,135,315,225],gunAmmo=[0,0,0,0],
+ gunShots=[],gunImpacts=[],gunShotAt=0,gunGesture=null;
 // Remote runtime is an ephemeral visual projection, never board-file data.
 // Turn Timer, Red Sweep, Lottery and read-only lightweight dice are projected.
 var remoteRuntime=null,localToyRuntimeChanged=null;
@@ -388,6 +393,202 @@ function drawCornerRicochets(){
  }
  g.restore();
 }
+
+ // Side Guns parity: four corner launchers, five rounds per gun, 132 logical
+ // pixel aiming regions and 85 mm/s projectiles. Unlike Corner Ricochet,
+ // these deliberately delete physical pieces on impact, with one Undo entry
+ // per simulation tick. Only a locally authorized editor can fire.
+ function gunCenter(i){
+  return{x:i%2?c.width-18:18,y:i>=2?c.height-68:18};
+ }
+ function persistGuns(){
+  var active=tableData.activeToys&&
+    Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?
+    tableData.activeToys.slice(0):[],next=[],j;
+  for(j=0;j<active.length;j++)if(active[j]!=='sideGuns')next.push(active[j]);
+  if(gunActive)next.push('sideGuns');
+  tableData.activeToys=next;
+  tableData.sideGunAnglesDegrees=gunAngles.slice(0);
+  tableData.sideGunAmmo=gunAmmo.slice(0);
+  save();
+  if(remoteBoardChange&&!remoteApplying)remoteBoardChange();
+ }
+ function restoreGuns(){
+  var angles=tableData.sideGunAnglesDegrees,ammo=tableData.sideGunAmmo,i;
+  gunActive=!!(tableData.activeToys&&tableData.activeToys.indexOf&&
+    tableData.activeToys.indexOf('sideGuns')>=0);
+  gunAngles=[45,135,315,225];gunAmmo=[0,0,0,0];
+  if(Object.prototype.toString.call(angles)==='[object Array]'&&angles.length===4)
+   for(i=0;i<4;i++)if(typeof angles[i]==='number'&&isFinite(angles[i]))
+    gunAngles[i]=normalizeHeading(angles[i]);
+  if(Object.prototype.toString.call(ammo)==='[object Array]'&&ammo.length===4)
+   for(i=0;i<4;i++)if(typeof ammo[i]==='number'&&isFinite(ammo[i])&&
+       Math.floor(ammo[i])===ammo[i]&&ammo[i]>=0&&ammo[i]<=5)gunAmmo[i]=ammo[i];
+  gunGesture=null;gunShots=[];gunImpacts=[];gunShotAt=0;
+  if(!hasToyAnimation())stopToyTicker();
+ }
+ function loadSideGuns(){
+  if(remoteEditingLocked())return false;
+  if(gunActive&&gunAmmo.every(function(n){return n===5;})){
+   unloadSideGuns();return true;
+  }
+  gunActive=true;gunAmmo=[5,5,5,5];persistGuns();return true;
+ }
+ function unloadSideGuns(){
+  gunActive=false;gunAmmo=[0,0,0,0];gunGesture=null;
+  gunShots=[];gunImpacts=[];gunShotAt=0;
+  persistGuns();if(!hasToyAnimation())stopToyTicker();
+ }
+ function aimSideGun(i,clientX,clientY){
+  if(!gunActive||remoteEditingLocked()||i<0||i>3)return;
+  var rect=E('gun'+i).getBoundingClientRect(),cx=i%2?114:18,
+   cy=i>=2?64:18,base=[45,135,315,225][i],
+   raw=normalizeHeading(Math.atan2(clientY-rect.top-cy,
+      clientX-rect.left-cx)*180/Math.PI),
+   offset=((raw-base+540)%360)-180;
+  gunAngles[i]=normalizeHeading(base+Math.max(-72,Math.min(72,offset)));
+  draw();
+ }
+ function fireSideGun(i){
+  if(!gunActive||remoteEditingLocked()||i<0||i>3||gunAmmo[i]<=0||
+      startupRecoveryBlocked)return false;
+  var center=gunCenter(i),angle=gunAngles[i]*Math.PI/180;
+  gunAmmo[i]--;
+  gunShots.push({x:center.x/ppm,y:center.y/ppm,
+   vx:85*Math.cos(angle),vy:85*Math.sin(angle),r:.8});
+  if(gunShots.length>40)gunShots=gunShots.slice(-40);
+  gunShotAt=toyNow();persistGuns();startToyTicker();draw();
+  notifyLocalToyRuntime();
+  return true;
+ }
+ function cancelGunGesture(){
+  if(!gunGesture)return;
+  gunAngles[gunGesture.index]=gunGesture.initialAngle;
+  gunGesture=null;draw();
+ }
+ function finishGunGesture(type){
+  if(!gunGesture||gunGesture.type!==type)return;
+  var i=gunGesture.index;gunGesture=null;
+  persistGuns();fireSideGun(i);
+ }
+ function bindGunTarget(i){
+  var target=E('gun'+i);
+  target.onmousedown=function(e){
+   if(!gunActive||remoteEditingLocked()||startupRecoveryBlocked)return;
+   if(e.preventDefault)e.preventDefault();
+   cancelPendingGestureForCommand();
+   gunGesture={index:i,type:'mouse',initialAngle:gunAngles[i]};
+   aimSideGun(i,e.clientX,e.clientY);
+  };
+  target.ontouchstart=function(e){
+   if(!gunActive||remoteEditingLocked()||startupRecoveryBlocked)return;
+   if(e.preventDefault)e.preventDefault();
+   if(e.touches.length!==1){cancelGunGesture();return;}
+   cancelPendingGestureForCommand();
+   gunGesture={index:i,type:'touch',initialAngle:gunAngles[i]};
+   aimSideGun(i,e.touches[0].clientX,e.touches[0].clientY);
+  };
+  target.ontouchmove=function(e){
+   if(e.preventDefault)e.preventDefault();
+   if(gunGesture&&gunGesture.type==='touch'&&gunGesture.index===i){
+    if(e.touches.length!==1){cancelGunGesture();return;}
+    aimSideGun(i,e.touches[0].clientX,e.touches[0].clientY);
+   }
+  };
+  target.ontouchend=function(e){
+   if(e.preventDefault)e.preventDefault();
+   if(e.touches.length===0&&gunGesture&&gunGesture.index===i)
+    finishGunGesture('touch');
+  };
+  target.ontouchcancel=function(e){
+   if(e.preventDefault)e.preventDefault();cancelGunGesture();
+  };
+ }
+ function advanceGunShots(now){
+  if(!gunShots.length&&!gunImpacts.length){gunShotAt=0;return;}
+  var dt=gunShotAt?Math.max(0,Math.min(.1,(now-gunShotAt)/1000)):0,
+   next=[],hits=Object.create(null),i,p,j,k,steps,stepDt,bx,by,dx,dy,
+   outWidth=c.width/ppm,outHeight=c.height/ppm,removed=false;
+  gunShotAt=now;
+  for(i=0;i<gunShots.length;i++){
+   p=gunShots[i];steps=Math.max(1,Math.ceil(
+     Math.sqrt(p.vx*p.vx+p.vy*p.vy)*dt/.55));stepDt=dt/steps;
+   var consumed=false;
+   for(j=0;j<steps&&!consumed;j++){
+    p.x+=p.vx*stepDt;p.y+=p.vy*stepDt;
+    bx=p.x-(c.width/2+ox)/ppm;by=p.y-(c.height/2+oy)/ppm;
+    for(k=0;k<s.length;k++){
+     if(hits[s[k].id])continue;
+     dx=bx-s[k].x;dy=by-s[k].y;
+     if(dx*dx+dy*dy>Math.pow(footprintRadius(s[k])+p.r,2))continue;
+     if(!pointInFootprint({x:bx,y:by},polygon(s[k])))continue;
+     hits[s[k].id]=true;
+     gunImpacts.push({x:p.x,y:p.y,endsAt:now+800});
+     consumed=true;break;
+    }
+   }
+   if(!consumed&&p.x>=-2&&p.x<=outWidth+2&&p.y>=-2&&p.y<=outHeight+2)
+    next.push(p);
+  }
+  gunShots=next;
+  for(k=s.length-1;k>=0;k--)if(hits[s[k].id]){
+   if(!removed)checkpoint();
+   removed=true;detachPoseMember(s[k]);s.splice(k,1);sel=-1;
+  }
+  if(removed)update();
+  gunImpacts=gunImpacts.filter(function(p){return p.endsAt>now;}).slice(-40);
+  if(!gunShots.length&&!gunImpacts.length)gunShotAt=0;
+ }
+ function drawSideGuns(){
+  var i,j,p,cx,cy,angle,dx,dy,nx,ny,center;
+  if(!remoteShapesVisible)return;
+  if(gunActive){
+   g.save();g.fillStyle='rgba(255,255,255,.34)';
+   g.strokeStyle='rgba(255,255,255,.60)';g.lineWidth=4;
+   for(i=0;i<4;i++){
+    center=gunCenter(i);cx=center.x;cy=center.y;
+    angle=gunAngles[i]*Math.PI/180;
+    dx=Math.cos(angle);dy=Math.sin(angle);nx=-dy;ny=dx;
+    g.beginPath();g.moveTo(cx+nx*6.4,cy+ny*6.4);
+    g.lineTo(cx-nx*6.4,cy-ny*6.4);
+    g.lineTo(cx+dx*14-nx*4.2,cy+dy*14-ny*4.2);
+    g.lineTo(cx+dx*14+nx*4.2,cy+dy*14+ny*4.2);
+    g.closePath();g.fill();
+    g.beginPath();g.moveTo(cx+dx*10,cy+dy*10);
+    g.lineTo(cx+dx*26,cy+dy*26);g.stroke();
+    g.fillStyle='rgba(255,255,255,.68)';
+    for(j=0;j<gunAmmo[i];j++){
+     g.beginPath();g.arc(cx+(i%2?-1:1)*(10+j*6.2),
+      cy+(i>=2?11:-11),2.15,0,Math.PI*2);g.fill();
+    }
+    g.fillStyle='rgba(255,255,255,.34)';
+   }
+   g.restore();
+  }
+  if(gunShots.length){
+   g.save();g.fillStyle='rgba(255,255,255,.88)';
+   for(i=0;i<gunShots.length;i++){
+    p=gunShots[i];g.beginPath();g.arc(p.x*ppm,p.y*ppm,
+      Math.max(1.4,p.r*ppm),0,Math.PI*2);g.fill();
+   }
+   g.restore();
+  }
+  if(gunImpacts.length){
+   g.save();g.lineWidth=1.3;
+   for(i=0;i<gunImpacts.length;i++){
+    p=gunImpacts[i];var fraction=Math.max(0,(p.endsAt-toyNow())/800);
+    g.strokeStyle='rgba(255,255,255,'+(fraction*.7)+')';
+    g.beginPath();g.arc(p.x*ppm,p.y*ppm,3+(1-fraction)*9,0,Math.PI*2);g.stroke();
+   }
+   g.restore();
+  }
+ }
+ function sideGunState(){
+  return {active:gunActive,angles:gunAngles.slice(0),ammo:gunAmmo.slice(0),
+   shots:gunShots.map(function(p){return{xMm:p.x,yMm:p.y,vx:p.vx,vy:p.vy};}),
+   impacts:gunImpacts.length};
+ }
+
 function cornerRicochetState(){
  return toyRicochets.map(function(p){return{xMm:p.x,yMm:p.y,
   velocityX:p.vx,velocityY:p.vy,edgeHits:p.hits,escaping:p.escaping};});
@@ -704,7 +905,7 @@ function heartbeatOpacity(a,now,start,oddId){
 function triangleBouncePhase(now,start){return .5-.5*Math.cos((now-start)*Math.PI*.9/1000);}
 function squareChasePhase(now,start){return ((now-start)*.24/1000)%1;}
 function hasToyAnimation(){
- return !!(toyLottery||toyPotato||toyRicochets.length||toyTimer||toySweepAt||toyBreathingAt||
+ return !!(toyLottery||toyPotato||toyRicochets.length||gunShots.length||gunImpacts.length||toyTimer||toySweepAt||toyBreathingAt||
   toyNestCycleAt||toyRadarAt||toyHeartbeatAt||toyTriangleAt||toySquareAt||toyEntropy||toyFade||toyEventZone||remoteRuntime&&
   (remoteRuntime.breathingActive||remoteRuntime.nestCycleActive||
    remoteRuntime.radarActive||remoteRuntime.heartbeatActive||
@@ -727,13 +928,13 @@ function startToyTicker(){
  if(toyHiddenAt!==null)return;
  // Modern Hot Potato reaches 80 ms hops. A 100 ms repaint timer would
  // silently skip hops, so use 33 ms only while the chase is active.
- var step=toyPotato||toyRicochets.length?33:100;
+ var step=toyPotato||toyRicochets.length||gunShots.length||gunImpacts.length?33:100;
  if(toyTicker!==null&&toyTickerStep!==step)stopToyTicker();
  if(toyTicker===null){toyTicker=setInterval(tickToys,step);toyTickerStep=step;}
 }
 function saveToySettings(){try{localStorage.setItem('dilapidated-toy-settings-v1',JSON.stringify({timerSeconds:toyTimerSeconds,sweepSeconds:toySweepSeconds}));}catch(e){}}
-function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');E('breathing').innerHTML='Breathing: '+(toyBreathingAt?'on':'off');E('nestCycle').innerHTML='Nest Cycle: '+(toyNestCycleAt?'on':'off');E('radar').innerHTML='Radar: '+(toyRadarAt?'on':'off');E('heartbeat').innerHTML='Heartbeat: '+(toyHeartbeatAt?'on':'off');E('triangleBounce').innerHTML='Triangle Bounce: '+(toyTriangleAt?'on':'off');E('squareChase').innerHTML='Square Chase: '+(toySquareAt?'on':'off');E('ghostPaths').innerHTML='Ghost Paths: '+(ghostPathsActive?'on':'off');E('eventZone').innerHTML='Random Event Zone'+(toyEventZone?' (restart)':'');E('constellation').innerHTML='Constellation Draw: '+(toyConstellationIds.length>=2?'on':'off');E('cornerRicochet').innerHTML='Corner Ricochet: '+(toyRicochets.length?'launch again':'launch');var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyPotato)status.push('Hot Potato: '+toyPotato.step+'/30 hops');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyBreathingAt)status.push('Breathing active');if(toyNestCycleAt)status.push('Nest Cycle active');if(toyRadarAt)status.push('Radar active');if(toyHeartbeatAt)status.push('Heartbeat active');if(toyTriangleAt)status.push('Triangle Bounce active');if(toySquareAt)status.push('Square Chase active');if(ghostPathsActive)status.push('Ghost Paths active');if(remoteRuntime&&remoteRuntime.ghostPathsActive)status.push('Remote Ghost Paths');if(toyEventZone)status.push('Random Event Zone active');if(toyConstellationIds.length>=2)status.push('Constellation Draw active');if(toyRicochets.length)status.push('Corner Ricochet: '+toyRicochets.length+' moving');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.breathingActive)status.push('Remote Breathing');if(remoteRuntime&&remoteRuntime.nestCycleActive)status.push('Remote Nest Cycle');if(remoteRuntime&&remoteRuntime.radarActive)status.push('Remote Radar');if(remoteRuntime&&remoteRuntime.heartbeatActive)status.push('Remote Heartbeat');if(remoteRuntime&&remoteRuntime.triangleBounceActive)status.push('Remote Triangle Bounce');if(remoteRuntime&&remoteRuntime.squareChaseActive)status.push('Remote Square Chase');if(remoteRuntime&&remoteRuntime.eventZone)status.push('Remote Random Event Zone');if(remoteRuntime&&remoteRuntime.constellationIds.length>=2)status.push('Remote Constellation Draw');if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');if(remoteRuntime&&remoteRuntime.hotPotatoActive)status.push('Remote Hot Potato');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
-function resetToys(){toyLottery=null;toyPotato=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;toyBreathingAt=0;toyNestCycleAt=0;toyRadarAt=0;toyRadarOffset=0;toyHeartbeatAt=0;toyHeartbeatOddId=null;toyTriangleAt=0;toySquareAt=0;toySquareSeed=0;toyEventZone=null;toyConstellationIds=[];toyRicochets=[];toyRicochetAt=0;stopToyTicker();if(hasToyAnimation())startToyTicker();refreshToys();notifyLocalToyRuntime();}
+function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');E('breathing').innerHTML='Breathing: '+(toyBreathingAt?'on':'off');E('nestCycle').innerHTML='Nest Cycle: '+(toyNestCycleAt?'on':'off');E('radar').innerHTML='Radar: '+(toyRadarAt?'on':'off');E('heartbeat').innerHTML='Heartbeat: '+(toyHeartbeatAt?'on':'off');E('triangleBounce').innerHTML='Triangle Bounce: '+(toyTriangleAt?'on':'off');E('squareChase').innerHTML='Square Chase: '+(toySquareAt?'on':'off');E('ghostPaths').innerHTML='Ghost Paths: '+(ghostPathsActive?'on':'off');E('eventZone').innerHTML='Random Event Zone'+(toyEventZone?' (restart)':'');E('constellation').innerHTML='Constellation Draw: '+(toyConstellationIds.length>=2?'on':'off');E('cornerRicochet').innerHTML='Corner Ricochet: '+(toyRicochets.length?'launch again':'launch');E('sideGuns').innerHTML='Side Guns: '+(gunActive?'reload five / unload':'load five rounds');E('gunLayer').style.display=gunActive?'block':'none';var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyPotato)status.push('Hot Potato: '+toyPotato.step+'/30 hops');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyBreathingAt)status.push('Breathing active');if(toyNestCycleAt)status.push('Nest Cycle active');if(toyRadarAt)status.push('Radar active');if(toyHeartbeatAt)status.push('Heartbeat active');if(toyTriangleAt)status.push('Triangle Bounce active');if(toySquareAt)status.push('Square Chase active');if(ghostPathsActive)status.push('Ghost Paths active');if(remoteRuntime&&remoteRuntime.ghostPathsActive)status.push('Remote Ghost Paths');if(toyEventZone)status.push('Random Event Zone active');if(toyConstellationIds.length>=2)status.push('Constellation Draw active');if(toyRicochets.length)status.push('Corner Ricochet: '+toyRicochets.length+' moving');if(gunActive)status.push('Side Guns: '+gunAmmo.join('/')+' rounds');if(gunShots.length)status.push(gunShots.length+' gun projectiles');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.breathingActive)status.push('Remote Breathing');if(remoteRuntime&&remoteRuntime.nestCycleActive)status.push('Remote Nest Cycle');if(remoteRuntime&&remoteRuntime.radarActive)status.push('Remote Radar');if(remoteRuntime&&remoteRuntime.heartbeatActive)status.push('Remote Heartbeat');if(remoteRuntime&&remoteRuntime.triangleBounceActive)status.push('Remote Triangle Bounce');if(remoteRuntime&&remoteRuntime.squareChaseActive)status.push('Remote Square Chase');if(remoteRuntime&&remoteRuntime.eventZone)status.push('Remote Random Event Zone');if(remoteRuntime&&remoteRuntime.constellationIds.length>=2)status.push('Remote Constellation Draw');if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');if(remoteRuntime&&remoteRuntime.hotPotatoActive)status.push('Remote Hot Potato');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
+function resetToys(){toyLottery=null;toyPotato=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;toyBreathingAt=0;toyNestCycleAt=0;toyRadarAt=0;toyRadarOffset=0;toyHeartbeatAt=0;toyHeartbeatOddId=null;toyTriangleAt=0;toySquareAt=0;toySquareSeed=0;toyEventZone=null;toyConstellationIds=[];toyRicochets=[];toyRicochetAt=0;gunActive=false;gunAmmo=[0,0,0,0];gunGesture=null;gunShots=[];gunImpacts=[];gunShotAt=0;stopToyTicker();if(hasToyAnimation())startToyTicker();refreshToys();notifyLocalToyRuntime();}
 // Background tabs must not keep repainting, nor silently consume toy time.
 // Preserve relative deadlines across Safari page suspension and back-forward cache.
 function suspendToyAnimation(){
@@ -754,6 +955,9 @@ function resumeToyAnimation(){
  if(toyTimer)toyTimer.end+=elapsed;
  if(toyPotato){toyPotato.nextAt+=elapsed;if(toyPotato.doneAt)toyPotato.doneAt+=elapsed;}
  if(toyRicochetAt)toyRicochetAt+=elapsed;
+ if(gunShotAt)gunShotAt+=elapsed;
+ for(var impactIndex=0;impactIndex<gunImpacts.length;impactIndex++)
+  gunImpacts[impactIndex].endsAt+=elapsed;
  if(toySweepAt)toySweepAt+=elapsed;
  if(toyBreathingAt)toyBreathingAt+=elapsed;
  if(toyNestCycleAt)toyNestCycleAt+=elapsed;
@@ -783,7 +987,7 @@ if(window.addEventListener){
  window.addEventListener('pagehide',function(){cancelGesture();suspendToyAnimation();},false);
  window.addEventListener('pageshow',resumeToyAnimation,false);
 }
-function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim,lotteryWasActive=!!toyLottery,timerWasActive=!!toyTimer,eventWasActive=!!toyEventZone,potatoWasActive=!!toyPotato,ricochetWasActive=toyRicochets.length>0;
+function tickToys(){if(document.hidden){suspendToyAnimation();return;}var now=toyNow(),i,victim,lotteryWasActive=!!toyLottery,timerWasActive=!!toyTimer,eventWasActive=!!toyEventZone,potatoWasActive=!!toyPotato,ricochetWasActive=toyRicochets.length>0,gunWasActive=gunShots.length>0||gunImpacts.length>0;
 // Defence in depth: an already scheduled tick cannot delete a paired board.
 if(remotePaired&&(toyEntropy||toyFade)){toyEntropy=false;toyFade=null;}
 if(toyLottery){
@@ -809,13 +1013,14 @@ if(toyLottery){
 }
 advanceHotPotato(now);
 advanceCornerRicochets(now);
+advanceGunShots(now);
  if(toyTimer&&now>=toyTimer.end)toyTimer=null;
  if(toyEventZone&&now>=toyEventZone.endsAt+650)toyEventZone=null;
 if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-toyFade.started>=1080){checkpoint();for(i=0;i<s.length;i++)if(s[i].id===toyFade.id){detachPoseMember(s[i]);s.splice(i,1);sel=-1;break;}toyFade=null;save();}}
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
 // Finishing Lottery or Turn Timer must repaint the board after removing the
 // effect. Otherwise the Canvas retains dimmed pieces or an expired border.
-refreshToys();if(lotteryWasActive||potatoWasActive||ricochetWasActive||timerWasActive||eventWasActive||hasToyAnimation())draw();notifyLocalToyRuntime();if(hasToyAnimation())startToyTicker();else stopToyTicker();
+refreshToys();if(lotteryWasActive||potatoWasActive||ricochetWasActive||gunWasActive||timerWasActive||eventWasActive||hasToyAnimation())draw();notifyLocalToyRuntime();if(hasToyAnimation())startToyTicker();else stopToyTicker();
 }
 // Display and Controller may both have local toy clocks. A received
 // runtime projection must not replace the receiver's own visual progress.
@@ -905,6 +1110,7 @@ function drawToyOverlay(){
   if(remote&&remote.constellationIds)drawConstellation(remote.constellationIds,true);
  }
  drawCornerRicochets();
+ drawSideGuns();
 }
 // Persist the logical viewport that defines the physical board origin.
  // Without it, rotating an iPad shifts every exported pyramid by half the
@@ -1047,7 +1253,7 @@ s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id
  oy=(viewportHeight/2+oy)*ppm/storedPpm-viewportHeight/2;
  if(c.width&&viewportWidth){ox+=(viewportWidth-c.width)/2;viewportWidth=c.width;}
  if(c.height&&viewportHeight){oy+=(viewportHeight-c.height)/2;viewportHeight=c.height;}
- snap=!!d.snap;checkerUnderlays=!!d.checkerUnderlays;unrenderedUnderlay=typeof d.unrenderedUnderlay==='string'?d.unrenderedUnderlay:'';title=typeof d.title==='string'?d.title:'Untitled Table';tableData=d.tableData&&typeof d.tableData==='object'&&Object.prototype.toString.call(d.tableData)==='[object Object]'?d.tableData:{};
+ snap=!!d.snap;checkerUnderlays=!!d.checkerUnderlays;unrenderedUnderlay=typeof d.unrenderedUnderlay==='string'?d.unrenderedUnderlay:'';title=typeof d.title==='string'?d.title:'Untitled Table';tableData=d.tableData&&typeof d.tableData==='object'&&Object.prototype.toString.call(d.tableData)==='[object Object]'?d.tableData:{};restoreGuns();
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
  // closes the previous board's double-tap window. Otherwise one new tap
  // can resize/delete an unrelated piece at the same screen position.
@@ -1688,6 +1894,16 @@ bind('heartbeat',function(){
 });
 bind('ghostPaths',function(){toggleGhostPaths();notifyLocalToyRuntime();});
 bind('constellation',function(){if(toggleConstellation())notifyLocalToyRuntime();});
+bind('sideGuns',function(){loadSideGuns();});
+bind('stopGuns',function(){unloadSideGuns();});
+for(var gunIndex=0;gunIndex<4;gunIndex++)bindGunTarget(gunIndex);
+window.addEventListener('mousemove',function(e){
+ if(gunGesture&&gunGesture.type==='mouse')
+  aimSideGun(gunGesture.index,e.clientX,e.clientY);
+},false);
+window.addEventListener('mouseup',function(){finishGunGesture('mouse');},false);
+window.addEventListener('blur',cancelGunGesture,false);
+window.addEventListener('pagehide',cancelGunGesture,false);
 bind('cornerRicochet',function(){launchCornerRicochets();notifyLocalToyRuntime();});
 bind('stopRicochet',function(){toyRicochets=[];toyRicochetAt=0;if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
 bind('eventZone',function(){
@@ -1732,6 +1948,7 @@ var startupText=null;try{startupText=localStorage.getItem(key);if(startupText!==
  localRuntimeState:localRuntimeState,
  ghostTrailState:function(){return{active:ghostPathsActive,trails:ghostPathsCopy()};},
  cornerRicochetState:cornerRicochetState,
+ sideGunState:sideGunState,
  onRuntimeChange:function(callback){localToyRuntimeChanged=typeof callback==='function'?callback:null;},
  applyProposal:function(document,source){
   if(!document||document.format!=='lighthouse-board')return false;
