@@ -117,6 +117,12 @@
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
    for(var k=1;k<items.length;k++){
     var item=items[k],label=(item.textContent||'')+' '+(item.getAttribute('aria-label')||'');
+    // Language switching preserves the original English command wording so
+    // a familiar command can still be found in either language.
+    label+=' '+(item.getAttribute('data-lh-original')||'');
+    var originalNodes=item.querySelectorAll?item.querySelectorAll('[data-lh-original]'):[];
+    for(var n=0;n<originalNodes.length;n++)
+     label+=' '+originalNodes[n].getAttribute('data-lh-original');
     // Search the actual menu copy; preserve handlers and original visibility.
     var visible=!query||label.toLowerCase().indexOf(query)>=0;
     toggleHidden(item,!visible);
