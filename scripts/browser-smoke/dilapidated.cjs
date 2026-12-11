@@ -2707,11 +2707,79 @@ async function run(name,engine,origin){
       if(reconciled.visible!=='FIRST TAB SHARED'||reconciled.warning!=='none')
         throw Error('Explicit cross-tab reconciliation failed: '+JSON.stringify(reconciled));
       await rename(peerTab,'SECOND TAB RECONCILED');
-      const finalShared=await page.evaluate(()=>JSON.parse(
-        localStorage.getItem('dilapidated-lighthouse-v1')).title);
-      if(finalShared!=='SECOND TAB RECONCILED')
-        throw Error('Normal autosave did not resume after explicit reconciliation');
+      // Check the writer first. Safari WebKit can deliver cross-tab storage
+      // updates a little later than the originating tab's synchronous write.
+      // Never treat propagation lag as a failed save, but still require
+      // convergence on the first tab before accepting the regression.
+      const writer=await peerTab.evaluate(()=>({
+        shared:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+        visible:window.DilapidatedRemoteBoard.exportState().title,
+        warning:document.getElementById('saveWarning').textContent
+      }));
+      if(writer.shared!=='SECOND TAB RECONCILED')
+        throw Error('Normal autosave did not resume in writer: '+JSON.stringify(writer));
+      try{
+        await page.waitForFunction(()=>{
+          const raw=localStorage.getItem('dilapidated-lighthouse-v1');
+          return raw&&JSON.parse(raw).title==='SECOND TAB RECONCILED';
+        },null,{timeout:5000});
+      }catch(error){
+        const reader=await page.evaluate(()=>({
+          shared:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+          visible:window.DilapidatedRemoteBoard.exportState().title,
+          warning:document.getElementById('saveWarning').textContent
+        }));
+        throw Error('Shared autosave did not converge across tabs: '+
+          JSON.stringify({writer,reader,cause:String(error.message)}));
+      }
     }finally{await peerTab.close();}
+    // Exercise real Chromium/WebKit localStorage while simulating another tab
+    // writing precisely during each synchronous confirmation. This checks
+    // browser-specific storage semantics without depending on modal timing.
+    const namedConflict=await page.evaluate(()=>{
+      const dirKey='dilapidated-named-boards-v1';
+      const damageKey='dilapidated-named-boards-damaged-v1';
+      const originalDir=localStorage.getItem(dirKey);
+      const originalDamage=localStorage.getItem(damageKey);
+      const originalPrompt=window.prompt;
+      const originalConfirm=window.confirm;
+      const raw=localStorage.getItem('dilapidated-lighthouse-v1')||'{"shapes":[]}';
+      const initial=JSON.stringify({Alpha:raw});
+      const peer=JSON.stringify({Alpha:raw,Beta:raw});
+      try{
+        window.prompt=()=> 'Alpha';
+        localStorage.setItem(dirKey,initial);
+        window.confirm=()=>{localStorage.setItem(dirKey,peer);return true;};
+        document.getElementById('saveNamed').click();
+        const save={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent};
+        localStorage.setItem(dirKey,initial);
+        document.getElementById('deleteNamed').click();
+        const del={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent};
+        // Earlier browser recovery coverage deliberately left a damaged
+        // archive. Isolate this race without disturbing that recoverable
+        // evidence once the test completes.
+        localStorage.removeItem(damageKey);
+        localStorage.setItem(dirKey,'{"truncated":');
+        document.getElementById('archiveDamagedNamed').click();
+        const archive={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent,damaged:localStorage.getItem(damageKey)};
+        return {save,del,archive,peer,originalDamage};
+      }finally{
+        window.prompt=originalPrompt;
+        window.confirm=originalConfirm;
+        if(originalDir===null)localStorage.removeItem(dirKey);
+        else localStorage.setItem(dirKey,originalDir);
+        if(originalDamage===null)localStorage.removeItem(damageKey);
+        else localStorage.setItem(damageKey,originalDamage);
+      }
+    });
+    if(namedConflict.save.raw!==namedConflict.peer||
+       namedConflict.del.raw!==namedConflict.peer||
+       namedConflict.archive.raw!==namedConflict.peer||
+       namedConflict.archive.damaged!==null||
+       !/Another tab changed/.test(namedConflict.save.notice)||
+       !/Another tab changed/.test(namedConflict.del.notice)||
+       !/Another tab changed/.test(namedConflict.archive.notice))
+      throw Error('Chromium/WebKit named-board catalog race: '+JSON.stringify(namedConflict));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
