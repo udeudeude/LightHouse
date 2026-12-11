@@ -158,6 +158,18 @@ async function run(name,engine,origin){
     await page.locator('#lhMenuSearch').fill('');
     if(!(await page.locator('#add').isVisible()))
       throw Error('Clearing menu search failed to restore all controls');
+    await page.locator('#lhJump-display').click();
+    if(!(await page.locator('#sharpTips').isVisible()))
+      throw Error('Display section is missing the sharp triangle control');
+    await page.locator('#brightnessGuide').click();
+    if(!/Safari cannot change/.test(await page.locator('#displayGuideStatus').innerText()))
+      throw Error('Browser brightness limits are not disclosed');
+    await page.locator('#orientationGuide').click();
+    if(!/rotation lock/.test(await page.locator('#displayGuideStatus').innerText()))
+      throw Error('Orientation lock guidance is missing');
+    await page.locator('#fullscreenGuide').click();
+    if(!/Add to Home Screen/.test(await page.locator('#displayGuideStatus').innerText()))
+      throw Error('iPad full-screen installation help is missing');
     await page.locator('#lhJump-file').click();
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
@@ -2864,6 +2876,39 @@ async function run(name,engine,origin){
        !/Another tab changed/.test(namedConflict.del.notice)||
        !/Another tab changed/.test(namedConflict.archive.notice))
       throw Error('Chromium/WebKit named-board catalog race: '+JSON.stringify(namedConflict));
+    // Compare actual Canvas output in Chromium and WebKit, rather than
+    // declaring sharp-tip parity from a button label or a source inspection.
+    const tipVisual=await page.evaluate(()=>{
+      const oldConfirm=window.confirm;
+      try{
+        window.confirm=()=>true;
+        if(window.DilapidatedRemoteBoard&&window.DilapidatedRemoteBoard.setRemotePaired)
+          window.DilapidatedRemoteBoard.setRemotePaired(false);
+        document.getElementById('clear').click();
+        document.getElementById('resetView').click();
+        document.getElementById('add').click();
+        document.getElementById('flat').click();
+        if(/:\s*on$/.test(document.getElementById('sharpTips').textContent))
+          document.getElementById('sharpTips').click();
+        const canvas=document.getElementById('c');
+        const before=canvas.toDataURL('image/png');
+        const previous=document.getElementById('sharpTips').textContent;
+        document.getElementById('sharpTips').click();
+        const after=canvas.toDataURL('image/png');
+        return {
+          pixelChange:before!==after,
+          oldLabel:previous,
+          label:document.getElementById('sharpTips').textContent,
+          preference:localStorage.getItem('dilapidated-sharp-tips-v1'),
+          exported:window.DilapidatedRemoteBoard.exportState().tableData.sharpTriangleTips
+        };
+      }finally{window.confirm=oldConfirm;}
+    });
+    if(!tipVisual.pixelChange||!/:\s*off$/.test(tipVisual.oldLabel)||
+       !/:\s*on$/.test(tipVisual.label)||tipVisual.preference!=='true'||
+       tipVisual.exported!==true)
+      throw Error('Sharp-tip setting did not change real Canvas pixels and portable metadata: '+
+        JSON.stringify(tipVisual));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
