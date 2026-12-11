@@ -199,6 +199,28 @@ assert.equal(changes.length,beforeGesture,'interruption tests preserve saved sta
 activeStone=element('zendoSurface').children[0];
 activeStone.onmousedown(makeEvent(150,200));
 events.mousemove(makeEvent(260,350));
+events.resize();
+assert.equal(physical(),expected,'resize cancels a drag and restores coordinates');
+assert.equal(changes.length,beforeGesture,'resize cancellation must not save');
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+events.orientationchange();
+assert.equal(physical(),expected,'rotation cancels a drag without publishing');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mouseup(makeEvent(150,200));
+api.setVisible(false);api.setVisible(true);
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mouseup(makeEvent(150,200));
+assert.equal(physical(),expected,'hide/reopen resets double-tap deletion window');
+assert.equal(changes.length,beforeGesture,'separate taps must not delete a stone');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
 events.mouseup(makeEvent(260,350));
 assert.notEqual(physical(),expected,'ordinary mouse drag must still commit');
 assert.equal(changes.length,beforeGesture+1);
