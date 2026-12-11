@@ -12,6 +12,8 @@ jobs:
       - name: Test Dilapidated board interactions and data fidelity
         run: |
           node scripts/test_abandoned.cjs
+          node --check dilapidated/menu-navigation.js
+          node scripts/test_dilapidated_menu.cjs
           node scripts/test_dilapidated.cjs
           node scripts/test_dilapidated_diagnostics.cjs
           node scripts/test_dilapidated_recovery.cjs
