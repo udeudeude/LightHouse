@@ -3395,6 +3395,15 @@ for(let ghostStep=0;ghostStep<110;ghostStep++)
 window.onmouseup({clientX:ghostStart.x+30,clientY:ghostStart.y+165});
 const ghostAfter=window.DilapidatedRemoteBoard.ghostTrailState();
 const ghostTrail=ghostAfter.trails['ghost-track'];
+const ghostFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.ok(ghostFrame.activeToys.includes('ghostPaths'));
+assert.equal(ghostFrame.ghostTrails.length,1,'one live trail is relayed');
+assert.equal(ghostFrame.ghostTrails[0].id,'ghost-track');
+assert.equal(ghostFrame.ghostTrails[0].points.length,42,
+ 'lightweight Remote keeps a maximum of 42 recent samples');
+assert.deepEqual(Array.from(ghostFrame.ghostTrails[0].points.at(-1)),
+ [Math.round(ghostTrail.at(-1).xMm*10)/10,Math.round(ghostTrail.at(-1).yMm*10)/10],
+ 'last physical sample is included without mutating local history');
 assert.equal(ghostTrail.length,84,
  'Ghost Paths must retain no more than 84 sampled points per piece');
 assert.ok(drawing.ghostStrokes>0,
@@ -3431,6 +3440,26 @@ assert.equal(JSON.stringify(exported()),ghostCommittedAfterPan,
 // Remote may blank all pyramid shapes. Ghost trail pixels must obey the
 // same visibility setting, without deleting the ephemeral trail data.
 window.DilapidatedRemoteBoard.setRemotePaired(true,'display');
+const remoteGhostWire={activeToys:['ghostPaths'],ghostTrails:ghostFrame.ghostTrails};
+const remoteGhostBefore=drawing.ghostStrokes;
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime(remoteGhostWire),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().ghostPathsActive,true);
+assert.equal(Object.keys(window.DilapidatedRemoteBoard.remoteRuntimeState().ghostTrails).length,1);
+assert.ok(drawing.ghostStrokes>remoteGhostBefore,'received trail is painted');
+const safeGhost=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
+for(const bad of [
+ [{id:'ghost-track',points:[[1,1],[2,2]]},{id:'ghost-track',points:[[3,3],[4,4]]}],
+ [{id:'missing',points:[[1,1],[2,2]]}],
+ [{id:'ghost-track',points:[[1,1],[Infinity,2]]}],
+ [{id:'ghost-track',points:new Array(43).fill([0,0])}],
+ [{id:'ghost-track',points:[[1,1],[10001,2]]}],
+ new Array(17).fill({id:'ghost-track',points:[[1,1],[2,2]]})
+]){
+ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
+  activeToys:['ghostPaths'],ghostTrails:bad}),false,'invalid remote trail is rejected');
+ assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),safeGhost,
+  'malformed frame cannot erase the prior projected trails');
+}
 const ghostBeforeHide=drawing.ghostStrokes;
 assert.equal(window.DilapidatedRemoteBoard.applyControlCommand({
  command:'setDisplayShapesVisible',visible:false}),true);
@@ -3442,6 +3471,8 @@ assert.equal(window.DilapidatedRemoteBoard.applyControlCommand({
  command:'setDisplayShapesVisible',visible:true}),true);
 assert.ok(drawing.ghostStrokes>ghostBeforeHide,
  'Remote visibility restore must repaint retained Ghost Paths');
+assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
+assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().ghostPathsActive,false);
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 click('ghostPaths');
 const ghostStopped=window.DilapidatedRemoteBoard.ghostTrailState();
@@ -3625,3 +3656,26 @@ assert.equal(constellationBridge.applyProposal({
 assert.ok(!constellationBridge.localRuntimeState().activeToys.includes('constellationDraw'),
  'replacing the board with one piece prunes stale constellation IDs');
 console.log('Dilapidated Lighthouse: Constellation Draw identity, drawing, persistence and Remote passed.');
+
+// Saturation: with 20 independently moving pieces, the 16-element relay cap
+// must prioritize recently active pyramids, not the initial array order.
+const ghostCrowd=Array.from({length:20},(_,i)=>Object.assign(
+ manualPiece('ghost-crowd-'+i,0,false),{x:i*20,y:0}));
+toyFixture(ghostCrowd);
+const crowdBefore=JSON.stringify(exported());
+click('ghostPaths');
+for(let i=0;i<20;i++){
+ const id='ghost-crowd-'+i;
+ context.ghostPaths[id]=[{xMm:i*20,yMm:0},{xMm:i*20+3,yMm:0}];
+ context.ghostPathUse[id]=i+1;
+}
+const crowdFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.equal(crowdFrame.ghostTrails.length,16);
+assert.equal(crowdFrame.ghostTrails[0].id,'ghost-crowd-19',
+ 'recently moved 17th through 20th pyramids must not be starved by first 16');
+assert.ok(!crowdFrame.ghostTrails.some(t=>t.id==='ghost-crowd-0'));
+assert.equal(crowdFrame.ghostTrails[0].points.length,2);
+click('ghostPaths');
+assert.equal(JSON.stringify(exported()),crowdBefore,
+ 'capped lightweight visual relay may never alter the saved board');
+console.log('Dilapidated Lighthouse: bounded Ghost Paths Remote favors recent pieces without persistence.');

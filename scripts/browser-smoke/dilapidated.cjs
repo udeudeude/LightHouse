@@ -2156,6 +2156,48 @@ async function run(name,engine,origin){
     if(Object.values(ghostPixels).some(value=>!value))
       throw Error('Chromium/WebKit Ghost Paths canvas regression: '+
         JSON.stringify(ghostPixels));
+    // A received lightweight Ghost Paths trail must produce real Canvas
+    // pixels even when the receiver's local Ghost Paths toggle is off.
+    const ghostRemotePixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const cx=canvas.width/2,cy=canvas.height/2;
+      const seed={format:'lighthouse-board',version:4,
+        title:'Remote Ghost Pixels',underlay:'none',structures:[],elements:[{
+          id:'ghost-peer',kind:'pyramid',size:'small',pose:'upright',
+          illumination:'full',headingDegrees:0,
+          position:{xMm:cx/ppm,yMm:cy/ppm}
+        }]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const px=Math.round(cx-12*ppm),py=Math.round(cy);
+      const sample=()=>ctx.getImageData(px,py,1,1).data[0];
+      board.setRemotePaired(true,'display');
+      try{
+        const baseline=sample();
+        const frame={activeToys:['ghostPaths'],ghostTrails:[
+          {id:'ghost-peer',points:[[-20,0],[-3,0]]}]};
+        const received=board.applyRuntime(frame);
+        const bright=sample()>baseline+18;
+        const invalid=!board.applyRuntime({activeToys:['ghostPaths'],
+          ghostTrails:[{id:'ghost-peer',points:[[-20,0],[Infinity,0]]}]});
+        const survivesInvalid=sample()>baseline+18;
+        const hidden=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:false})&&sample()<baseline+8;
+        const revealed=board.applyControlCommand({
+          command:'setDisplayShapesVisible',visible:true})&&sample()>baseline+18;
+        const stopped=board.applyRuntime({activeToys:[]})&&sample()<baseline+8;
+        return {seeded:true,received,bright,invalid,survivesInvalid,
+          hidden,revealed,stopped,
+          persistentlyClean:board.exportState().elements.length===1};
+      }finally{
+        board.setRemotePaired(false);
+      }
+    });
+    if(Object.values(ghostRemotePixels).some(value=>!value))
+      throw Error('Chromium/WebKit Ghost Paths Remote pixel regression: '+
+        JSON.stringify(ghostRemotePixels));
     // Hot Potato must really dim and light Canvas pixels, not only update a
     // menu label. All three upright pyramids remain saved and unaltered.
     const potatoPixels=await page.evaluate(()=>{
