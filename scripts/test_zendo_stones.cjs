@@ -155,6 +155,15 @@ assert.equal(physical(),expected,'second finger rolls back active drag');
 events.touchend({changedTouches:[touch(60,170,170)],touches:[],preventDefault(){}});
 assert.equal(changes.length,beforeGesture,'second finger never commits');
 
+// A long press can outlast the compatibility-mouse suppression window;
+// measure from touch completion, not the initial touchstart.
+activeStone=element('zendoSurface').children[0];
+activeStone.listeners.touchstart({
+  touches:[touch(71,125,200)],preventDefault(){},stopPropagation(){}
+});
+clock+=2500;
+events.touchcancel({changedTouches:[touch(71,125,200)],preventDefault(){}});
+assert.equal(physical(),expected,'long canceled touch preserves original pose');
 // Synthetic mouse input after touch must not select or move the same stone.
 activeStone.onmousedown(makeEvent(150,200));
 events.mousemove(makeEvent(260,350));
