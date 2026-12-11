@@ -3559,3 +3559,69 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(JSON.stringify(exported()),potatoBaseline);
 console.log('Dilapidated Lighthouse: Hot Potato pacing, suspension, Remote validation and persistence.');
+
+// Modern Constellation Draw: 2-5 live identities, Canvas strokes, no ticker
+// or save mutation, plus atomic and hidden-shape Remote projections.
+const constellationBridge=window.DilapidatedRemoteBoard;
+const constellationSeed={format:'lighthouse-board',version:4,
+ title:'Constellation regression',underlay:'none',elements:[
+ {id:'const-a',kind:'pyramid',size:'small',pose:'upright',
+  position:{xMm:20,yMm:30},headingDegrees:0,illumination:'full'},
+ {id:'const-b',kind:'pyramid',size:'medium',pose:'flat',
+  position:{xMm:50,yMm:50},headingDegrees:30,illumination:'full'},
+ {id:'const-c',kind:'wedge',size:'large',pose:'flat',
+  position:{xMm:70,yMm:80},headingDegrees:0,illumination:'wall'}],
+ structures:[]};
+assert.equal(constellationBridge.applyProposal(constellationSeed,'seed'),true);
+const constellationSaved=JSON.stringify(board());
+const constellationExport=JSON.stringify(exported());
+const constellationLinesBefore=drawing.lines;
+const constellationCirclesBefore=drawing.circles;
+click('constellation');
+let constellationFrame=constellationBridge.localRuntimeState();
+assert.ok(constellationFrame.activeToys.includes('constellationDraw'));
+assert.ok(constellationFrame.constellationElementIds.length>=2&&
+ constellationFrame.constellationElementIds.length<=3);
+assert.equal(new Set(constellationFrame.constellationElementIds).size,
+ constellationFrame.constellationElementIds.length,'constellation IDs must be unique');
+assert.ok(drawing.lines>constellationLinesBefore&&
+ drawing.circles>constellationCirclesBefore,'constellation paints paths and nodes');
+assert.equal(JSON.stringify(board()),constellationSaved,'cosmetic toggle cannot autosave');
+assert.equal(JSON.stringify(exported()),constellationExport,'cosmetic toggle cannot export');
+assert.equal(toyIntervals.size,0,'static constellation must never schedule a ticker');
+click('constellation');
+assert.ok(!constellationBridge.localRuntimeState().activeToys.includes('constellationDraw'));
+assert.equal(JSON.stringify(board()),constellationSaved);
+click('constellation');
+constellationBridge.setRemotePaired(true,'display');
+const constellationWire={activeToys:['constellationDraw'],
+ constellationElementIds:['const-a','const-c']};
+assert.equal(constellationBridge.applyRuntime(constellationWire),true);
+assert.deepEqual(Array.from(constellationBridge.remoteRuntimeState().constellationIds),
+ ['const-a','const-c']);
+const validConstellation=JSON.stringify(constellationBridge.remoteRuntimeState());
+for(const ids of [['const-a','const-a'],['const-a','missing'],
+ ['const-a','const-b','const-c','d','e','f'],['const-b',43]]){
+ assert.equal(constellationBridge.applyRuntime({
+  activeToys:['constellationDraw'],constellationElementIds:ids}),false,
+  'malformed or excessive remote constellations must be rejected');
+ assert.equal(JSON.stringify(constellationBridge.remoteRuntimeState()),validConstellation,
+  'a bad constellation cannot replace the previous valid remote frame');
+}
+const linesBeforeHide=drawing.lines;
+assert.equal(constellationBridge.applyControlCommand({
+ command:'setDisplayShapesVisible',visible:false}),true);
+assert.equal(drawing.lines,linesBeforeHide,
+ 'hidden remote pyramids must not reveal positions through connecting strokes');
+assert.equal(constellationBridge.applyControlCommand({
+ command:'setDisplayShapesVisible',visible:true}),true);
+assert.ok(drawing.lines>linesBeforeHide,'restored pieces reveal connecting strokes');
+assert.equal(constellationBridge.applyRuntime({activeToys:[]}),true);
+constellationBridge.setRemotePaired(false);
+assert.equal(JSON.stringify(exported()),constellationExport,
+ 'remote constellation cannot mutate board exports');
+assert.equal(constellationBridge.applyProposal({
+ ...constellationSeed,elements:constellationSeed.elements.slice(0,1)},'seed'),true);
+assert.ok(!constellationBridge.localRuntimeState().activeToys.includes('constellationDraw'),
+ 'replacing the board with one piece prunes stale constellation IDs');
+console.log('Dilapidated Lighthouse: Constellation Draw identity, drawing, persistence and Remote passed.');

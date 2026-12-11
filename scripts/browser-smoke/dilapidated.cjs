@@ -2240,6 +2240,51 @@ async function run(name,engine,origin){
     if(Object.values(eventPixels).some(value=>!value))
       throw Error('Chromium/WebKit Random Event Zone Canvas regression: '+
         JSON.stringify(eventPixels));
+    // Verify actual Canvas stroke pixels in Chromium and Safari WebKit.
+    const constellationPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ctx=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const coords=[[.18,.62],[.47,.81],[.82,.47]].map((p,i)=>({
+        id:'const-browser-'+i,kind:'pyramid',size:'small',pose:'upright',
+        position:{xMm:canvas.width/ppm*p[0],yMm:canvas.height/ppm*p[1]},
+        illumination:'full',headingDegrees:0
+      }));
+      board.setRemotePaired(false);
+      if(!board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Constellation browser',underlay:'none',elements:coords,
+        structures:[]},'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const baseline=JSON.stringify(board.exportState());
+      const button=document.getElementById('constellation');
+      const previousRandom=Math.random;
+      let on=false;
+      try{
+        Math.random=()=>0;
+        button.click();on=true;
+        const frame=board.localRuntimeState();
+        const chosen=frame.constellationElementIds||[];
+        if(chosen.length<2)return {seeded:true,selected:false};
+        const a=coords.find(p=>p.id===chosen[0]).position;
+        const c=coords.find(p=>p.id===chosen[1]).position;
+        const x=Math.round((a.xMm+c.xMm)*ppm/2);
+        const y=Math.round((a.yMm+c.yMm)*ppm/2);
+        const lit=ctx.getImageData(x,y,1,1).data[0];
+        button.click();on=false;
+        const dark=ctx.getImageData(x,y,1,1).data[0];
+        return {seeded:true,selected:true,
+          active:frame.activeToys.includes('constellationDraw'),
+          actualStroke:lit>65,erased:dark<15,
+          noSaveMutation:baseline===JSON.stringify(board.exportState())};
+      }finally{
+        Math.random=previousRandom;
+        if(on)button.click();
+      }
+    });
+    if(Object.values(constellationPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Constellation Draw Canvas regression: '+
+        JSON.stringify(constellationPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
