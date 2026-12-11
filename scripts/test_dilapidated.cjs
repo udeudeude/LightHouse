@@ -4013,3 +4013,74 @@ assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
   'reimporting an id must not resurrect its previous owner marker');
 privateBridge.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: hidden Remote ripple/Lottery privacy and stale-marker cleanup.');
+
+
+// Modern Lighthouse stores manual web calibration in a path-wide cookie.
+// A fresh lightweight installation may inherit that device measurement, but
+// must prefer an existing Dilapidated manual value and never write the modern
+// cookie back. Reboot the real board script for each startup case.
+function rebootCalibration(cookie,localValue) {
+  delete saved['dilapidated-lighthouse-v1'];
+  delete saved['dilapidated-display-ppm-v1'];
+  if(localValue!==null) saved['dilapidated-display-ppm-v1']=String(localValue);
+  document.cookie=cookie;
+  vm.runInNewContext(script,context,{filename:'dilapidated/board.html'});
+  return window.DilapidatedRemoteBoard.dimensions().pixelsPerMm;
+}
+assert.equal(rebootCalibration('unrelated=1; lighthouse_calibration=6.125; other=2',null),6.125,
+  'first-run calibration inherits the same-origin modern Lighthouse cookie');
+assert.equal(saved['dilapidated-display-ppm-v1'],undefined,
+  'reading the modern cookie must not silently overwrite lightweight settings');
+const sharedCalibrationBridge=window.DilapidatedRemoteBoard;
+const positionSeed={format:'lighthouse-board',version:4,title:'Physical calibration',
+  underlay:'none',elements:[{id:'cookie-position',kind:'pyramid',size:'large',
+  pose:'upright',position:{xMm:24.5,yMm:36.75},headingDegrees:45,
+  illumination:'wall'}],structures:[]};
+assert.equal(sharedCalibrationBridge.applyProposal(positionSeed,'seed'),true);
+function sharedPosition(){
+  return window.DilapidatedRemoteBoard.exportState().elements[0].position;
+}
+const positionFromCookie=sharedPosition();
+assert.ok(Math.abs(positionFromCookie.xMm-24.5)<1e-8);
+assert.ok(Math.abs(positionFromCookie.yMm-36.75)<1e-8);
+assert.equal(rebootCalibration('lighthouse_calibration=6.125',3.75),3.75,
+  'a local explicit calibration takes precedence over a modern cookie');
+assert.equal(typeof ui.modernCalibration.onclick,'function',
+  'modern calibration can be imported explicitly into an existing installation');
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(positionSeed,'seed'),true);
+const beforeOptIn=sharedPosition();
+click('modernCalibration');
+assert.equal(window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,6.125);
+assert.equal(saved['dilapidated-display-ppm-v1'],'6.125',
+  'explicit opt-in persists a lightweight override');
+assert.equal(document.cookie,'lighthouse_calibration=6.125',
+  'the opt-in must not overwrite modern Lighthouse settings');
+const afterOptIn=sharedPosition();
+assert.ok(Math.abs(beforeOptIn.xMm-afterOptIn.xMm)<1e-8);
+assert.ok(Math.abs(beforeOptIn.yMm-afterOptIn.yMm)<1e-8,
+  'copying physical calibration preserves exported millimeter coordinates');
+// A paired Display must never accept a local calibration edit while
+// Controller authority keeps Table input locked.
+document.cookie='lighthouse_calibration=7.5';
+const lockedPpm=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm;
+const lockedLocal=saved['dilapidated-display-ppm-v1'];
+window.DilapidatedRemoteBoard.setRemotePaired(true,'display',false);
+click('modernCalibration');
+assert.equal(window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,lockedPpm,
+  'Remote input lock must reject explicit calibration transfer');
+assert.equal(saved['dilapidated-display-ppm-v1'],lockedLocal,
+  'Remote lock must not persist a new physical calibration');
+assert.match(ui.calibrationStatus.textContent,/Remote board editing is locked/);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+assert.equal(rebootCalibration('lighthouse_calibration=1000',null),132/25.4,
+  'implausible cookie calibration must be rejected');
+assert.equal(rebootCalibration('lighthouse_calibration=%GG',null),132/25.4,
+  'malformed cookie must not prevent the older-iPad fallback');
+assert.equal(rebootCalibration('other_lighthouse_calibration=5',null),132/25.4,
+  'partial cookie-name matches are forbidden');
+const prior=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm;
+click('modernCalibration');
+assert.equal(window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,prior,
+  'an absent cookie must leave current calibration untouched');
+assert.match(ui.calibrationStatus.textContent,/No usable modern Lighthouse calibration/);
+console.log('Dilapidated Lighthouse: safe same-origin modern calibration fallback and explicit transfer.');
