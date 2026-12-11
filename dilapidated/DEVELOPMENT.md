@@ -1,3 +1,15 @@
+## December 11, 2026: #184 merged; one-way physical calibration from modern web (feature branch)
+
+- [x] **Integrated [#184](https://github.com/udeudeude/LightHouse/pull/184)** as [25cef31d](https://github.com/udeudeude/LightHouse/commit/25cef31dd391ae5885577f764e42ee65c7c443b0). Its exact-head [CI run 48727593003](https://github.com/udeudeude/LightHouse/actions/runs/48727593003), [Chromium/WebKit run 48727592968](https://github.com/udeudeude/LightHouse/actions/runs/48727592968), Android build 48727592869, and iOS build 48727592918 all passed. The feature-branch deployment was correctly skipped.
+- [x] **Added a one-way same-origin manual-calibration fallback for the lightweight board.** Modern Lighthouse stores its measured logical pixels per millimeter in the path-wide `lighthouse_calibration` browser cookie. If Dilapidated has no valid own stored calibration, it now reads the modern value when it is finite and between 1 and 30. A local Dilapidated calibration always wins. Malformed/ambiguous cookie names and out-of-range values are ignored; storage failure does not block the fallback.
+- [x] **Added explicit `Use modern Lighthouse calibration` control**, allowing an existing installation to copy the measured value into only its own device preference. The action respects Remote input locking, preserves saved physical coordinates, and never rewrites modern Lighthouse settings or browser cookies. Expanded deterministic reload/physical-coordinate/priority tests in `scripts/test_dilapidated.cjs`.
+- [ ] **[#185 integration gate](https://github.com/udeudeude/LightHouse/pull/185):** require exact-head JavaScript/Flutter, Chromium/WebKit, Android and iOS passes, merge only on green, then verify the independent post-merge Pages deployment including public board and exact `revision.txt`.
+- [ ] **#184 public deployment:** the merge commit has been created, but its separate main-branch publishing run and public exact revision must be checked independently.
+- [ ] **Actual hardware calibration:** compare an actual Large physical pyramid and 50 mm ruler against both apps on the same Safari installation, with and without a modern calibration cookie; record exact model, system version, logical pixels per millimeter and modern/lightweight exported physical positions. Desktop browser tests cannot certify screen dimensions or physical parity.
+- [ ] **List 1 remains unfinished:** complete cross-edition Remote behavior, real-device gesture and underlay fidelity, older Safari ten-minute soak, actual hardware verification and missing settings parity. Do not create List 2 or disable hourly development.
+
+---
+
 ## December 11, 2026: #183 merged; Safari cryptography liveness and bounded departure (feature branch)
 
 - [x] **Merged [#183](https://github.com/udeudeude/LightHouse/pull/183)** as [bd760295](https://github.com/udeudeude/LightHouse/commit/bd7602951931e05f400a2647ebca4af4a88c7624) after all exact-head Node/Flutter, staged Chromium/WebKit, Android and iOS checks passed (runs 48720401607, 48720401671, 48720401676, 48720401600).
