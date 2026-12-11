@@ -22,7 +22,7 @@ The stable count is **10 material software gaps open on main** (M01–M10); ther
 ## December 11 integration checkpoint
 
 - #201 is merged and [main production run 48888824764](https://github.com/udeudeude/LightHouse/actions/runs/48888824764) passed. Browser file-workflow and quota/corrupt recovery acceptance is still broader than the new saved-board picker.
-- #202 [merged at `2d90f15c`](https://github.com/udeudeude/LightHouse/commit/2d90f15c593130f23801666c25e06de8fe8614e2) after exact-head JavaScript, Chromium/WebKit, Android and iOS checks passed; production publishing has started but is not yet independently confirmed. Underlay visual and physical scale work remains.
+- #202 [merged at `2d90f15c`](https://github.com/udeudeude/LightHouse/commit/2d90f15c593130f23801666c25e06de8fe8614e2) after exact-head JavaScript, Chromium/WebKit, Android and iOS checks passed; [production run 48896573877](https://github.com/udeudeude/LightHouse/actions/runs/48896573877) succeeded, including the published revision check. Underlay visual and physical scale work remains.
 - [#203](https://github.com/udeudeude/LightHouse/pull/203) introduces a device-only ten-language menu preference and localized essential commands using canonical modern translations. Chromium/WebKit testing and deployment remain pending; remaining English workflows keep M09 open.
 - **Count: 10 material software categories remain open; three hardware acceptance gates remain untested.** A published partial fix is not the same as closure of an entire category.
 
