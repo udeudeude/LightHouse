@@ -394,8 +394,9 @@
        // edits made after the first authoritative seed was accepted.
        if(kind==='seed'&&seeded)return;
        if(kind==='state'&&controllerStateWouldRollback(payload.state)){
-        // The Display might be confirming an earlier Controller gesture.
-        // Do not destroy a more recent edit or its scheduled delivery.
+        // Preserve Display control restrictions even if its board echo is old.
+        syncViewControl(payload.control);
+        // Do not destroy a newer Controller gesture or its pending delivery.
         return;
        }
        if(!board.applyProposal(payload.state,kind)){
