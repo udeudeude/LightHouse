@@ -2241,6 +2241,90 @@ console.log('Dilapidated Lighthouse: Safari visibility loss/pagehide roll back u
 
 console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
 
+// Safari may reorder TouchList without changing finger identity. Rotations
+// must not jump by 180 degrees; replaced or extra fingers must roll back
+// the entire in-flight gesture without adding a saved Undo state.
+const identityFixture=touchTargetFixture;
+ui.importFile.files=[{name:'touch-identities.json',size:identityFixture.length,contents:identityFixture}];
+ui.importFile.onchange();
+if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
+for(let n=0;n<3&&ui.rotateMode.innerHTML!=='Two-finger: rotate';n++)click('rotateMode');
+function identified(points){
+ return {preventDefault(){},touches:points.map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]})),
+  changedTouches:points.map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]}))};
+}
+function endIdentified(id,x,y){
+ events.touchend({preventDefault(){},touches:[],
+  changedTouches:[{identifier:id,clientX:x,clientY:y}]});
+}
+let stableBoard=JSON.stringify(board()),stableLeft=targetScreen('touch-left');
+events.touchstart(identified([[101,stableLeft.x-8,stableLeft.y],[102,stableLeft.x+8,stableLeft.y]]));
+// In the move event the array order reverses, but identifier 101 remains
+// the first finger. Only its actual angle to identifier 102 matters.
+events.touchmove(identified([[102,stableLeft.x+8,stableLeft.y+8],
+ [101,stableLeft.x+8,stableLeft.y-8]]));
+endIdentified(101,stableLeft.x+8,stableLeft.y-8);
+assert.ok(Math.abs(board().shapes[0].angle-90)<.01,
+ 'TouchList reordering must not reverse the direction of rotation');
+click('undo');
+assert.equal(JSON.stringify(board()),stableBoard,
+ 'reordered two-finger gesture should still have one coherent Undo');
+
+// A different finger cannot hijack a drag when the original finger has
+// disappeared from TouchList without touchend or touchcancel.
+stableBoard=JSON.stringify(board());
+stableLeft=targetScreen('touch-left');
+const liveBeforeIdentityDrag=JSON.stringify(window.DilapidatedRemoteBoard.exportState());
+events.touchstart(identified([[201,stableLeft.x,stableLeft.y]]));
+events.touchmove(identified([[201,stableLeft.x+28,stableLeft.y+5]]));
+assert.notEqual(JSON.stringify(window.DilapidatedRemoteBoard.exportState()),liveBeforeIdentityDrag,
+ 'identity test must first establish a real in-flight board movement');
+events.touchmove(identified([[202,stableLeft.x+48,stableLeft.y+15]]));
+endIdentified(202,stableLeft.x+48,stableLeft.y+15);
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.exportState()),liveBeforeIdentityDrag,
+ 'replacement finger must cancel and restore the original piece position');
+assert.equal(JSON.stringify(board()),stableBoard,
+ 'replacement finger cannot commit a board autosave');
+
+// More than two fingers cancel and block the gesture until every touch
+// releases, rather than applying an arbitrary two-finger rotation.
+const liveBeforeThird=JSON.stringify(window.DilapidatedRemoteBoard.exportState());
+events.touchstart(identified([[301,stableLeft.x-8,stableLeft.y],[302,stableLeft.x+8,stableLeft.y]]));
+events.touchmove(identified([[301,stableLeft.x+8,stableLeft.y-8],[302,stableLeft.x+8,stableLeft.y+8]]));
+assert.notEqual(JSON.stringify(window.DilapidatedRemoteBoard.exportState()),liveBeforeThird,
+ 'third-finger test must first rotate the actual board');
+events.touchstart(identified([[301,stableLeft.x+8,stableLeft.y-8],
+ [302,stableLeft.x+8,stableLeft.y+8],[303,stableLeft.x+35,stableLeft.y+35]]));
+events.touchmove(identified([[301,stableLeft.x+15,stableLeft.y-8],
+ [302,stableLeft.x+15,stableLeft.y+8]]));
+endIdentified(303,stableLeft.x+35,stableLeft.y+35);
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.exportState()),liveBeforeThird,
+ 'third finger and residual movements must not commit the canceled rotation');
+assert.equal(JSON.stringify(board()),stableBoard);
+
+// Ending one of two fingers and starting a replacement before the other
+// releases also invalidates the original gesture.
+events.touchstart(identified([[401,stableLeft.x-8,stableLeft.y],[402,stableLeft.x+8,stableLeft.y]]));
+events.touchmove(identified([[401,stableLeft.x+8,stableLeft.y-8],[402,stableLeft.x+8,stableLeft.y+8]]));
+events.touchend({preventDefault(){},touches:[
+ {identifier:401,clientX:stableLeft.x+8,clientY:stableLeft.y-8}],
+ changedTouches:[{identifier:402,clientX:stableLeft.x+8,clientY:stableLeft.y+8}]});
+events.touchstart(identified([[401,stableLeft.x+8,stableLeft.y-8],
+ [403,stableLeft.x+8,stableLeft.y+8]]));
+endIdentified(403,stableLeft.x+8,stableLeft.y+8);
+assert.equal(JSON.stringify(board()),stableBoard,
+ 'new second finger cannot silently take over a partly ended rotation');
+
+// A fresh gesture after cancellation must work normally.
+events.touchstart(identified([[501,stableLeft.x-8,stableLeft.y],[502,stableLeft.x+8,stableLeft.y]]));
+events.touchmove(identified([[501,stableLeft.x+8,stableLeft.y-8],[502,stableLeft.x+8,stableLeft.y+8]]));
+endIdentified(501,stableLeft.x+8,stableLeft.y-8);
+assert.ok(Math.abs(board().shapes[0].angle-90)<.01,'touch tracking must reset after all fingers release');
+click('undo');
+assert.equal(JSON.stringify(board()),stableBoard);
+console.log('Dilapidated Lighthouse: stable touch identifiers, replacement/third finger rollback, and fresh gesture recovery passed.');
+
+
 console.log('Dilapidated Lighthouse: Safari background toy suspension and deadline recovery passed.');
 
 

@@ -529,3 +529,14 @@ On a genuine older Safari iPad, import a board with three solid, upright pyramid
 3. Repeat with **Delete named board** on Alpha in tab A, creating or replacing Beta in tab B before A confirms. The stale delete must refuse to overwrite the directory. Verify Beta survives and Alpha can be deleted only by a fresh deliberate command.
 4. With disposable data only, inject a malformed named-board directory (keep a raw copy), open **Archive damaged saved-board list and reset** in tab A, and repair the directory in tab B before confirming A's modal. A must refuse to archive/reset the newer data. Separately, verify an existing damaged archive is never overwritten when another tab changes it. After an uncontested archive operation, check the original corrupt bytes were retained before the new empty directory appeared.
 5. Simulate a storage-quota failure and repeat a normal named save and damaged-directory archive: failures must not erase existing boards or the recovery archive. Reopen both tabs, export and compare the surviving boards, and note errors or Safari reloads. This is a **read-before-write** safeguard, not an atomic transaction against genuinely simultaneous writes. Desktop browser automation does not constitute physical older-Safari acceptance.
+
+
+---
+
+## Main board: stable finger ownership on the older iPad (hardware pending)
+
+1. Record the device model, iOS/Safari version, exact deployed `revision.txt`, physical calibration, and an exported disposable board. Set two-finger mode to **Rotate** and place two separate pyramids.
+2. Touch one pyramid with two fingers. While rotating through roughly 90 degrees, swap which finger is on the left or right, and rotate the tablet if safe. A finger changing its position relative to the other must not cause an unexpected 180-degree jump. Lifting both fingers should commit exactly one undoable movement.
+3. Start moving a pyramid with one finger, then interrupt it with a third finger, a three-finger system gesture, or a touch interruption. The unfinished movement must revert to its exact starting position, must not overwrite autosave, and must not add an Undo entry. Start a new legitimate movement immediately afterward; it must work.
+4. Start a two-finger rotation; lift one finger, leave the other down, then replace the lifted finger with a different one. The entire unfinished rotation must revert. Releasing the final finger should not recommit it. Repeat after temporarily backgrounding Safari.
+5. Reverse the order in which two fingers make contact, then rotate the same physical piece, including while another pyramid was previously selected. The touched piece alone must rotate. Test Undo, Redo and reload, recording any duplicate movement or unintended edit. Automated simulated TouchList reordering is **not** proof of behavior on historical Safari hardware.
