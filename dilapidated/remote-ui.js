@@ -30,6 +30,7 @@
  var showShapes=document.getElementById('remoteShowShapes');
  var rippleNormal=document.getElementById('remoteRippleSelected');
  var rippleDim=document.getElementById('remoteRippleDimSelected');
+ var rippleOff=document.getElementById('remoteRippleOffSelected');
  var clearRipples=document.getElementById('remoteClearRipples');
  var commandStatus=document.getElementById('remoteControlStatus');
  var viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
@@ -66,7 +67,7 @@
   var visible=role==='controller'&&!!active;
   commandBox.style.display=visible?'block':'none';
   var ready=visible&&seeded&&active.connected();
-  var buttons=[allowInput,showShapes,rippleNormal,rippleDim,clearRipples];
+  var buttons=[allowInput,showShapes,rippleNormal,rippleDim,rippleOff,clearRipples];
   for(var i=0;i<buttons.length;i++)if(buttons[i])buttons[i].disabled=!ready;
   if(allowInput)allowInput.textContent='Table input: '+
    (viewControl.displayInteractionsEnabled?'enabled':'locked');
@@ -101,8 +102,11 @@
   }
   sendControlCommand({command:'setRipple',elementId:id,level:level});
  }
- if(rippleNormal)rippleNormal.onclick=function(){selectedRipple(1);};
- if(rippleDim)rippleDim.onclick=function(){selectedRipple(2);};
+ // Modern Lighthouse's RemoteRippleLevel wire values are normal=2,
+ // dim=1, and 0 removes only the selected pyramid's marker.
+ if(rippleNormal)rippleNormal.onclick=function(){selectedRipple(2);};
+ if(rippleDim)rippleDim.onclick=function(){selectedRipple(1);};
+ if(rippleOff)rippleOff.onclick=function(){selectedRipple(0);};
  if(clearRipples)clearRipples.onclick=function(){sendControlCommand({command:'clearRipples'});};
  function notice(message){status.textContent=message;}
  // MQTT relay application packets are sent at most once. Pairing may succeed
