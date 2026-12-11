@@ -1,3 +1,5 @@
+**Current List 1 checklist and evidence:** [LIST1_STATUS.md](LIST1_STATUS.md). The dated entries below are a historical log and may contain superseded pending gates.
+
 ## December 11, 2026: #189 integrated; Side Guns touch-ownership safety (feature branch)
 
 - [x] **Merged [#189](https://github.com/udeudeude/LightHouse/pull/189)** as [db077a64](https://github.com/udeudeude/LightHouse/commit/db077a6474cae26284dcde9ed6732f115febeaf7) after its exact-head [CI](https://github.com/udeudeude/LightHouse/actions/runs/48772281437), [historical HTML/Chromium/WebKit](https://github.com/udeudeude/LightHouse/actions/runs/48772281734), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48772281247) and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48772281248) builds completed successfully.
