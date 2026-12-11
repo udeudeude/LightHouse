@@ -3088,7 +3088,7 @@ async function run(name,engine,origin){
       selected:document.getElementById('lhLanguage').value,
       file:document.getElementById('lhJump-file').textContent,
       label:document.getElementById('save').textContent,
-      board:!!window.DilapidatedRemoteBoard.exportState().elements.length
+      board:window.DilapidatedRemoteBoard.exportState().format==='lighthouse-board'
     }));
     if(languageReload.selected!=='es'||languageReload.file!=='Archivo'||
        languageReload.label!=='Guardar'||!languageReload.board)
