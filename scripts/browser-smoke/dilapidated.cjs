@@ -2381,6 +2381,45 @@ async function run(name,engine,origin){
     if(Object.values(gunHit).some(value=>!value))
       throw Error('Chromium/WebKit Side Guns physical deletion/Undo regression: '+
         JSON.stringify(gunHit));
+    // Modern peers send ricochets even when no persistent toy is active.
+    // Verify actual Canvas pixels, visibility and immutable board data.
+    const remoteProjectiles=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const fixture={format:'lighthouse-board',version:4,title:'Remote projectile pixels',
+        underlay:'none',tableData:{},elements:[],structures:[]};
+      board.setRemotePaired(false);
+      if(!board.applyProposal(fixture,'seed'))return {seeded:false};
+      const baseline=JSON.stringify(board.exportState());
+      const ppm=board.dimensions().pixelsPerMm;
+      const ctx=document.getElementById('c').getContext('2d');
+      const pixel=()=>ctx.getImageData(Math.round(40*ppm),Math.round(45*ppm),1,1).data[0];
+      const dark=pixel();
+      board.setRemotePaired(true,'display');
+      const frame={activeToys:[],projectiles:[{position:{xMm:40,yMm:45},
+        velocity:{xMm:42,yMm:17},radiusMm:2.1,ricochet:true,edgeHits:1,escaping:false}],
+        impacts:[{position:{xMm:48,yMm:40},lifeSeconds:.5}]};
+      const applied=board.applyRuntime(frame);
+      const bright=pixel();
+      const hidden=board.applyControlCommand({
+        command:'setDisplayShapesVisible',visible:false});
+      const darkHidden=pixel();
+      const shown=board.applyControlCommand({
+        command:'setDisplayShapesVisible',visible:true});
+      const brightAgain=pixel();
+      const rejected=board.applyRuntime({activeToys:[],projectiles:[{
+        ...frame.projectiles[0],position:{xMm:Infinity,yMm:45}}]})===false;
+      const survived=pixel();
+      const cleared=board.applyRuntime({activeToys:[]});
+      const darkAgain=pixel();
+      board.setRemotePaired(false);
+      return {seeded:true,originalDark:dark<15,applied,visible:bright>90,
+        hidden,darkHidden:darkHidden<15,shown,shownAgain:brightAgain>90,
+        rejected,retained:survived>90,cleared,erased:darkAgain<15,
+        boardUnchanged:JSON.stringify(board.exportState())===baseline};
+    });
+    if(Object.values(remoteProjectiles).some(value=>!value))
+      throw Error('Chromium/WebKit Remote projectile Canvas regression: '+
+        JSON.stringify(remoteProjectiles));
     // Keep this lingering 12-second overlay last: its white ring can
     // cross Side Guns' (18,18) pixel after physical calibration.
     // Real Canvas verification of the Random Event Zone, not only a toy flag.
