@@ -2327,6 +2327,33 @@ async function run(name,engine,origin){
     if(Object.values(constellationPixels).some(value=>!value))
       throw Error('Chromium/WebKit Constellation Draw Canvas regression: '+
         JSON.stringify(constellationPixels));
+    const ricochetPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const empty={format:'lighthouse-board',version:4,title:'Ricochet pixels',
+        underlay:'none',elements:[],structures:[]};
+      board.setRemotePaired(false);
+      if(!board.applyProposal(empty,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const canvas=document.getElementById('c');
+      const ppm=board.dimensions().pixelsPerMm;
+      const ctx=canvas.getContext('2d');
+      const pixel=()=>ctx.getImageData(Math.round(2.1*ppm),
+        Math.round(2.1*ppm),1,1).data[0];
+      const baseline=JSON.stringify(board.exportState());
+      const darkBefore=pixel();
+      document.getElementById('cornerRicochet').click();
+      const bright=pixel();
+      const balls=board.cornerRicochetState();
+      document.getElementById('stopRicochet').click();
+      const darkAfter=pixel();
+      return {seeded:true,fourBalls:balls.length===4,
+        originalDark:darkBefore<15,actualCanvas:bright>170,
+        restored:darkAfter<15,
+        preserved:JSON.stringify(board.exportState())===baseline};
+    });
+    if(Object.values(ricochetPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Corner Ricochet real-pixel regression: '+
+        JSON.stringify(ricochetPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}

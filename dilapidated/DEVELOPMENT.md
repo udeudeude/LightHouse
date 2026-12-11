@@ -1,3 +1,13 @@
+## December 10, 2026: List 1 toy parity, Corner Ricochet (feature branch)
+
+- [x] Inspected modern `board_screen.dart` Corner Ricochet: four 2.1-mm balls launched from physical table corners at 42-mm/s base speed, rectangular boundary reflection, polygon boundary response, and departure after the fourth edge collision.
+- [x] Added bounded ES5 Canvas physical-coordinate projectiles with continuous 33-ms ticker, up to 16 live balls, exact rotated polygon surface reflection, launch/stop controls, Safari pause/resume, immediate cleanup, and zero saved-board/Undo edits. Does not change modern Lighthouse or Abandoned Lighthouse source.
+- [x] Committed Node regressions for actual Canvas paint, motion in millimeters, 16-ball memory ceiling, Safari hidden-tab suspension, restoration and persistence. Added Chromium/WebKit real-pixel regression and physical acceptance steps.
+- [ ] This branch is stacked on #177, which must pass current-head JavaScript/HTML, Chromium/WebKit, Android and iOS before merging. Then rebase the Corner Ricochet content onto merged main, rerun the four gates, merge only when green, and verify exact production publishing. No physical older-iPad claims.
+- [ ] Side Guns, old-Safari touch behavior, complete Remote wire parity, full geometry/underlay and cross-version import testing remain feasible List 1 work. No List 2 and do not disable hourly development.
+
+---
+
 ## December 10, 2026: Ghost Paths saturation test corrected
 
 - [x] [#177 CI 48680458310](https://github.com/udeudeude/LightHouse/actions/runs/48680458310) advanced past the cross-realm assertion but exposed another test defect: a test attempted to mutate closure-local ghostPaths through context.ghostPaths, which is never exposed. Replaced this with **20 real physical mouse drags** through production handlers in a larger viewport; verify the newest 16 trails take priority. Export comparison correctly accounts for intentional moves. Fresh current-head verification is pending.

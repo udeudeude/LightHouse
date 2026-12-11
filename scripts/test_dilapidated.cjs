@@ -28,13 +28,13 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0,ghostFirstPoints:[]};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0,ghostFirstPoints:[],ricochetDraws:0};
 const alphaStack=[];
 const canvasContext = {
   globalAlpha:1,
   fillRect(x,y,w,h){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;if(this._clipped)drawing.bounceRects.push({x,y,w,h});}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
   moveTo(x,y){drawing.lines++;this._firstPoint=[x,y];}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
+  closePath(){}, fill(){if(this.fillStyle==='rgba(255,255,255,.90)')drawing.ricochetDraws++;if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
   save(){alphaStack.push([this.globalAlpha,!!this._clipped]);}, restore(){const state=alphaStack.pop();this.globalAlpha=state[0];this._clipped=state[1];},
   translate(){drawing.transforms++;}, rotate(){},
   arc(){drawing.circles++;},
@@ -3686,3 +3686,66 @@ click('ghostPaths');
 assert.equal(JSON.stringify(exported()),crowdAfterMoves,
  'capped lightweight visual relay may never alter saved geometry after moves');
 console.log('Dilapidated Lighthouse: bounded Ghost Paths Remote favors recent pieces without persistence.');
+
+// Corner Ricochet is a bounded transient physical overlay. Real Canvas
+// drawing and momentum simulation must not change a saved board or Undo.
+window.DilapidatedRemoteBoard.setRemotePaired(false);
+const ricochetEmpty={format:'lighthouse-board',version:4,
+ title:'Corner Ricochet regression',underlay:'none',elements:[],structures:[]};
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(ricochetEmpty,'seed'),true);
+const ricochetBaseline=JSON.stringify(exported());
+const ricochetDrawBefore=drawing.ricochetDraws;
+click('cornerRicochet');
+const ricochetStart=window.DilapidatedRemoteBoard.cornerRicochetState();
+assert.equal(ricochetStart.length,4,'four physical corner projectiles are launched');
+assert.ok(Math.abs(ricochetStart[0].xMm-2.1)<.0001&&
+ Math.abs(ricochetStart[0].yMm-2.1)<.0001);
+assert.ok(drawing.ricochetDraws>=ricochetDrawBefore+4,
+ 'actual Canvas draws all four moving projectiles');
+advanceToys(100);
+const ricochetMoved=window.DilapidatedRemoteBoard.cornerRicochetState();
+assert.ok(ricochetMoved[0].xMm>ricochetStart[0].xMm+2,
+ 'projectile travels in physical millimeters');
+assert.equal(JSON.stringify(exported()),ricochetBaseline);
+for(let i=0;i<5;i++)click('cornerRicochet');
+assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,16,
+ 'rapid launches are capped to sixteen balls');
+document.hidden=true;events['document:visibilitychange']();
+const suspendedRicochet=JSON.stringify(window.DilapidatedRemoteBoard.cornerRicochetState());
+advanceToys(30000);
+document.hidden=false;events['document:visibilitychange']();
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.cornerRicochetState()),
+ suspendedRicochet,'Safari suspension must freeze projectile positions');
+advanceToys(100);
+assert.ok(toyIntervals.size>0,'running balls keep a real animation ticker');
+click('stopRicochet');
+assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,0);
+assert.equal(toyIntervals.size,0,'stopping ricochets releases timer');
+assert.equal(JSON.stringify(exported()),ricochetBaseline);
+// A real rotated polygon is a reflection surface, not just a circular hit
+// test. Place a large square directly in the first corner ball's trajectory.
+const dims=window.DilapidatedRemoteBoard.dimensions();
+toyFixture([Object.assign(manualPiece('ricochet-wall',2,false),{
+ x:28-dims.widthMm/2,y:20-dims.heightMm/2})]);
+const ricochetWallBaseline=JSON.stringify(exported());
+click('cornerRicochet');
+for(let i=0;i<4;i++)advanceToys(100);
+const reflected=window.DilapidatedRemoteBoard.cornerRicochetState();
+assert.ok(reflected.length>0&&reflected[0].velocityX<0,
+ 'rotated physical square wall must reflect incoming corner projectile');
+assert.equal(JSON.stringify(exported()),ricochetWallBaseline,
+ 'projectile collisions must never delete or move physical board pieces');
+click('stopRicochet');
+assert.equal(toyIntervals.size,0);
+assert.equal(JSON.stringify(exported()),ricochetWallBaseline);
+const ricochetNoWall={...ricochetEmpty,title:'Ricochet lifetime'};
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(ricochetNoWall,'seed'),true);
+click('cornerRicochet');
+let ricochetTicks=0;
+while(window.DilapidatedRemoteBoard.cornerRicochetState().length&&
+ ricochetTicks++<400)advanceToys(100);
+assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,0,
+ 'four edge collisions eventually release each ball from the board');
+assert.equal(toyIntervals.size,0,
+ 'natural projectile expiration stops the animation ticker');
+console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspension, Canvas and saved-board safety.');
