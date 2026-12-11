@@ -3075,8 +3075,15 @@ async function run(name,engine,origin){
       const japanese=lang.get()==='ja'&&document.getElementById('save').textContent==='保存';
       select('de');
       const german=lang.get()==='de'&&document.getElementById('lhJump-file').textContent==='Datei';
+      let allTen=true;
+      for(const code of ['en','es','ja','de','fr','nl','pt','zh','it','tok']){
+        select(code);
+        const title=document.getElementById('lhJump-file');
+        if(lang.get()!==code||title.textContent!==lang.translate('File')||
+           title.getAttribute('lang')!==code)allTen=false;
+      }
       select('es');
-      return {spanish,spanishSearch,englishSearch,editing,undo,japanese,german,
+      return {spanish,spanishSearch,englishSearch,editing,undo,japanese,german,allTen,
         stored:localStorage.getItem('dilapidated-language-v1')};
     });
     if(languageFlow.missing||Object.values(languageFlow).some(value=>value===false)||
