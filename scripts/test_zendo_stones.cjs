@@ -8,7 +8,9 @@ new vm.Script(source,{filename:'dilapidated/zendo-stones.js'});
 assert.equal(/\b(?:let|const|class)\s+|=>/.test(source),false,
   'Zendo script must remain compatible with older Safari');
 const elements={};
-const events={};
+const events={},documentEvents={};
+let clock=1000000;
+function TestDate(){this.getTime=()=>clock;}
 function element(id){
   if(elements[id])return elements[id];
   const e={
@@ -39,10 +41,12 @@ const window={
   }
 };
 const document={
+  hidden:false,
   getElementById:element,
-  createElement(){return element('created-'+Object.keys(elements).length);}
+  createElement(){return element('created-'+Object.keys(elements).length);},
+  addEventListener(k,v){documentEvents[k]=v;}
 };
-vm.runInNewContext(source,{document,window,Date,Math,isFinite,JSON});
+vm.runInNewContext(source,{document,window,Date:TestDate,Math,isFinite,JSON});
 const api=window.DilapidatedZendo;
 assert.ok(api,'Zendo should expose board bridge');
 assert.equal(element('zendoLayer').style.display,'block');
@@ -65,11 +69,12 @@ events.mouseup(makeEvent(285,325));
 assert.ok(current.stones[3].xFraction>oldX+.1);
 const count=changes.length;
 const cancelStone=element('zendoSurface').children[3];
+const touch=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
 cancelStone.listeners.touchstart({
-  touches:[makeEvent(200,300)],preventDefault(){},stopPropagation(){}
+  touches:[touch(7,200,300)],preventDefault(){},stopPropagation(){}
 });
-events.touchmove({touches:[makeEvent(280,340)],preventDefault(){}});
-events.touchcancel({changedTouches:[makeEvent(280,340)],preventDefault(){}});
+events.touchmove({touches:[touch(7,280,340)],preventDefault(){}});
+events.touchcancel({changedTouches:[touch(7,280,340)],preventDefault(){}});
 assert.equal(changes.length,count,'cancellation must not persist');
 assert.equal(api.snapshot().stones[3].xFraction,current.stones[3].xFraction,
   'cancellation should restore original location');
@@ -94,6 +99,7 @@ assert.equal(api.snapshot().stones.length,1,'remove selected removes only one st
 assert.equal(current.stones[0].id,3);
 // Remote permission changes must block marker creation, deletion and dragging.
 // Revoking permission halfway through a drag must restore its original pose.
+clock+=1000; // A genuine mouse gesture later than Safari's compatibility-mouse window.
 const beforeRemoteLock=JSON.stringify(api.snapshot()),publishedBeforeLock=changes.length;
 const movingBeforeLock=element('zendoSurface').children[0];
 movingBeforeLock.onmousedown(makeEvent(180,220));
@@ -119,5 +125,74 @@ assert.equal(api.snapshot().stones.length,2,'unlock enables Zendo controls again
 element('zendoRemove').onclick();
 assert.equal(api.snapshot().stones.length,1);
 console.log('Zendo Remote lock: read-only controls and interrupted drags passed.');
+
+// Safari gesture ownership: no second finger, unrelated release, synthesized
+// mouse event, page suspension or hidden overlay may commit a partial move.
+const physical=()=>JSON.stringify(api.snapshot());
+const expected=physical(),beforeGesture=changes.length;
+let activeStone=element('zendoSurface').children[0];
+activeStone.listeners.touchstart({
+  touches:[touch(51,125,210)],preventDefault(){},stopPropagation(){}
+});
+events.touchmove({touches:[touch(51,225,280)],preventDefault(){}});
+assert.notEqual(physical(),expected);
+events.touchend({changedTouches:[touch(52,310,340)],
+  touches:[touch(51,225,280)],preventDefault(){}});
+assert.notEqual(physical(),expected,
+  'a release from an unrelated finger must not finish another touch');
+events.touchcancel({changedTouches:[touch(51,225,280)],preventDefault(){}});
+assert.equal(physical(),expected,'canceled touch restores the original pose');
+assert.equal(changes.length,beforeGesture,'canceled touch publishes nothing');
+
+// Start a touch, move it and introduce a second finger: no ghost relocation.
+activeStone=element('zendoSurface').children[0];
+activeStone.listeners.touchstart({
+  touches:[touch(60,100,100)],preventDefault(){},stopPropagation(){}
+});
+events.touchmove({touches:[touch(60,170,170)],preventDefault(){}});
+events.touchstart({touches:[touch(60,170,170),touch(61,300,300)]});
+assert.equal(physical(),expected,'second finger rolls back active drag');
+events.touchend({changedTouches:[touch(60,170,170)],touches:[],preventDefault(){}});
+assert.equal(changes.length,beforeGesture,'second finger never commits');
+
+// Synthetic mouse input after touch must not select or move the same stone.
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+events.mouseup(makeEvent(260,350));
+assert.equal(physical(),expected,'synthetic mouse events cannot reopen touch drag');
+clock+=1000;
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+events.pagehide();
+assert.equal(physical(),expected,'pagehide rolls back in-flight mouse movement');
+assert.equal(changes.length,beforeGesture,'pagehide must not publish');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+events.blur();
+assert.equal(physical(),expected,'blur rolls back in-flight mouse movement');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+document.hidden=true;documentEvents.visibilitychange();document.hidden=false;
+assert.equal(physical(),expected,'backgrounding restores original pose');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+api.setVisible(false);
+assert.equal(physical(),expected,'hiding stones cancels an active drag');
+api.setVisible(true);
+assert.equal(changes.length,beforeGesture,'interruption tests preserve saved state');
+
+activeStone=element('zendoSurface').children[0];
+activeStone.onmousedown(makeEvent(150,200));
+events.mousemove(makeEvent(260,350));
+events.mouseup(makeEvent(260,350));
+assert.notEqual(physical(),expected,'ordinary mouse drag must still commit');
+assert.equal(changes.length,beforeGesture+1);
+console.log('Zendo gesture identity, second-finger rollback, Safari lifecycle and mouse suppression passed.');
 
 console.log('Zendo stones: ES5, colors, movement, cancellation, persistence and import passed.');
