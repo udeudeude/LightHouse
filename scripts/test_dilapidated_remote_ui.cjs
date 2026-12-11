@@ -9,7 +9,7 @@ let next=0,selected=null,boardChanged=null,localToyChanged=null,nextSendFails=fa
  title:'Test table',elements:[],structures:[]},allowCrypto=true;
 for(const id of ['remoteStatus','remoteConnect','remoteDisconnect','remoteCode','remoteRole',
  'remoteControllerControls','remoteAllowInput','remoteShowShapes','remoteRippleSelected',
- 'remoteRippleDimSelected','remoteClearRipples','remoteControlStatus']){
+ 'remoteRippleDimSelected','remoteRippleOffSelected','remoteClearRipples','remoteControlStatus']){
  controls[id]={id,textContent:'',value:'',onclick:null,style:{display:'none'},disabled:false};
 }
 const board={
@@ -38,7 +38,10 @@ const board={
   if(payload.command==='setDisplayInteractions')remoteControls.displayInteractionsEnabled=payload.enabled===true;
   else if(payload.command==='setDisplayShapesVisible')remoteControls.displayShapesVisible=payload.visible!==false;
   else if(payload.command==='clearRipples')remoteControls.rippleLevels={};
-  else if(payload.command==='setRipple')remoteControls.rippleLevels[payload.elementId]=payload.level;
+  else if(payload.command==='setRipple'){
+    if(payload.level===0)delete remoteControls.rippleLevels[payload.elementId];
+    else remoteControls.rippleLevels[payload.elementId]=payload.level;
+   }
   else return false;
   return true;
  },
@@ -263,6 +266,14 @@ async function main(){
  assert.equal(messages.at(-1).payload.control.displayShapesVisible,false);
  session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'sample',level:2});
  await tick();assert.equal(remoteControls.rippleLevels.sample,2);
+ session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'other',level:1});
+ await tick();assert.equal(remoteControls.rippleLevels.other,1);
+ session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'sample',level:0});
+ await tick();
+ assert.equal(remoteControls.rippleLevels.sample,undefined,
+  'removing a selected Ripple deletes its single element entry');
+ assert.equal(remoteControls.rippleLevels.other,1,
+  'removing one Ripple preserves an unrelated pyramid marker');
  session.callbacks.onApp('controlCommand',{command:'clearRipples'});
  await tick();assert.deepEqual(remoteControls.rippleLevels,{});
  const originalDocument=JSON.stringify(documentState);
@@ -391,6 +402,8 @@ async function main(){
  assert.equal(remotePaired,true,'waiting Controller locks local editing before pairing');
  assert.equal(remoteControls.displayInteractionsEnabled,false);
  assert.equal(controls.remoteAllowInput.disabled,true,'no table commands before Controller seed');
+  assert.equal(controls.remoteRippleOffSelected.disabled,true,
+   'a waiting Controller cannot erase a Display marker');
  assert.equal(sessions.length,2);
  const controller=sessions[1];
  assert.equal(controller.role,'controller');
@@ -515,6 +528,8 @@ async function main(){
   'publishing toy frames does not modify board data');
  assert.equal(controls.remoteControllerControls.style.display,'block');
  assert.equal(controls.remoteAllowInput.disabled,false,'Controller commands unlock after seed');
+  assert.equal(controls.remoteRippleOffSelected.disabled,false,
+   'selected-marker removal unlocks with the authoritative Controller seed');
  controls.remoteAllowInput.onclick();
  await tick();
  assert.equal(messages.at(-1).kind,'controlCommand');
@@ -558,9 +573,16 @@ async function main(){
  selected='pyramid-1';
  controls.remoteRippleSelected.onclick();await tick();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
-  {command:'setRipple',elementId:'pyramid-1',level:1});
+  {command:'setRipple',elementId:'pyramid-1',level:2},
+  'normal Ripple must use modern wire value 2, not dim value 1');
  controls.remoteRippleDimSelected.onclick();await tick();
- assert.equal(messages.at(-1).payload.level,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
+  {command:'setRipple',elementId:'pyramid-1',level:1},
+  'dim Ripple must use modern wire value 1');
+ controls.remoteRippleOffSelected.onclick();await tick();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload)),
+  {command:'setRipple',elementId:'pyramid-1',level:0},
+  'remove selected must not clear every table ripple');
  controls.remoteClearRipples.onclick();await tick();
  assert.equal(messages.at(-1).payload.command,'clearRipples');
  selected=null;

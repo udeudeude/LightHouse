@@ -1,3 +1,12 @@
+## Remote Ripple normal/dim and individual removal acceptance (pending physical devices)
+
+1. On an actual older Safari tablet, pair modern Lighthouse Controller with Dilapidated Table Display. Record both software revisions, exact device/system/Safari versions, and measured calibration. Also test Dilapidated Controller with modern Display if available.
+2. Place two separate pyramids. Select one on Controller. **Normal ripple** must be modern wire level **2**, giving a brighter, thicker white perimeter with **16 mm** expansion over **2.25 seconds** (initial opacity **0.78**, stroke **1.6 logical pixels**). **Dim ripple** is level **1**, **10.4 mm** expansion, opacity **0.42**, stroke **1 logical pixel**. Validate the actual labeled buttons, not only manually injected packets.
+3. Give both pyramids ripples, select the first and press **Remove selected ripple**. Only the first marker stops; **Clear table ripples** removes both. Verify hidden Table pyramids do not reveal markers and re-showing preserves markers not explicitly removed.
+4. Disconnect and re-pair, verifying remote controls stay disabled until a valid authoritative seed. Repeat while animations run and after device rotation; test ten minutes of continuous usage. Export boards before/after to prove markers do not change persistent board state or Undo history.
+
+---
+
 ## Delayed Controller acknowledgement acceptance (pending genuine devices)
 
 1. Pair an up-to-date modern Lighthouse Table Display and Dilapidated Controller using two real devices, including the oldest target Safari tablet; record exact app revision, device model, system version and screen calibration. Export both initial boards.
