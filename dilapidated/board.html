@@ -1388,8 +1388,15 @@ s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id
  // can resize/delete an unrelated piece at the same screen position.
  sel=-1;last=0;update();}function zendoVisible(){return typeof tableData.zendoVisible==='boolean'?tableData.zendoVisible:!!(tableData.activeToys&&tableData.activeToys.indexOf&&tableData.activeToys.indexOf('zendoStones')>=0);}window.dilapidatedZendoBridge={state:function(){return tableData.zendo;},visible:zendoVisible,metadata:function(){return tableData;},patch:function(fields){var changed=false,k;if(remoteEditingLocked()||!fields)return;for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k)&&JSON.stringify(tableData[k])!==JSON.stringify(fields[k]))changed=true;if(!changed)return;cancelPendingGestureForCommand();checkpoint();for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k))tableData[k]=fields[k];update();},changed:function(next){if(remoteEditingLocked())return;if(JSON.stringify(tableData.zendo||{revision:0,stones:[]})===JSON.stringify(next))return;cancelPendingGestureForCommand();checkpoint();tableData.zendo=next;update();}};function pruneRemoteRipples(){
   // A removed/replaced pyramid must not retain a marker that could reappear
-  // on an unrelated later import reusing its identifier.
-  for(var id in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,id)&&!toyPiece(id))
+  // on an unrelated later import reusing its identifier. Avoid quadratic
+  // scans in frequent older-Safari updates when many markers are present.
+  var live=null,id,i;
+  for(id in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,id)){
+   live=Object.create(null);break;
+  }
+  if(!live)return;
+  for(i=0;i<s.length;i++)live[s[i].id]=true;
+  for(id in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,id)&&!live[id])
    delete remoteRipples[id];
  }
  function update(){pruneRemoteRipples();var keptConstellation=constellationLiveIds(toyConstellationIds);
