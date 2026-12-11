@@ -185,7 +185,7 @@
       fail('network error');
      };
      // Safari can abort a pending Blob read during memory pressure or page
-     // suspension. Treat it as an unreadable frame and advance the queue.
+     // suspension. Re-pair rather than skipping authoritative ciphertext.
      reader.onabort=reader.onerror;
      readDeadline=root.setTimeout(function(){
       readDeadline=null;
