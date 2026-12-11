@@ -1,1 +1,219 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dilapidated Lighthouse compatibility laboratory</title><style>body{background:#000;color:#eee;font:16px Arial;margin:16px}button{padding:12px;background:#222;color:white;border:1px solid #888}pre{white-space:pre-wrap;word-break:break-word}canvas{border:1px solid #777}</style></head><body><h1>Dilapidated Lighthouse</h1><p><a href="board.html">Open the playable experimental board</a></p><p>Older-browser compatibility laboratory, not yet the full application.</p><button id="run">Check browser</button> <button id="bench">Benchmark Canvas for 10 seconds</button><p id="status"></p><canvas id="c" width="256" height="128"></canvas><pre id="output"></pre><p><a href="../html-experiment/">Full HTML renderer experiment</a> | <a href="../legacy/">Abandoned Lighthouse</a> | <a href="../">Modern Lighthouse</a></p><script>(function(){'use strict';var c=document.getElementById('c'),g=c.getContext('2d'),out=document.getElementById('output'),status=document.getElementById('status'),lines=[],busy=false;function log(k,v){lines.push(k+': '+v);out.textContent=lines.join('\n');}function check(){lines=[];log('Date',new Date().toISOString());log('Browser',navigator.userAgent);log('Viewport',innerWidth+'x'+innerHeight);log('Pixel ratio',devicePixelRatio||1);log('Canvas 2D',!!g);log('WebAssembly',typeof WebAssembly!=='undefined');log('Promise',typeof Promise!=='undefined');log('Pointer events',typeof PointerEvent!=='undefined');log('Touch events','ontouchstart' in window);log('WebGL',(function(){try{return !!document.createElement('canvas').getContext('webgl');}catch(e){return e.message;}})());log('Storage',(function(){try{localStorage.setItem('dilapidated-test','1');var ok=localStorage.getItem('dilapidated-test')==='1';localStorage.removeItem('dilapidated-test');return ok;}catch(e){return e.message;}})());if(g){g.fillStyle='white';g.fillRect(10,10,65,65);g.fillStyle='black';g.fillRect(20,20,45,45);g.fillStyle='white';g.beginPath();g.moveTo(120,10);g.lineTo(165,75);g.lineTo(85,75);g.fill();}status.textContent='Checks complete. A square outline and triangle should appear.';}function bench(){if(busy||!g)return;busy=true;var start=Date.now(),prev=start,frames=0,worst=0;function frame(){var now=Date.now(),gap=now-prev;prev=now;worst=Math.max(worst,gap);g.fillStyle='black';g.fillRect(0,0,256,128);for(var i=0;i<100;i++){g.fillStyle=i%2?'white':'gray';g.fillRect((i*37+frames*2)%256,(i*19)%128,5,5);}frames++;if(now-start<10000){if(window.requestAnimationFrame)requestAnimationFrame(frame);else setTimeout(frame,16);}else{busy=false;log('Benchmark frames',frames);log('Elapsed milliseconds',now-start);log('Average frames per second',(frames*1000/(now-start)).toFixed(1));log('Worst frame gap milliseconds',worst);status.textContent='Benchmark complete.';}}frame();}document.getElementById('run').onclick=check;document.getElementById('bench').onclick=bench;window.onerror=function(message,source,line){log('Script error',message+' at '+source+':'+line);};check();}());</script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilapidated Lighthouse compatibility laboratory</title>
+<style>
+body{background:#000;color:#eee;font:16px/1.5 Arial,sans-serif;margin:16px;max-width:720px}
+a{color:#a8d4ff}button,select{font:16px Arial;padding:10px;background:#252525;color:#fff;border:1px solid #888;margin:3px}
+button:disabled{opacity:.45}pre{white-space:pre-wrap;word-break:break-word;background:#171717;padding:12px}
+canvas{border:1px solid #777;max-width:100%}label{display:inline-block;margin:8px 4px}
+</style></head><body>
+<h1>Dilapidated Lighthouse</h1>
+<p><a href="board.html">Open the playable board</a>. This page checks an older browser without opening or reading any saved board, Remote code, or session data.</p>
+<p>The pattern below should show a white outlined square and a filled white triangle. The pixel readback test also checks what the browser actually rendered.</p>
+<canvas id="c" width="256" height="128" aria-label="Canvas rendering test"></canvas>
+<p><button id="run">Check browser</button><button id="copy">Copy diagnostic report</button></p>
+<p><label>Canvas exercise duration <select id="duration">
+<option value="10000">10 seconds</option><option value="60000">1 minute</option>
+<option value="600000">10 minutes</option></select></label>
+<button id="bench">Start Canvas exercise</button><button id="stop" disabled>Stop</button></p>
+<p id="status" role="status" aria-live="polite"></p><pre id="output"></pre>
+<p>The exercise repeatedly draws a dense grid and 36 illuminated shapes. Its frame timings are synthetic, not measurements of the playable board. Keep this tab in front for an uninterrupted test; Safari backgrounding pauses the active-time clock rather than recording a misleading stall. A ten-minute test can expose slowdowns and reloads but cannot establish physical pyramid accuracy.</p>
+<p><a href="../html-experiment/">Full HTML renderer experiment</a> |
+<a href="../legacy/">Abandoned Lighthouse</a> |
+<a href="../">Modern Lighthouse</a></p>
+<script>
+(function(){
+ 'use strict';
+ var c=document.getElementById('c'),g=null,out=document.getElementById('output');
+ var status=document.getElementById('status'),lines=[],errors=[],errorCount=0;
+ var busy=false,paused=false,token=0,activeMs=0,lastTime=0,wallStarted=0,duration=10000;
+ var frames=0,totalGap=0,worstGap=0,slowFrames=0,longFrames=0,gaps=[],paintTimes=[];
+ try{g=c.getContext('2d');}catch(e){}
+ function now(){return Date.now();}
+ function paintNow(){return window.performance&&typeof window.performance.now==='function'?window.performance.now():now();}
+ function hidden(){return !!(document.hidden||document.webkitHidden);}
+ function recordError(kind,value){
+  errorCount++;
+  var s=String(value===undefined||value===null?'unknown':value);
+  s=s.replace(/https?:\/\/[^\s]+/gi,'[URL]').replace(/[\r\n]+/g,' ').slice(0,160);
+  errors.push(kind+': '+s);
+  if(errors.length>8)errors.shift();
+ }
+ window.onerror=function(message,source,line){
+  recordError('Script error',String(message)+(line?' (line '+line+')':''));
+  return false;
+ };
+ if(window.addEventListener)window.addEventListener('unhandledrejection',function(e){
+  var reason=e&&e.reason;
+  recordError('Promise rejection',reason&&reason.message?reason.message:reason);
+ },false);
+ function log(k,v){lines.push(k+': '+v);}
+ function boundedSample(a,v){
+  if(a.length===180)a.shift();
+  a.push(v);
+ }
+ function percentile(a,p){
+  if(!a.length)return 0;
+  var sorted=a.slice().sort(function(x,y){return x-y;});
+  return sorted[Math.max(0,Math.ceil(sorted.length*p)-1)];
+ }
+ function metric(){
+  if(!wallStarted)return '';
+  var mem=window.performance&&window.performance.memory;
+  var heap=mem&&isFinite(mem.usedJSHeapSize)?'\nJavaScript heap (when available): '+Math.round(mem.usedJSHeapSize/1048576)+' MiB':'';
+  return '\n\nCanvas exercise: '+(busy?(paused?'paused in background':'running'):'stopped')+
+   '\nVisible time: '+(activeMs/1000).toFixed(1)+' / '+(duration/1000)+' seconds'+
+   '\nWall time: '+((now()-wallStarted)/1000).toFixed(1)+' seconds'+
+   '\nFrames drawn: '+frames+
+   '\nAverage visible frames per second: '+(activeMs?1000*frames/activeMs:0).toFixed(1)+
+   '\nRecent frame gaps: '+gaps.length+' / 180'+
+   '\nRecent frame gap p95: '+percentile(gaps,.95).toFixed(1)+' ms'+
+   '\nWorst visible frame gap: '+worstGap.toFixed(1)+' ms'+
+   '\nGaps over 50 ms: '+slowFrames+
+   '\nGaps over 150 ms: '+longFrames+
+   '\nRecent drawing time p95: '+percentile(paintTimes,.95).toFixed(1)+' ms'+heap;
+ }
+ function renderReport(){
+  out.textContent=lines.join('\n')+
+   '\nRuntime errors: '+errorCount+
+   (errors.length?'\nLast errors (up to 8):\n'+errors.join('\n'):'')+metric();
+ }
+ function probeCanvas(){
+  if(!g)return 'unavailable';
+  try{
+   g.fillStyle='black';g.fillRect(0,0,256,128);
+   g.fillStyle='white';g.fillRect(10,10,65,65);
+   g.fillStyle='black';g.fillRect(20,20,45,45);
+   g.fillStyle='white';g.beginPath();g.moveTo(120,10);g.lineTo(165,75);g.lineTo(85,75);g.closePath();g.fill();
+   if(!g.getImageData)return 'readback unavailable (visual test only)';
+   var a=g.getImageData(14,14,1,1).data,b=g.getImageData(35,35,1,1).data;
+   var t=g.getImageData(120,50,1,1).data;
+   return a[0]>200&&a[1]>200&&a[2]>200&&b[0]<40&&b[1]<40&&b[2]<40&&
+     t[0]>200&&t[1]>200&&t[2]>200?'pass':'FAIL: expected pixel colors differ';
+  }catch(e){return 'unavailable: '+String(e&&e.name||'readback error');}
+ }
+ function safeStorage(){
+  try{
+   var key='dilapidated-diagnostic-probe';
+   window.localStorage.setItem(key,'1');
+   var ok=window.localStorage.getItem(key)==='1';
+   window.localStorage.removeItem(key);
+   return ok?'read/write pass':'read/write FAIL';
+  }catch(e){return 'unavailable: '+String(e&&e.name||'storage error');}
+ }
+ function check(){
+  lines=[];
+  log('Date',new Date().toISOString());
+  log('Browser',navigator.userAgent);
+  log('Viewport',window.innerWidth+' x '+window.innerHeight);
+  log('Device pixel ratio',window.devicePixelRatio||1);
+  log('Canvas 2D',!!g);
+  log('Canvas pixel readback',probeCanvas());
+  log('Promise',typeof Promise!=='undefined');
+  log('WebAssembly',typeof WebAssembly!=='undefined');
+  log('Pointer events',typeof window.PointerEvent!=='undefined');
+  log('Touch events','ontouchstart' in window);
+  log('Web Crypto',!!(window.crypto&&window.crypto.subtle&&window.crypto.getRandomValues));
+  log('WebGL',(function(){try{return !!document.createElement('canvas').getContext('webgl');}
+   catch(e){return 'unavailable';}})());
+  log('Local storage',safeStorage());
+  status.textContent='Browser checks complete. Compare the white square and triangle with the pattern described above.';
+  renderReport();
+ }
+ function drawLoad(tick){
+  var i,x,y,angle;
+  g.fillStyle='black';g.fillRect(0,0,256,128);
+  g.strokeStyle='#444';g.lineWidth=1;
+  for(i=0;i<16;i++){x=i*17+.5;g.beginPath();g.moveTo(x,0);g.lineTo(x,128);g.stroke();}
+  for(i=0;i<8;i++){y=i*18+.5;g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();}
+  for(i=0;i<36;i++){
+   x=9+(i%12)*21;y=16+Math.floor(i/12)*39;
+   angle=((tick+i*19)%360)*Math.PI/180;
+   g.save();g.translate(x,y);g.rotate(angle);
+   g.fillStyle=i%3===0?'white':(i%3===1?'#bcbcbc':'#555');
+   g.beginPath();g.moveTo(0,-9);g.lineTo(8,7);g.lineTo(-8,7);g.closePath();g.fill();
+   g.restore();
+  }
+ }
+ function updateControls(){
+  document.getElementById('bench').disabled=busy;
+  document.getElementById('duration').disabled=busy;
+  document.getElementById('stop').disabled=!busy;
+ }
+ function finish(reason){
+  if(!busy)return;
+  busy=false;paused=false;token++;
+  updateControls();
+  status.textContent='Canvas exercise '+reason+'. Visible time: '+(activeMs/1000).toFixed(1)+' seconds; '+frames+' frames.';
+  renderReport();
+ }
+ function schedule(){
+  if(!busy||paused)return;
+  var current=token;
+  var callback=function(){if(current===token)frame();};
+  if(window.requestAnimationFrame)window.requestAnimationFrame(callback);
+  else window.setTimeout(callback,16);
+ }
+ function frame(){
+  if(!busy||paused)return;
+  if(hidden()){suspend();return;}
+  var t=now();
+  if(lastTime){
+   var gap=Math.max(0,t-lastTime);
+   activeMs+=gap;totalGap+=gap;
+   if(gap>worstGap)worstGap=gap;
+   if(gap>50)slowFrames++;
+   if(gap>150)longFrames++;
+   boundedSample(gaps,gap);
+  }
+  lastTime=t;
+  var paintStart=paintNow();
+  drawLoad(frames);
+  boundedSample(paintTimes,Math.max(0,paintNow()-paintStart));
+  frames++;
+  if(frames%30===0)renderReport();
+  if(activeMs>=duration)finish('complete');
+  else schedule();
+ }
+ function suspend(){
+  if(!busy||paused)return;
+  paused=true;lastTime=0;token++;
+  status.textContent='Canvas exercise paused: Safari page is not visible.';
+  renderReport();
+ }
+ function resume(){
+  if(!busy||!paused||hidden())return;
+  paused=false;lastTime=0;token++;
+  status.textContent='Canvas exercise resumed. Background time is excluded.';
+  schedule();
+ }
+ function start(){
+  if(busy)return;
+  if(!g){status.textContent='Canvas 2D is unavailable.';return;}
+  duration=Number(document.getElementById('duration').value);
+  if(duration!==10000&&duration!==60000&&duration!==600000)duration=10000;
+  activeMs=0;wallStarted=now();lastTime=0;frames=0;totalGap=0;worstGap=0;
+  slowFrames=0;longFrames=0;gaps=[];paintTimes=[];busy=true;paused=false;token++;
+  updateControls();
+  status.textContent='Canvas exercise running. Keep this page in front.';
+  if(hidden())suspend();else schedule();
+ }
+ document.getElementById('run').onclick=check;
+ document.getElementById('bench').onclick=start;
+ document.getElementById('stop').onclick=function(){finish('stopped by user');};
+ document.getElementById('copy').onclick=function(){
+  renderReport();
+  window.prompt('Copy this diagnostic report (no board or pairing data):',out.textContent);
+ };
+ if(document.addEventListener)document.addEventListener('visibilitychange',function(){
+  if(hidden())suspend();else resume();
+ },false);
+ if(window.addEventListener){
+  window.addEventListener('pagehide',suspend,false);
+  window.addEventListener('pageshow',resume,false);
+ }
+ check();
+ updateControls();
+}());
+</script></body></html>
