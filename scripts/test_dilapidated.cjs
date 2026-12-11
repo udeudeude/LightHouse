@@ -3808,6 +3808,12 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  let gunState=window.DilapidatedRemoteBoard.sideGunState();
  assert.equal(gunState.ammo[0],4);
  assert.equal(gunState.shots.length,1);
+ const localGunWire=window.DilapidatedRemoteBoard.localRuntimeState();
+ assert.ok(localGunWire.activeToys.includes('sideGuns'));
+ assert.deepEqual(Array.from(localGunWire.sideGunAmmo),[4,5,5,5]);
+ assert.equal(localGunWire.projectiles.length,1);
+ assert.equal(localGunWire.projectiles[0].ricochet,false);
+ assert.equal(localGunWire.projectiles[0].radiusMm,.8);
  assert.ok(Math.abs(Math.hypot(gunState.shots[0].vx,
    gunState.shots[0].vy)-85)<.00001);
  assert.equal(exported().elements.length,0,'firing at empty space is harmless');
@@ -3885,3 +3891,51 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(toyIntervals.size,0);
  console.log('Dilapidated Lighthouse: Side Guns ammunition, physical impacts, Undo, Safari cancellation and Remote lock.');
 
+
+const projectileBridge=window.DilapidatedRemoteBoard;
+assert.equal(projectileBridge.applyProposal(gunEmpty,'seed'),true);
+const projectileBaseline=JSON.stringify(projectileBridge.exportState());
+projectileBridge.setRemotePaired(true,'display');
+const wireFrame={activeToys:['sideGuns'],sideGunAnglesDegrees:[45,135,315,225],
+ sideGunAmmo:[5,4,3,2],projectiles:[
+  {position:{xMm:28,yMm:34},velocity:{xMm:42,yMm:22},
+   radiusMm:2.1,ricochet:true,edgeHits:2,escaping:false},
+  {position:{xMm:31,yMm:39},velocity:{xMm:85,yMm:0},
+   radiusMm:.8,ricochet:false,edgeHits:0,escaping:false}
+ ],impacts:[{position:{xMm:35,yMm:45},lifeSeconds:.7}]};
+const beforeRemoteCircles=drawing.circles;
+assert.equal(projectileBridge.applyRuntime(wireFrame),true);
+const remoteView=projectileBridge.remoteRuntimeState();
+assert.equal(remoteView.projectiles.length,2);
+assert.equal(remoteView.impacts.length,1);
+assert.equal(remoteView.sideGunsActive,true);
+assert.deepEqual(Array.from(remoteView.sideGunAmmo),[5,4,3,2]);
+assert.ok(drawing.circles>beforeRemoteCircles,'remote shot must draw');
+const frameBaseline=JSON.stringify(remoteView);
+for(const invalid of [
+ {...wireFrame,projectiles:new Array(57).fill(wireFrame.projectiles[0])},
+ {...wireFrame,projectiles:[{...wireFrame.projectiles[0],radiusMm:Infinity}]},
+ {...wireFrame,projectiles:[{...wireFrame.projectiles[0],position:{xMm:10001,yMm:0}}]},
+ {...wireFrame,projectiles:[{...wireFrame.projectiles[0],velocity:{xMm:2000,yMm:0}}]},
+ {...wireFrame,impacts:new Array(41).fill(wireFrame.impacts[0])},
+ {...wireFrame,impacts:[{position:{xMm:35,yMm:45},lifeSeconds:-1}]},
+ {...wireFrame,sideGunAmmo:[5,5,9,5]},
+ {...wireFrame,sideGunAnglesDegrees:[45,135,Infinity,225]}
+]){
+ assert.equal(projectileBridge.applyRuntime(invalid),false,
+   'reject invalid or unbounded Remote projectile data');
+ assert.equal(JSON.stringify(projectileBridge.remoteRuntimeState()),frameBaseline,
+   'invalid runtime must not partially change projected visuals');
+}
+const beforeHiddenRemoteCircles=drawing.circles;
+assert.equal(projectileBridge.applyControlCommand({command:'setDisplayShapesVisible',visible:false}),true);
+assert.equal(drawing.circles,beforeHiddenRemoteCircles,'hidden shapes hide impact pixels');
+assert.equal(projectileBridge.applyControlCommand({command:'setDisplayShapesVisible',visible:true}),true);
+assert.ok(drawing.circles>beforeHiddenRemoteCircles,'visible again draws remote shots');
+assert.equal(projectileBridge.applyRuntime({activeToys:[]}),true);
+assert.equal(projectileBridge.remoteRuntimeState().projectiles.length,0);
+assert.equal(projectileBridge.remoteRuntimeState().sideGunsActive,false);
+assert.equal(JSON.stringify(projectileBridge.exportState()),projectileBaseline,
+  'remote runtime must not mutate saved board data');
+projectileBridge.setRemotePaired(false);
+console.log('Dilapidated Lighthouse: bounded, read-only modern projectile projection and visual privacy.');

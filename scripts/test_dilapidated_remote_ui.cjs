@@ -492,6 +492,20 @@ async function main(){
  root.DilapidatedRemoteUI.notifyLocalRuntimeChanged();
  await fireTimers();
  assert.equal(messages.length,lastDiceCount,'unchanged dice faces do not flood the relay');
+ // Geometry-bearing toy frames must reach the modern receiver unchanged.
+ localToyFrame={activeToys:['sideGuns'],
+  sideGunAnglesDegrees:[45,135,315,225],sideGunAmmo:[4,5,5,5],
+  projectiles:[{position:{xMm:20,yMm:20},velocity:{xMm:60,yMm:60},
+   radiusMm:.8,ricochet:false,edgeHits:0,escaping:false}],
+  impacts:[{position:{xMm:22,yMm:22},lifeSeconds:.5}]};
+ localToyChanged();await fireTimers();
+ const shotPacket=messages.at(-1).payload;
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.equal(shotPacket.projectiles.length,1);
+ assert.equal(shotPacket.projectiles[0].radiusMm,.8);
+ assert.equal(shotPacket.impacts[0].lifeSeconds,.5);
+ assert.deepEqual(Array.from(shotPacket.sideGunAnglesDegrees),[45,135,315,225]);
+ assert.deepEqual(Array.from(shotPacket.sideGunAmmo),[4,5,5,5]);
  localToyFrame={activeToys:[]};
  localToyChanged();await fireTimers();
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
