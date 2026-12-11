@@ -106,11 +106,20 @@
         payloadStart+=2;
        }
        if(name===topic&&payloadStart<=end&&connected){
-        try{
-         var encrypted=fromUtf8(bytes.subarray(payloadStart,end));
-         if(encrypted.length<=maximum&&/^[A-Za-z0-9_-]+$/.test(encrypted)&&callbacks.onMessage)
-          callbacks.onMessage(encrypted);
-        }catch(e){status('invalid message');}
+        // Invalid UTF-8 or ciphertext is an unreliable transport frame,
+        // potentially the sole authoritative board seed. Never continue
+        // paired after discarding it. User callback failures are separate.
+        var encrypted;
+        try{encrypted=fromUtf8(bytes.subarray(payloadStart,end));}
+        catch(e){fail('protocol error');return;}
+        if(!encrypted.length||encrypted.length>maximum||
+           !/^[A-Za-z0-9_-]+$/.test(encrypted)){
+         fail('protocol error');return;
+        }
+        if(callbacks.onMessage){
+         try{callbacks.onMessage(encrypted);}
+         catch(e){status('invalid message');}
+        }
        }
        if(packetId!==null)send(new Uint8Array([0x40,0x02,packetId>>8,packetId&255]));
       }
