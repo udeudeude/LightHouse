@@ -108,21 +108,6 @@ finishRead();
 assert.equal(pendingReads.length,1,'second Blob read starts only after first');
 finishRead();
 assert.deepEqual(messages.slice(-2),['Blob_Third','Blob_Fourth']);
-receivedBlob(encryptedFrame('Unreadable'));
-socket.receive(encryptedFrame('After_Error'));
-finishRead(true);
-assert.equal(states.at(-1),'unreadable message');
-assert.equal(messages.at(-1),'After_Error',
- 'unreadable Blob does not block subsequent authenticated packets');
-receivedBlob(encryptedFrame('Aborted'));
-socket.receive(encryptedFrame('After_Abort'));
-assert.equal(pendingReads.length,1);
-const aborted=pendingReads.shift();
-aborted.reader.onabort();
-assert.equal(states.at(-1),'unreadable message');
-assert.equal(messages.at(-1),'After_Abort',
- 'an aborted FileReader must release its queue and deliver subsequent frames');
-
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
 assert.equal(timeouts.size,1,'PINGREQ starts a response deadline');
@@ -252,4 +237,29 @@ promptlyRead.close();
 assert.equal(timeouts.size,0,'explicit close leaves no Blob deadlines');
 assert.equal(timers.size,0,'explicit close leaves no keepalive');
 
-console.log('Dilapidated Remote MQTT: handshake, framing, ordered Blob reads, stalled-reader recovery and liveness deadlines passed.');
+// A read error/abort is not a harmless malformed packet: dropping it might
+// drop the sole authoritative seed or board edit. Require a fresh handshake.
+for(const event of ['onerror','onabort']){
+ const interrupted=relay.connect(topic,{onStatus(value){states.push(value);}});
+ const interruptedSocket=sentSockets.at(-1);
+ interruptedSocket.open();
+ interruptedSocket.receive([0x20,0x02,0,0]);
+ interruptedSocket.receive([0x90,0x03,0,1,1]);
+ assert.equal(interrupted.connected(),true);
+ const lost=encryptedFrame('Unreadable_Seed');
+ interruptedSocket.onmessage({data:{size:lost.length,bytes:Array.from(lost)}});
+ const held=pendingReads.pop();
+ const deliveredBefore=messages.length;
+ interruptedSocket.receive(encryptedFrame('Later_Update'));
+ assert.equal(messages.length,deliveredBefore,'subsequent frames wait for pending Blob');
+ held.reader[event]();
+ assert.equal(interrupted.connected(),false,event+' must revoke stream authority');
+ assert.equal(interruptedSocket.readyState,3,event+' must retire the socket');
+ assert.equal(states.at(-1),'network error',event+' must force re-pair');
+ assert.equal(held.reader.onload,null,'failed reader callback must be detached');
+ assert.equal(messages.length,deliveredBefore,'out-of-order buffered edits must not leak');
+ assert.equal(timers.size,0,'failure clears keepalive');
+ assert.equal(timeouts.size,0,'failure clears read watchdog');
+}
+
+console.log('Dilapidated Remote MQTT: handshake, framing, ordered Blob reads, interrupted-reader re-pair, stalled-reader recovery and liveness deadlines passed.');
