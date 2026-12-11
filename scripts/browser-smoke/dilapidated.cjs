@@ -2665,7 +2665,11 @@ async function run(name,engine,origin){
     const peerTab=await context.newPage();
     peerTab.on('pageerror',error=>result.errors.push(String(error.message)));
     try{
+      await peerTab.setViewportSize(await page.viewportSize());
       await peerTab.goto(origin+'/board.html',{waitUntil:'load',timeout:30000});
+      // Startup normalization on the new page may have persisted the physical
+      // origin. Adopt that baseline before beginning the concurrent edits.
+      await page.evaluate(()=>document.getElementById('load').click());
       const rename=async(tab,title)=>tab.evaluate(name=>{
         const original=window.prompt;
         try{
@@ -2674,6 +2678,8 @@ async function run(name,engine,origin){
         }finally{window.prompt=original;}
       },title);
       await rename(page,'FIRST TAB SHARED');
+      await peerTab.waitForFunction(()=>/Another tab changed/.test(
+        document.getElementById('saveWarning').textContent),null,{timeout:4000});
       const beforePeer=await peerTab.evaluate(()=>({
         notice:document.getElementById('saveWarning').textContent,
         locallyVisible:window.DilapidatedRemoteBoard.exportState().title
