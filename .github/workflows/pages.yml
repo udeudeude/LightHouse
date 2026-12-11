@@ -89,10 +89,11 @@ jobs:
       - name: Publish and validate Dilapidated Lighthouse playable board
         run: |
           mkdir -p build/web/dilapidated
-          cp dilapidated/index.html dilapidated/board.html dilapidated/menu-navigation.js dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js dilapidated/remote-ui.js build/web/dilapidated/
+          cp dilapidated/index.html dilapidated/board.html dilapidated/menu-navigation.js dilapidated/language-ui.js dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js dilapidated/remote-ui.js build/web/dilapidated/
           test -s build/web/dilapidated/index.html
           test -s build/web/dilapidated/board.html
           test -s build/web/dilapidated/menu-navigation.js
+          test -s build/web/dilapidated/language-ui.js
           test -s build/web/dilapidated/dice-bubble.js
           test -s build/web/dilapidated/zendo-stones.js
           test -s build/web/dilapidated/zendo-rules.js
@@ -109,6 +110,7 @@ jobs:
           grep -Fq 'href="board.html"' build/web/dilapidated/index.html
           grep -Fq 'id="c"' build/web/dilapidated/board.html
           grep -Fq 'src="menu-navigation.js"' build/web/dilapidated/board.html
+          grep -Fq 'src="language-ui.js"' build/web/dilapidated/board.html
           grep -Fq 'src="dice-bubble.js"' build/web/dilapidated/board.html
           grep -Fq 'src="zendo-stones.js"' build/web/dilapidated/board.html
           grep -Fq 'src="zendo-rules.js"' build/web/dilapidated/board.html
