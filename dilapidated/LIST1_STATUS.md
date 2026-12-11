@@ -2,11 +2,13 @@
 
 **Reviewed:** December 11, 2026, against the live GitHub repository rather than earlier handoffs. Software, deployed code and physical hardware results are separate. The feature and appearance evidence register is [PARITY.md](PARITY.md). Modern Lighthouse and Abandoned Lighthouse remain unchanged.
 
-**Current main:** [#197 merged at `48ffa8fa`](https://github.com/udeudeude/LightHouse/commit/48ffa8faf79f288d8f537ae8f543d3f0e9a2454c), with all four PR exact-head workflows successful (JavaScript/Flutter, historical HTML and Chromium/WebKit, Android, iOS). Production publication of this merge still requires an independent exact-revision check. The preceding [#196 `08245e4b` Pages publication](https://github.com/udeudeude/LightHouse/actions/runs/48846346842) passed. None of these tests establishes physical old-iPad compatibility.
+**Current main:** [#198 merged at `f54c967d`](https://github.com/udeudeude/LightHouse/commit/f54c967d1ff8382e4ae29f0d07797c0f5c0b14ba) following exact-head success for JavaScript/Flutter, historical HTML and Chromium/WebKit, Android, and iOS. Its production Pages publication and exact deployed revision are still to be independently verified. The preceding [#197 Remote frame integrity merge `48ffa8fa`](https://github.com/udeudeude/LightHouse/commit/48ffa8faf79f288d8f537ae8f543d3f0e9a2454c) has [successful production publishing verification](https://github.com/udeudeude/LightHouse/actions/runs/48866918249).
 
-**Current visible parity work:** [#198 navigable menu](https://github.com/udeudeude/LightHouse/pull/198) adds six categories, command search and larger controls. The initial run failed two regressions: import/export controls were detached when document lookup attempted to relocate them, and a menu key listener swallowed board nudge shortcuts. Both source defects and associated tests have been corrected; this branch has been rebuilt from merged #197 main without removing Remote frame-integrity fixes. **#198 remains unmerged until exact-head checks and deployment pass.**
+**Visible parity now merged:** [#198 navigable menu](https://github.com/udeudeude/LightHouse/pull/198): six category jumps, search and enlarged controls; its Chromium/WebKit live browser checks passed. M01 remains open pending exact public deployment verification and final visual acceptance.
 
-**Material-gap register:** [PARITY.md](PARITY.md) records 10 software parity gaps (M01–M10) plus three hardware gates (H01–H03). M01 remains open until the new interface is tested on the published revision and judged usable; neither a commit nor a passing build alone closes it.
+**Next visible parity candidate:** [#199 Display controls](https://github.com/udeudeude/LightHouse/pull/199) implements M08 sharp/rounded triangular Canvas rendering, modern-compatible portable preference, Undo/Redo, plus truthful Safari brightness/orientation/full-screen guidance. Its tests and publication must pass before M08 can be considered complete. Real-device physical gates remain open.
+
+**Material-gap register:** [PARITY.md](PARITY.md) has 10 open independently actionable software gaps (M01–M10), including M01 pending deploy, and three separate hardware gates (H01–H03).
 
 | List 1 | Software status, evidence and remaining condition |
 | --- | --- |
@@ -23,10 +25,14 @@
 
 ## Current next actions
 
-1. #197 merged at `48ffa8fa` after passing exact-head checks. Confirm the published revision independently.
-2. Run fresh exact-head checks for the repaired #198 menu, inspect the actual interface, then merge and verify publication. It is the first direct improvement toward M01 in [PARITY.md](PARITY.md).
+1. #197 production revision `48ffa8fa` passed exact-head public publishing verification; #198 is merged at `f54c967d`, pending deployment.
+2. Verify public publication of #198; finish #199 exact-head geometry and Display checks, merge and verify its publication. It is the first direct improvement toward M01 in [PARITY.md](PARITY.md).
 3. Continue closing the 10 specifically identified parity gaps on main, prioritizing substantive display, underlay and toy deficiencies. Don't substitute additional defensive fixes for user-visible completion.
 4. Perform [physical acceptance](ACCEPTANCE.md) on actual iPad 2 (iOS 9.3.5) and iPad mini 2 (iOS 12) only after the software is ready. Report individual evidence rather than calling simulator results hardware acceptance.
 5. Create List 2 and disable hourly work **only after independently actionable software gaps have been resolved with verification evidence**. Hardware-only checks remain assigned to physical acceptance.
+
+## Display software-parity implementation (unmerged)
+
+Branch `feature/dilapidated-display-parity` implements M08's actual sharp/rounded triangular Canvas apex toggle, stores modern-compatible `tableData.sharpTriangleTips` in exported boards, and exposes truthful Safari brightness, orientation and full-screen guidance. Deterministic rendering/Undo tests and Chromium/WebKit Display-menu tests are added. M08 remains OPEN until the change is tested, merged, published, and visually reviewed; H01 requires real-device observation.
 
 Status conventions: **resolved** means merged and evidenced; **previously verified** is not proof of the latest deployment; **partial** is neither complete nor certified; **pending hardware** cannot be checked off by simulation.

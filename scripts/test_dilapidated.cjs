@@ -4362,3 +4362,44 @@ click('add');
 assert.notEqual(saved[crossTabKey],missedEvent,
   'reconciliation must restore ordinary autosave after a missed storage event');
 console.log('Dilapidated Lighthouse: cross-tab autosave conflict detection, export and reconciliation.');
+
+
+// Display parity: shape rendering is user-selectable, preserved in the
+// portable board's table metadata, and included in coherent Undo/Redo.
+click('clear');
+click('add');
+click('flat');
+const roundedTipBaseline=drawing.roundedTips;
+assert.ok(roundedTipBaseline>0);
+click('sharpTips');
+assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: on');
+assert.equal(drawing.roundedTips,roundedTipBaseline,
+  'sharp tips must draw actual vertices rather than a quadratic rounded tip');
+assert.equal(exported().tableData.sharpTriangleTips,true,
+  'modern Lighthouse should receive the sharp-tip setting in board metadata');
+assert.equal(saved['dilapidated-sharp-tips-v1'],'true',
+  'new boards should inherit the device appearance preference');
+click('undo');
+assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: off',
+  'Undo must restore the original rounded geometry');
+assert.ok(drawing.roundedTips>roundedTipBaseline,
+  'Undo must actually redraw a rounded apex');
+click('redo');
+assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: on',
+  'Redo must restore sharp triangle rendering');
+// New must retain this device appearance setting and advertise the effective
+// choice even before the first local toggle on that new board.
+click('clear');
+click('add');
+click('flat');
+assert.equal(exported().tableData.sharpTriangleTips,true,
+  'new board export must include effective sharp-tip preference');
+
+click('brightnessGuide');
+assert.match(ui.displayGuideStatus.textContent,/Safari cannot change/);
+click('orientationGuide');
+assert.match(ui.displayGuideStatus.textContent,/rotation lock/);
+click('fullscreenGuide');
+assert.match(ui.displayGuideStatus.textContent,/Add to Home Screen/);
+assert.equal(ui.displayGuideStatus.style.display,'block');
+console.log('Dilapidated Lighthouse: sharp/rounded triangle parity, Undo/Redo and Safari display guidance passed.');
