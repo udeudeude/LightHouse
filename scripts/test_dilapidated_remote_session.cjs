@@ -329,6 +329,63 @@ async function main(){
   assert.equal(intervals.size,0);
  }
 
- console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, bounded decryption, reconnect and cleanup passed.');
+
+ // Slow Web Crypto ENCRYPTION is equally dangerous: a controller may enqueue
+ // many state proposals while the first seal remains unresolved.
+ for(const overloadKind of ['message count','plain bytes']){
+  const beforeSeal=root.DilapidatedRemoteWire.seal;
+  let releaseSealBacklog=null;
+  const guarded=sessionModule.create('ABC234','controller',{
+   onStatus:s=>statuses.push('outbound: '+s)
+  });
+  await guarded.ready;
+  const old=sockets.at(-1);
+  old.start();await pump();
+  old.receive({sender:'slow-display',sequence:1,kind:'presence',payload:{role:'display'}});
+  await pump();
+  assert.equal(guarded.connected(),true);
+  root.DilapidatedRemoteWire.seal=(secret,message)=>{
+   if(message.kind==='app'&&message.payload.kind==='blockedSend')
+    return new Promise(resolve=>{releaseSealBacklog=()=>resolve(JSON.stringify(message));});
+   return beforeSeal(secret,message);
+  };
+  const blocked=guarded.sendApp('blockedSend',{title:'STALE'});
+  await pump();
+  assert.equal(typeof releaseSealBacklog,'function');
+  const oldSends=[];
+  if(overloadKind==='message count'){
+   for(let i=0;i<24;i++)oldSends.push(guarded.sendApp('runtime',{frame:i}));
+  }else{
+   for(let i=0;i<2;i++)oldSends.push(guarded.sendApp('runtime',
+    {padding:'y'.repeat(1100000)}));
+  }
+  assert.equal(guarded.connected(),false,overloadKind+' must revoke old socket');
+  assert.equal(guarded.status(),'network overload');
+  assert.equal(old.connected(),false);
+  assert.equal(timeouts.size,1);
+  const retry=Array.from(timeouts.values())[0];timeouts.clear();retry();
+  const replacement=sockets.at(-1);assert.notEqual(replacement,old);
+  replacement.start();await pump();
+  assert.deepEqual(replacement.sent.map(m=>m.kind),['presence','join']);
+  replacement.receive({sender:'new-display',sequence:1,kind:'presence',
+   payload:{role:'display'}});
+  await pump();
+  assert.equal(guarded.connected(),true);
+  assert.equal(await guarded.sendApp('proposal',{title:'NEW'}),true);
+  releaseSealBacklog();
+  await Promise.all([blocked,...oldSends]);await pump();
+  assert.equal(replacement.sent.some(m=>m.kind==='app'&&
+   ['blockedSend','runtime'].includes(m.payload.kind)),false,
+   'retired queued edits must not reach the new peer');
+  assert.equal(replacement.sent.some(m=>m.kind==='app'&&
+   m.payload.kind==='proposal'&&m.payload.payload.title==='NEW'),true,
+   'new edits remain sendable after fresh pairing');
+  await guarded.disconnect();await pump();
+  root.DilapidatedRemoteWire.seal=beforeSeal;
+  assert.equal(timeouts.size,0);
+  assert.equal(intervals.size,0);
+ }
+
+ console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, bounded Web Crypto queues, reconnect and cleanup passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
