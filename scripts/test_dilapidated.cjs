@@ -3939,3 +3939,77 @@ assert.equal(JSON.stringify(projectileBridge.exportState()),projectileBaseline,
   'remote runtime must not mutate saved board data');
 projectileBridge.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: bounded, read-only modern projectile projection and visual privacy.');
+
+
+// A Remote Controller may hide every pyramid while continuing to send
+// marker and toy commands. The Display must not reveal pyramid coordinates
+// through either gold ripple rings or Lottery's winner ring.
+const privateBridge=window.DilapidatedRemoteBoard;
+const privateId='privacy-visible-then-hidden';
+const privateSeed={format:'lighthouse-board',version:4,title:'Remote marker privacy',
+  underlay:'none',elements:[{id:privateId,kind:'pyramid',size:'small',
+    pose:'upright',position:{xMm:20,yMm:30},headingDegrees:0,
+    illumination:'full'}],structures:[]};
+assert.equal(privateBridge.applyProposal(privateSeed,'seed'),true);
+privateBridge.setRemotePaired(true,'display',false);
+const privatePpm=board().ppm;
+const privateBase=14.2875*privatePpm/2;
+function capturePrivateRadii(action){
+  const arcs=[],oldArc=canvasContext.arc;
+  canvasContext.arc=function(x,y,r){arcs.push(r);return oldArc.apply(this,arguments);};
+  try{assert.equal(action(),true);}finally{canvasContext.arc=oldArc;}
+  return arcs;
+}
+function radiusWasDrawn(arcs,r){
+  return arcs.some(v=>Math.abs(v-r)<.001);
+}
+const brightMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:2}));
+assert.ok(radiusWasDrawn(brightMarker,privateBase+13),
+  'a visible pyramid should show its requested Ripple');
+const hiddenMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setDisplayShapesVisible',visible:false}));
+assert.equal(radiusWasDrawn(hiddenMarker,privateBase+13),false,
+  'hiding the Table Display must hide an already active Ripple');
+const hiddenNewMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:1}));
+assert.equal(radiusWasDrawn(hiddenNewMarker,privateBase+7),false,
+  'Ripple commands received while hidden must not expose a pyramid');
+const restoredMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setDisplayShapesVisible',visible:true}));
+assert.ok(radiusWasDrawn(restoredMarker,privateBase+7),
+  'restoring shapes restores the retained Ripple level');
+assert.equal(privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:0}),true);
+const ringAge=.2,ringRadius=privateBase+19+(ringAge*2136/840)*45;
+const visibleWinner=capturePrivateRadii(()=>privateBridge.applyRuntime({
+  activeToys:['lightLottery'],lotteryChoiceId:privateId,lotteryWinnerAge:ringAge}));
+assert.ok(radiusWasDrawn(visibleWinner,ringRadius),
+  'a visible winner has its animated Lottery ring');
+const hiddenWinner=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setDisplayShapesVisible',visible:false}));
+assert.equal(radiusWasDrawn(hiddenWinner,ringRadius),false,
+  'a hidden Table Display must not reveal the Lottery winner position');
+const hiddenWinnerUpdate=capturePrivateRadii(()=>privateBridge.applyRuntime({
+  activeToys:['lightLottery'],lotteryChoiceId:privateId,lotteryWinnerAge:ringAge}));
+assert.equal(radiusWasDrawn(hiddenWinnerUpdate,ringRadius),false,
+  'an updated winner frame cannot bypass Display visibility');
+const restoredWinner=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+  command:'setDisplayShapesVisible',visible:true}));
+assert.ok(radiusWasDrawn(restoredWinner,ringRadius));
+assert.deepEqual(privateBridge.exportState().elements.map(e=>e.id),[privateId],
+  'visual controls and projected winner cannot change the saved board');
+assert.equal(privateBridge.applyRuntime({activeToys:[]}),true);
+// Removing a piece must invalidate any stale marker, even if a subsequent
+// imported board reuses its id.
+assert.equal(privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:2}),true);
+const withoutPrivate=Object.assign({},privateSeed,{elements:[]});
+assert.equal(privateBridge.applyProposal(withoutPrivate,'state'),true);
+assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
+  'a deleted pyramid cannot leave an orphaned Remote Ripple');
+assert.equal(privateBridge.applyProposal(privateSeed,'state'),true);
+assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
+  'reimporting an id must not resurrect its previous owner marker');
+privateBridge.setRemotePaired(false);
+console.log('Dilapidated Lighthouse: hidden Remote ripple/Lottery privacy and stale-marker cleanup.');
