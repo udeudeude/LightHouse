@@ -489,8 +489,10 @@ function drawCornerRicochets(){
   notifyLocalToyRuntime();
   return true;
  }
+ var lastGunTouch=0;
  function cancelGunGesture(){
   if(!gunGesture)return;
+  if(gunGesture.type==='touch')lastGunTouch=(new Date()).getTime();
   gunAngles[gunGesture.index]=gunGesture.initialAngle;
   gunGesture=null;draw();
  }
@@ -502,7 +504,10 @@ function drawCornerRicochets(){
  function bindGunTarget(i){
   var target=E('gun'+i);
   target.onmousedown=function(e){
-   if(!gunActive||remoteEditingLocked()||startupRecoveryBlocked)return;
+   // Safari may send compatibility mouse events after a completed touch.
+   // Neither those nor another finger may fire an extra physical round.
+   if((new Date()).getTime()-lastGunTouch<650)return;
+   if(!gunActive||remoteEditingLocked()||startupRecoveryBlocked||gunGesture)return;
    if(e.preventDefault)e.preventDefault();
    cancelPendingGestureForCommand();
    gunGesture={index:i,type:'mouse',initialAngle:gunAngles[i]};
@@ -511,27 +516,55 @@ function drawCornerRicochets(){
   target.ontouchstart=function(e){
    if(!gunActive||remoteEditingLocked()||startupRecoveryBlocked)return;
    if(e.preventDefault)e.preventDefault();
-   if(e.touches.length!==1){cancelGunGesture();return;}
+   lastGunTouch=(new Date()).getTime();
+   if(!e.touches||e.touches.length!==1||gunGesture){
+    cancelGunGesture();return;
+   }
    cancelPendingGestureForCommand();
-   gunGesture={index:i,type:'touch',initialAngle:gunAngles[i]};
-   aimSideGun(i,e.touches[0].clientX,e.touches[0].clientY);
+   var t=e.touches[0];
+   gunGesture={index:i,type:'touch',touchId:t.identifier,
+    initialAngle:gunAngles[i]};
+   aimSideGun(i,t.clientX,t.clientY);
   };
   target.ontouchmove=function(e){
    if(e.preventDefault)e.preventDefault();
    if(gunGesture&&gunGesture.type==='touch'&&gunGesture.index===i){
-    if(e.touches.length!==1){cancelGunGesture();return;}
+    // The original finger exclusively owns the aim until its valid release.
+    if(!e.touches||e.touches.length!==1||
+        e.touches[0].identifier!==gunGesture.touchId){
+     cancelGunGesture();return;
+    }
     aimSideGun(i,e.touches[0].clientX,e.touches[0].clientY);
    }
   };
   target.ontouchend=function(e){
    if(e.preventDefault)e.preventDefault();
-   if(e.touches.length===0&&gunGesture&&gunGesture.index===i)
-    finishGunGesture('touch');
+   if(!gunGesture||gunGesture.type!=='touch'||gunGesture.index!==i)return;
+   lastGunTouch=(new Date()).getTime();
+   // changedTouches disambiguates the gun finger from a different contact.
+   // Legacy test shims without changedTouches retain single-touch behavior.
+   var ownsRelease=!e.changedTouches,j;
+   if(e.changedTouches)for(j=0;j<e.changedTouches.length;j++)
+    if(e.changedTouches[j].identifier===gunGesture.touchId)ownsRelease=true;
+   if(!e.touches||e.touches.length!==0||!ownsRelease){
+    cancelGunGesture();return;
+   }
+   finishGunGesture('touch');
   };
   target.ontouchcancel=function(e){
    if(e.preventDefault)e.preventDefault();cancelGunGesture();
   };
  }
+ // A second finger anywhere on the page, not just inside the gun target,
+ // invalidates the aim. It must never fire when the first finger later lifts.
+ window.addEventListener('touchstart',function(e){
+  if(gunGesture&&gunGesture.type==='touch'&&
+      (!e.touches||e.touches.length!==1||
+       e.touches[0].identifier!==gunGesture.touchId))cancelGunGesture();
+ },true); // Capture sees a second finger even if another control stops bubbling.
+ window.addEventListener('touchcancel',function(){
+  if(gunGesture&&gunGesture.type==='touch')cancelGunGesture();
+ },false);
  function advanceGunShots(now){
   if(remoteEditingLocked()){gunShots=[];gunImpacts=[];gunShotAt=0;return;}
   if(!gunShots.length&&!gunImpacts.length){gunShotAt=0;return;}

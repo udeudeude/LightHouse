@@ -3802,6 +3802,41 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
    'page blur must cancel aim without overriding board drag cancellation');
 
+ // Physical touch identifiers matter: other fingers must not aim or fire.
+ // A second contact on the canvas (outside the 132px gun target) must also
+ // invalidate a gun gesture before the owner lifts.
+ const gunFinger=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
+ touch0.ontouchstart({touches:[gunFinger(501,32,32)],...stopTouch});
+ touch0.ontouchmove({touches:[gunFinger(501,70,46)],...stopTouch});
+ touch0.ontouchend({touches:[],
+   changedTouches:[gunFinger(502,70,46)],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'lifting a different finger cannot discharge an owned gun gesture');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().angles[0],45,
+   'ambiguous gun touch release restores the original aim');
+ touch0.ontouchstart({touches:[gunFinger(511,33,33)],...stopTouch});
+ touch0.ontouchmove({touches:[gunFinger(512,66,66)],...stopTouch});
+ touch0.ontouchend({touches:[],
+   changedTouches:[gunFinger(511,66,66)],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'a non-owner touch cannot move the launcher or fire on release');
+ touch0.ontouchstart({touches:[gunFinger(521,34,34)],...stopTouch});
+ touch0.ontouchmove({touches:[gunFinger(521,70,42)],...stopTouch});
+ assert.equal(typeof events['window:touchstart'],'function',
+   'Side Guns must watch for another finger outside the gun target');
+ events['window:touchstart']({touches:[
+   gunFinger(521,70,42),gunFinger(522,190,180)]});
+ touch0.ontouchend({touches:[],
+   changedTouches:[gunFinger(521,70,42)],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'a second finger anywhere cancels the gun rather than firing');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().angles[0],45);
+ touch0.onmousedown({clientX:36,clientY:36,preventDefault(){}});
+ events['window:mousemove']({clientX:40,clientY:40});
+ events['window:mouseup']({});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'Safari compatibility mouse events after touch must not double-fire');
+ advanceToys(700); // allow a separate, intentional mouse gesture
  touch0.onmousedown({clientX:36,clientY:36,preventDefault(){}});
  events['window:mousemove']({clientX:38,clientY:38});
  events['window:mouseup']({});
@@ -3838,8 +3873,9 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunTarget,'seed'),true);
  click('sideGuns');
  const gunTargetCount=exported().elements.length;
- touch0.ontouchstart({touches:[{clientX:38,clientY:38}],...stopTouch});
- touch0.ontouchend({touches:[],...stopTouch});
+ // The real finger that started the aim releases it and fires exactly once.
+ touch0.ontouchstart({touches:[gunFinger(600,38,38)],...stopTouch});
+ touch0.ontouchend({touches:[],changedTouches:[gunFinger(600,38,38)],...stopTouch});
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],4);
  let gunTicks=0;
  while(exported().elements.length&&gunTicks++<35)advanceToys(100);
