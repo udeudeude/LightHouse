@@ -2928,7 +2928,7 @@ async function run(name,engine,origin){
         const safeMarkup=!picker.innerHTML.includes('<script>');
         document.getElementById('namedFilter').value='not-present';
         document.getElementById('namedFilter').dispatchEvent(new Event('input',{bubbles:true}));
-        const filtered=picketNames();
+        const filtered=Array.from(picker.options).map(option=>option.textContent);
         document.getElementById('namedFilter').value='';
         document.getElementById('namedFilter').dispatchEvent(new Event('input',{bubbles:true}));
         picker.value=name;
@@ -2945,7 +2945,6 @@ async function run(name,engine,origin){
         return {initialNames,safeMarkup,filtered,renamed:!!afterRename[renamed],
           originalGone:!afterRename[name],duplicated:!!afterDuplicate[duplicate],
           deleted:!afterDelete[duplicate],preserved:!!afterDelete[renamed]};
-        function picketNames(){return Array.from(picker.options).map(option=>option.textContent);}
       }finally{
         window.prompt=oldPrompt;window.confirm=oldConfirm;
         if(original===null)localStorage.removeItem(key);
