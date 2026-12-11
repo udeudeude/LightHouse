@@ -45,3 +45,7 @@ Status conventions: **resolved** means merged and evidenced; **previously verifi
 ## Saved-board file workflow candidate (PR #201, not yet shipped)
 
 A searchable local saved-board list now offers direct Open, Save Over, Rename, Duplicate and Delete without typing the board name every time. It retains a prompt fallback for older flows and existing save-collision protection. Test coverage is added for name escaping, filtering, deletion preservation and the Chromium/WebKit list interaction. This improves the M04 user experience but **M04 is not closed**: publication, quota and comprehensive recovery/import/export acceptance remain outstanding. No modern or Abandoned Lighthouse files changed.
+
+## Underlay snapping parity (#202, proposed)
+
+A source comparison found that modern Lighthouse snaps translated pieces to the nearest underlay target without a 10 mm threshold, clamps pieces dragged beyond finite grids to the nearest edge location, and offsets flat Wheel pieces so their centroid aligns to the target. Branch `feature/dilapidated-underlay-snap-parity` implements and tests those behaviors. This is not merged, deployed or verified on physical older iPads. M05 remains open for visual rendering acceptance.

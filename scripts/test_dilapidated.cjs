@@ -654,8 +654,9 @@ for(const [name, minCircles, minCurves] of specialExpected){
   assert.ok(drawing.curves>=minCurves,'missing petal geometry on '+name);
   if(name==='volcano') assert.ok(drawing.strokes>=26,'missing Volcano 5x5 cells');
 }
-// A screen gesture within ten physical millimeters must snap to a moon
-// reference point; a nearby off-board point must not snap.
+// Modern Lighthouse snaps every finished translated gesture to the nearest
+// supported underlay location. Off-board movement remains available with
+// snapping disabled; do not keep the historical 10 mm dead zone.
 ui.grid.value='lunarInvaders1';ui.grid.onchange();
 click('snap');
 function dragTo(mmX,mmY) {
@@ -668,7 +669,23 @@ function dragTo(mmX,mmY) {
 const atMoon=dragTo(4,3);
 assert.ok(Math.abs(atMoon.x)<.0001&&Math.abs(atMoon.y)<.0001,'one moon should snap to its center');
 const offMoon=dragTo(90,82);
-assert.ok(Math.abs(offMoon.x-90)<.001&&Math.abs(offMoon.y-82)<.001,'off-board positions must not snap');
+const nearestMoon=48*.63/Math.sqrt(2);
+assert.ok(Math.abs(offMoon.x-nearestMoon)<.001 &&
+          Math.abs(offMoon.y-nearestMoon)<.001,
+  'a distant piece must still snap to the nearest moon location');
+click('snap'); // Off is the deliberate free-movement mode.
+const freeMoon=dragTo(90,82);
+assert.ok(Math.abs(freeMoon.x-90)<.001&&Math.abs(freeMoon.y-82)<.001,
+  'snapping off must preserve arbitrary off-board movement');
+click('snap');
+ui.grid.value='grid3x3';ui.grid.onchange();
+const finiteEdge=dragTo(220,180);
+assert.ok(Math.abs(finiteEdge.x-27)<.001&&Math.abs(finiteEdge.y-27)<.001,
+  'finite-grid snapping must clamp to the nearest outer cell');
+ui.grid.value='infiniteHex';ui.grid.onchange();
+const distantHex=dragTo(97,61);
+assert.ok(Math.hypot(distantHex.x-97,distantHex.y-61)<17,
+  'infinite hex must choose the nearest center even outside the old 10 mm halo');
 // Four more modern underlays use custom drawing, not plain 3x3 grids.
 const moreLayouts = [
   {name:'launchpad23',minLines:12,minLabels:9,minCircles:0,minRects:8},
@@ -708,6 +725,21 @@ const wheelY=(173.468715-146.4045)*127/141.2275;
 const atWheel=dragTo(wheelX+2,wheelY+2);
 assert.ok(Math.abs(atWheel.x-wheelX)<.001&&Math.abs(atWheel.y-wheelY)<.001,
   'Wheel must snap to the reference region centroid');
+const beforeFlatWheel=exported();
+const flatWheel=JSON.parse(JSON.stringify(beforeFlatWheel));
+flatWheel.elements[0].kind='pyramid';
+flatWheel.elements[0].pose='flat';
+flatWheel.elements[0].size='small';
+flatWheel.elements[0].headingDegrees=90;
+prompts.push(JSON.stringify(flatWheel));click('import');
+ui.grid.value='wheel';ui.grid.onchange();
+const flatWheelResult=dragTo(wheelX+1,wheelY+1);
+assert.ok(Math.abs(flatWheelResult.x-(wheelX+25.4/6))<.001 &&
+          Math.abs(flatWheelResult.y-wheelY)<.001,
+  'rotated flat Wheel piece must place its centroid on the region marker');
+prompts.push(JSON.stringify(beforeFlatWheel));click('import');
+ui.grid.value='wheel';ui.grid.onchange();
+
 ui.grid.value='sandships';ui.grid.onchange();
 const atCity=dragTo(-57,-47);
 assert.equal(atCity.x,-58);assert.equal(atCity.y,-48);
