@@ -579,7 +579,10 @@ async function main(){
  const acknowledgedState=JSON.parse(JSON.stringify(documentState));
  documentState.title='Controller edit not yet sent';boardChanged();
  const beforeStaleState=messages.length;
- controller.callbacks.onApp('state',{role:'display',state:acknowledgedState});
+ controller.callbacks.onApp('state',{role:'display',state:acknowledgedState,
+  control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}});
+ assert.match(controls.remoteAllowInput.textContent,/locked/,
+  'stale board echoes must still enforce current Display input restrictions');
  assert.equal(documentState.title,'Controller edit not yet sent',
   'a delayed Display state cannot erase the pending Controller gesture');
  assert.equal(messages.length,beforeStaleState,'pending gesture remains coalesced');
