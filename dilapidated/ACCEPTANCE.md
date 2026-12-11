@@ -1,3 +1,12 @@
+## Zendo touch identity and interruption acceptance (pending physical hardware)
+
+1. On the oldest target iPad and Safari version, add two Zendo stones. Start dragging the first with finger A; place finger B on the second stone or board. Both stones must retain their original locations without a save or Undo entry, even after finger A or B is released in either order.
+2. Drag with one finger and cancel via Safari app switch/background, tab switch, device rotation and page reload. After returning, the stone must be at its original coordinate; saved board data must be unchanged. A normal one-finger drag must still finish and persist.
+3. Immediately after a touch, check that Safari's emulated mouse events do not cause a second move, selection or accidental double-tap deletion. Confirm intentional double-tap removal still works.
+4. Repeat a partially completed drag while hiding the Zendo overlay, importing a saved board, and revoking Remote Controller editing permission. No canceled movement may persist. Record device model, system version, exact published revision and before/after exports. Desktop WebKit tests are not physical verification.
+
+---
+
 ## Remote Ripple normal/dim and individual removal acceptance (pending physical devices)
 
 1. On an actual older Safari tablet, pair modern Lighthouse Controller with Dilapidated Table Display. Record both software revisions, exact device/system/Safari versions, and measured calibration. Also test Dilapidated Controller with modern Display if available.
