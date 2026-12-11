@@ -40,16 +40,20 @@
  function apply(code,save){
   if(!languages[code])code='en';
   picker.value=code;
-  doc.documentElement.lang=code;
+  // Most help and runtime messages still use English; do not mark the
+  // whole document as Japanese/Spanish and mispronounce fallback prose.
+  doc.documentElement.lang='en';
+  wrap.setAttribute('lang','en');
   for(var id in buttons)if(Object.prototype.hasOwnProperty.call(buttons,id)){
    var control=doc.getElementById(id);if(!control)continue;
    var english=restoreOriginal(control);
    control.textContent=code==='en'?english:translate(buttons[id],code);
+   control.setAttribute('lang',code);
   }
   for(id in sections)if(Object.prototype.hasOwnProperty.call(sections,id)){
    var link=doc.getElementById('lhJump-'+id),heading=doc.querySelector('#lhMenuSection-'+id+' .lhMenuHeading');
-   if(link){restoreOriginal(link);link.textContent=translate(sections[id],code);}
-   if(heading){restoreOriginal(heading);heading.textContent=translate(sections[id],code);}
+   if(link){restoreOriginal(link);link.textContent=translate(sections[id],code);link.setAttribute('lang',code);}
+   if(heading){restoreOriginal(heading);heading.textContent=translate(sections[id],code);heading.setAttribute('lang',code);}
   }
   // Dynamic buttons are kept in English because gesture and state logic
   // reads or rewrites their textContent. Provide localized accessible names
