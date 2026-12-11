@@ -553,12 +553,16 @@ async function run(name,engine,origin){
       const before=localStorage.getItem('dilapidated-lighthouse-v1');
       const faces=()=>Array.from(document.querySelectorAll('#diceFaces .dice-face'),
         node=>node.textContent).join('|');
+      const saved=()=>JSON.stringify(JSON.parse(
+        localStorage.getItem('dilapidated-dice-bubble-v1')));
       const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-      function touch(type,target,touches){
+      function touch(type,target,touches,changedTouches){
         const event=new Event(type,{bubbles:true,cancelable:true});
         Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changedTouches||[]});
         target.dispatchEvent(event);
       }
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
       roll.click();
       await delay(190);
       const beforePagehide=faces();
@@ -568,19 +572,50 @@ async function run(name,engine,origin){
       window.dispatchEvent(new Event('pageshow'));
       await delay(900);
       const resumed=!roll.disabled;
-      touch('touchstart',header,[{identifier:11,clientX:30,clientY:30}]);
-      touch('touchmove',document,[{identifier:11,clientX:65,clientY:75}]);
-      const left=bubble.style.left,top=bubble.style.top;
-      touch('touchstart',document,[{identifier:11,clientX:65,clientY:75},
-        {identifier:12,clientX:140,clientY:150}]);
-      touch('touchmove',document,[{identifier:12,clientX:250,clientY:220}]);
-      const cancelled=bubble.style.left===left&&bubble.style.top===top;
-      touch('touchend',document,[]);
-      return {paused,resumed,cancelled,boardUntouched:
-        before===localStorage.getItem('dilapidated-lighthouse-v1')};
+      const startLeft=bubble.style.left,startTop=bubble.style.top;
+      const storedBefore=saved();
+      touch('touchstart',header,[finger(11,30,30)]);
+      touch('touchmove',document,[finger(11,65,75)]);
+      const actuallyMoved=bubble.style.left!==startLeft||bubble.style.top!==startTop;
+      touch('touchstart',document,[finger(11,65,75),finger(12,140,150)]);
+      touch('touchmove',document,[finger(12,250,220)]);
+      const cancelled=bubble.style.left===startLeft&&bubble.style.top===startTop;
+      const discarded=saved()===storedBefore;
+      touch('touchend',document,[],[finger(11,65,75)]);
+      // A touch followed by synthesized mouse events cannot start another edit.
+      header.dispatchEvent(new MouseEvent('mousedown',
+        {bubbles:true,clientX:30,clientY:30}));
+      document.dispatchEvent(new MouseEvent('mousemove',
+        {bubbles:true,clientX:300,clientY:300}));
+      document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+      const noGhostMouse=bubble.style.left===startLeft&&
+        bubble.style.top===startTop&&saved()===storedBefore;
+      touch('touchstart',header,[finger(13,30,30)]);
+      touch('touchmove',document,[finger(13,65,75)]);
+      const provisional=bubble.style.left;
+      touch('touchend',document,[finger(13,65,75)],[finger(99,100,100)]);
+      const foreignReleaseIgnored=bubble.style.left===provisional&&
+        saved()===storedBefore;
+      touch('touchend',document,[],[finger(13,65,75)]);
+      const committed=saved()!==storedBefore;
+      const savedCommitted=saved(),finalLeft=bubble.style.left,finalTop=bubble.style.top;
+      touch('touchstart',header,[finger(14,30,30)]);
+      touch('touchmove',document,[finger(14,65,75)]);
+      window.dispatchEvent(new Event('orientationchange'));
+      const rotationRolledBack=bubble.style.left===finalLeft&&
+        bubble.style.top===finalTop&&saved()===savedCommitted;
+      touch('touchstart',header,[finger(15,30,30)]);
+      touch('touchmove',document,[finger(15,65,75)]);
+      window.dispatchEvent(new Event('pagehide'));
+      const pagehideRolledBack=bubble.style.left===finalLeft&&
+        bubble.style.top===finalTop&&saved()===savedCommitted;
+      window.dispatchEvent(new Event('pageshow'));
+      return {paused,resumed,actuallyMoved,cancelled,discarded,noGhostMouse,
+        foreignReleaseIgnored,committed,rotationRolledBack,pagehideRolledBack,
+        boardUntouched:before===localStorage.getItem('dilapidated-lighthouse-v1')};
     });
     if(Object.values(diceSafariLifecycle).some(value=>!value))
-      throw Error('Dice Bubble Safari suspend or touch identity regression: '+
+      throw Error('Dice Bubble Safari suspension or gesture rollback regression: '+
         JSON.stringify(diceSafariLifecycle));
     await page.locator('#diceClose').click();
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
