@@ -1,3 +1,12 @@
+## Delayed Controller acknowledgement acceptance (pending genuine devices)
+
+1. Pair an up-to-date modern Lighthouse Table Display and Dilapidated Controller using two real devices, including the oldest target Safari tablet; record exact app revision, device model, system version and screen calibration. Export both initial boards.
+2. Make two quickly successive Controller edits to the same pyramid (move, then rotate or change size), while artificially delaying the Display acknowledgement of the first edit. The second edit must survive. Once delivery settles, compare exported element identifiers, position, angle, illumination, groups and the Display's authoritative state; no phantom Undo step or silently overwritten move is acceptable.
+3. Deliver an old authenticated Display `state` echo after the newer proposal, followed by a genuinely new Display update after convergence. The former must not roll the Controller back; the latter must be accepted. Confirm Undo/Redo and saved board integrity. A controlled relay fixture or network proxy is needed to reproduce the exact ordering; arbitrary Wi-Fi drops are not a deterministic substitute.
+4. Repeat after disconnect/reseed, browser backgrounding and orientation change; verify the history is cleared for a new peer and controls remain locked before the seed. Check responsiveness and diagnostic memory over ten minutes. Browser simulation does not establish historical Safari or live modern-peer compatibility.
+
+---
+
 ## Animated Remote Ripple physical acceptance (pending)
 
 1. On an actual older Safari iPad running Dilapidated Table Display with a modern Lighthouse Controller, record both published revisions, exact device/system/Safari versions, calibration and exported board. Arrange upright, flat, rotated and nested pyramids, wedges and blocks. A normal Ripple must expand along each **actual rotated footprint**, not a circle, by 16 mm every 2.25 seconds, with a fading white 1.6-logical-pixel stroke.
