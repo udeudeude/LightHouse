@@ -236,6 +236,10 @@
   if(frame.eventZoneRadiusMm!==undefined)payload.eventZoneRadiusMm=frame.eventZoneRadiusMm;
   if(frame.eventZoneProgress!==undefined)payload.eventZoneProgress=frame.eventZoneProgress;
   if(frame.eventZoneDismiss!==undefined)payload.eventZoneDismiss=frame.eventZoneDismiss;
+  if(frame.projectiles!==undefined)payload.projectiles=frame.projectiles;
+  if(frame.impacts!==undefined)payload.impacts=frame.impacts;
+  if(frame.sideGunAnglesDegrees!==undefined)payload.sideGunAnglesDegrees=frame.sideGunAnglesDegrees;
+  if(frame.sideGunAmmo!==undefined)payload.sideGunAmmo=frame.sideGunAmmo;
   session.sendApp(role==='controller'?'runtimeProposal':'runtime',payload).then(function(sent){
    if(active!==session||generation!==runtimeGeneration||attempt!==runtimeAttempt)return;
    runtimeInFlight=false;
