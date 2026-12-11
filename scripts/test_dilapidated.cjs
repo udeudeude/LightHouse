@@ -3722,4 +3722,30 @@ click('stopRicochet');
 assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,0);
 assert.equal(toyIntervals.size,0,'stopping ricochets releases timer');
 assert.equal(JSON.stringify(exported()),ricochetBaseline);
+// A real rotated polygon is a reflection surface, not just a circular hit
+// test. Place a large square directly in the first corner ball's trajectory.
+const dims=window.DilapidatedRemoteBoard.dimensions();
+toyFixture([Object.assign(manualPiece('ricochet-wall',2,false),{
+ x:28-dims.widthMm/2,y:20-dims.heightMm/2})]);
+const ricochetWallBaseline=JSON.stringify(exported());
+click('cornerRicochet');
+for(let i=0;i<4;i++)advanceToys(100);
+const reflected=window.DilapidatedRemoteBoard.cornerRicochetState();
+assert.ok(reflected.length>0&&reflected[0].velocityX<0,
+ 'rotated physical square wall must reflect incoming corner projectile');
+assert.equal(JSON.stringify(exported()),ricochetWallBaseline,
+ 'projectile collisions must never delete or move physical board pieces');
+click('stopRicochet');
+assert.equal(toyIntervals.size,0);
+assert.equal(JSON.stringify(exported()),ricochetWallBaseline);
+const ricochetNoWall={...ricochetEmpty,title:'Ricochet lifetime'};
+assert.equal(window.DilapidatedRemoteBoard.applyProposal(ricochetNoWall,'seed'),true);
+click('cornerRicochet');
+let ricochetTicks=0;
+while(window.DilapidatedRemoteBoard.cornerRicochetState().length&&
+ ricochetTicks++<400)advanceToys(100);
+assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,0,
+ 'four edge collisions eventually release each ball from the board');
+assert.equal(toyIntervals.size,0,
+ 'natural projectile expiration stops the animation ticker');
 console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspension, Canvas and saved-board safety.');
