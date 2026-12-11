@@ -522,7 +522,11 @@ function drawCornerRicochets(){
      if(hits[s[k].id])continue;
      dx=bx-s[k].x;dy=by-s[k].y;
      if(dx*dx+dy*dy>Math.pow(footprintRadius(s[k])+p.r,2))continue;
-     if(!pointInFootprint({x:bx,y:by},polygon(s[k])))continue;
+     // A shot is a physical disc, not a point: grazing the polygon edge
+     // by less than the 0.8 mm projectile radius must still register.
+     var impactPoint={x:bx,y:by},impactPolygon=polygon(s[k]);
+     if(!pointInFootprint(impactPoint,impactPolygon)&&
+        footprintEdgeDistanceSquared(impactPoint,impactPolygon)>p.r*p.r)continue;
      hits[s[k].id]=true;
      gunImpacts.push({x:p.x,y:p.y,endsAt:now+800});
      consumed=true;break;

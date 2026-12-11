@@ -3850,6 +3850,22 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
    [0,0,0,0]);
  assert.equal(exported().tableData.sideGunAmmo[0],0);
  assert.ok(!exported().tableData.activeToys.includes('sideGuns'));
+ // A projectile is a disc of radius 0.8 mm: a near-corner graze
+ // must hit, while a wider clearance must remain harmless. The
+ // 14.2875 mm upright footprint has 7.14375 mm half-edges.
+ for(const edge of [{offset:14.8,hit:true},{offset:16.7,hit:false}]){
+   const edgeTarget={...gunTarget,title:'Side Guns edge clearance '+edge.offset,
+     elements:[{...gunTarget.elements[0],id:'edge-'+edge.offset,
+       position:{xMm:20,yMm:20+edge.offset}}]};
+   assert.equal(window.DilapidatedRemoteBoard.applyProposal(edgeTarget,'seed'),true);
+   click('sideGuns');
+   touch0.ontouchstart({touches:[{clientX:38,clientY:38}],...stopTouch});
+   touch0.ontouchend({touches:[],...stopTouch});
+   for(let t=0;t<20;t++)advanceToys(100);
+   assert.equal(exported().elements.length,edge.hit?0:1,
+     'disc-versus-polygon '+edge.offset+' mm offset');
+   click('stopGuns');
+ }
  const gunSaved=exported();
  assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunSaved,'seed'),true);
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,false);

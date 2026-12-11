@@ -2377,10 +2377,13 @@ async function run(name,engine,origin){
       const ball=pixel();
       document.getElementById('stopGuns').click();
       const darkAgain=pixel();
-      return {seeded:true,dark:dark<15,lit:lit>40,
+      // The Random Event Zone test above intentionally leaves its faint
+      // 12-second circle active. A stopped gun restores that underlying
+      // Canvas scene, not necessarily pitch black pixels.
+      return {seeded:true,backgroundDim:dark<48,gunLit:lit>dark+24,
         ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
-        oneShot:fired.shots.length===1,ball:ball>175,
-        removed:darkAgain<15,
+        oneShot:fired.shots.length===1,ball:ball>dark+100,
+        restoredBackground:Math.abs(darkAgain-dark)<9,
         noUnexpectedElements:board.exportState().elements.length===0,
         gunLayerHidden:document.getElementById('gunLayer').style.display==='none'};
     });
