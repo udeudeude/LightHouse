@@ -1,3 +1,12 @@
+## Animated Remote Ripple physical acceptance (pending)
+
+1. On an actual older Safari iPad running Dilapidated Table Display with a modern Lighthouse Controller, record both published revisions, exact device/system/Safari versions, calibration and exported board. Arrange upright, flat, rotated and nested pyramids, wedges and blocks. A normal Ripple must expand along each **actual rotated footprint**, not a circle, by 16 mm every 2.25 seconds, with a fading white 1.6-logical-pixel stroke.
+2. Change to dim Ripple: verify a 10.4 mm expansion over the same 2.25-second cycle, lower brightness and one-logical-pixel stroke. Move, resize, rotate and tip pieces while the Ripple is active; compare to modern using the same physical ruler and calibration.
+3. Hide Table Display shapes while ripples run. All piece-dependent paths must disappear; show shapes to resume. Remove markers and disconnect, confirming the idle board stops repainting. Background Safari, rotate the device and reconnect, checking for ghost markers or lingering animation.
+4. Run a 50-piece board with multiple active markers for ten minutes on the oldest iPad. Record touch latency, diagnostics, frame gaps, temperature, any Safari tab reload, and export equality. Passing headless Chromium/WebKit tests does not constitute physical older-Safari certification.
+
+---
+
 ## One-way modern web calibration transfer (physical acceptance pending)
 
 1. On the same physical iPad and Safari browser, open modern Lighthouse and manually calibrate a 50 mm line against a physical ruler and the Large pyramid against a 25.4 mm square. Record the calibration and actual model/system/Safari versions. Ensure `lighthouse_calibration` is visible on the same origin; do not share unrelated cookies or Remote keys.
