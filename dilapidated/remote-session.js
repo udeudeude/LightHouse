@@ -192,6 +192,7 @@
   function close(){
    if(closed)return;
    closed=true;ready=false;peer=false;peerId=null;clearTimer();
+   transportGeneration++; // Ignore decryptions completing after explicit close.
    sending=Promise.resolve();receiving=Promise.resolve();
    queuedDecrypts=0;queuedCipherBytes=0;
    if(transport){var last=transport;transport=null;last.close();}
