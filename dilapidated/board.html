@@ -1066,9 +1066,12 @@ function hasVisibleRemoteRipples(){
   if(Object.prototype.hasOwnProperty.call(remoteRipples,id))return true;
  return false;
 }
+function hasLocalToyAnimation(){
+ return !!(toyLottery||toyPotato||toyRicochets.length||gunShots.length||gunImpacts.length||toyTimer||toySweepAt||toyBreathingAt||
+  toyNestCycleAt||toyRadarAt||toyHeartbeatAt||toyTriangleAt||toySquareAt||toyEntropy||toyFade||toyEventZone);
+}
 function hasToyAnimation(){
- return !!(hasVisibleRemoteRipples()||toyLottery||toyPotato||toyRicochets.length||gunShots.length||gunImpacts.length||toyTimer||toySweepAt||toyBreathingAt||
-  toyNestCycleAt||toyRadarAt||toyHeartbeatAt||toyTriangleAt||toySquareAt||toyEntropy||toyFade||toyEventZone||remoteRuntime&&
+ return !!(hasLocalToyAnimation()||hasVisibleRemoteRipples()||remoteRuntime&&
   (remoteRuntime.breathingActive||remoteRuntime.nestCycleActive||
    remoteRuntime.radarActive||remoteRuntime.heartbeatActive||
    remoteRuntime.triangleBounceActive||remoteRuntime.squareChaseActive));
@@ -1183,7 +1186,12 @@ if(toyFade){victim=toyPiece(toyFade.id);if(!victim){toyFade=null;}else if(now-to
 if(toyEntropy&&now-toyEntropyAt>=30000){toyEntropyAt=now;if(!toyLottery&&!toyFade&&s.length){victim=randomToyPiece(null);toyFade={id:victim.id,started:now};}}
 // Finishing Lottery or Turn Timer must repaint the board after removing the
 // effect. Otherwise the Canvas retains dimmed pieces or an expired border.
-refreshToys();if(lotteryWasActive||potatoWasActive||ricochetWasActive||gunWasActive||timerWasActive||eventWasActive||hasToyAnimation())draw();notifyLocalToyRuntime();if(hasToyAnimation())startToyTicker();else stopToyTicker();
+refreshToys();if(lotteryWasActive||potatoWasActive||ricochetWasActive||gunWasActive||timerWasActive||eventWasActive||hasToyAnimation())draw();
+// Remote-only animation and Ripple repainting must NEVER publish spurious
+// local runtime frames at 20 Hz. Only local toy activity (including its
+// final clearing frame) is authoritative for an outbound toy snapshot.
+if(hasLocalToyAnimation()||lotteryWasActive||potatoWasActive||ricochetWasActive||gunWasActive||timerWasActive||eventWasActive)notifyLocalToyRuntime();
+if(hasToyAnimation())startToyTicker();else stopToyTicker();
 }
 // Display and Controller may both have local toy clocks. A received
 // runtime projection must not replace the receiver's own visual progress.
