@@ -2653,6 +2653,59 @@ async function run(name,engine,origin){
     if(Object.values(eventPixels).some(value=>!value))
       throw Error('Chromium/WebKit Random Event Zone Canvas regression: '+
         JSON.stringify(eventPixels));
+    // Two genuine browser pages sharing one origin: an older foreground tab
+    // must never overwrite a board changed in another tab. Exercise WebKit's
+    // real storage notification path and the deliberate Load reconciliation.
+    await page.evaluate(()=>{
+      localStorage.removeItem('dilapidated-lighthouse-v1');
+      localStorage.removeItem('dilapidated-lighthouse-previous-v1');
+    });
+    await page.reload({waitUntil:'load'});
+    await page.evaluate(()=>document.getElementById('add').click());
+    const peerTab=await context.newPage();
+    peerTab.on('pageerror',error=>result.errors.push(String(error.message)));
+    try{
+      await peerTab.goto(origin+'/board.html',{waitUntil:'load',timeout:30000});
+      const rename=async(tab,title)=>tab.evaluate(name=>{
+        const original=window.prompt;
+        try{
+          window.prompt=()=>name;
+          document.getElementById('renameBoard').click();
+        }finally{window.prompt=original;}
+      },title);
+      await rename(page,'FIRST TAB SHARED');
+      const beforePeer=await peerTab.evaluate(()=>({
+        notice:document.getElementById('saveWarning').textContent,
+        locallyVisible:window.DilapidatedRemoteBoard.exportState().title
+      }));
+      if(!/Another tab changed/.test(beforePeer.notice)||
+        beforePeer.locallyVisible==='FIRST TAB SHARED')
+        throw Error('Real cross-tab change was not announced while preserving stale tab');
+      const previousCopy=await page.evaluate(()=>
+        localStorage.getItem('dilapidated-lighthouse-previous-v1'));
+      await rename(peerTab,'SECOND TAB UNSAVED');
+      const blocked=await peerTab.evaluate(()=>({
+        shared:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+        local:window.DilapidatedRemoteBoard.exportState().title,
+        notice:document.getElementById('saveWarning').textContent,
+        recovery:localStorage.getItem('dilapidated-lighthouse-previous-v1')
+      }));
+      if(blocked.shared!=='FIRST TAB SHARED'||blocked.local!=='SECOND TAB UNSAVED'||
+         blocked.recovery!==previousCopy||!/Another tab changed/.test(blocked.notice))
+        throw Error('WebKit/Chromium shared autosave was overwritten: '+JSON.stringify(blocked));
+      await peerTab.evaluate(()=>document.getElementById('load').click());
+      const reconciled=await peerTab.evaluate(()=>({
+        visible:window.DilapidatedRemoteBoard.exportState().title,
+        warning:document.getElementById('saveWarning').style.display
+      }));
+      if(reconciled.visible!=='FIRST TAB SHARED'||reconciled.warning!=='none')
+        throw Error('Explicit cross-tab reconciliation failed: '+JSON.stringify(reconciled));
+      await rename(peerTab,'SECOND TAB RECONCILED');
+      const finalShared=await page.evaluate(()=>JSON.parse(
+        localStorage.getItem('dilapidated-lighthouse-v1')).title);
+      if(finalShared!=='SECOND TAB RECONCILED')
+        throw Error('Normal autosave did not resume after explicit reconciliation');
+    }finally{await peerTab.close();}
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
