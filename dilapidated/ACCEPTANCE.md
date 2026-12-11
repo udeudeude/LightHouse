@@ -540,3 +540,14 @@ On a genuine older Safari iPad, import a board with three solid, upright pyramid
 3. Start moving a pyramid with one finger, then interrupt it with a third finger, a three-finger system gesture, or a touch interruption. The unfinished movement must revert to its exact starting position, must not overwrite autosave, and must not add an Undo entry. Start a new legitimate movement immediately afterward; it must work.
 4. Start a two-finger rotation; lift one finger, leave the other down, then replace the lifted finger with a different one. The entire unfinished rotation must revert. Releasing the final finger should not recommit it. Repeat after temporarily backgrounding Safari.
 5. Reverse the order in which two fingers make contact, then rotate the same physical piece, including while another pyramid was previously selected. The touched piece alone must rotate. Test Undo, Redo and reload, recording any duplicate movement or unintended edit. Automated simulated TouchList reordering is **not** proof of behavior on historical Safari hardware.
+
+
+---
+
+## Remote relay: suspended Safari Blob-read watchdog (physical device pending)
+
+1. Record actual iPad model, operating system and Safari version, visible `dilapidated/revision.txt` revision, other peer's edition/revision, and connection type. Keep a disposable board exported outside the browser first.
+2. Connect older Safari as **Table Display** and a second device as **Controller**, then reverse the roles in a separate session. Make a small edit on the Controller and verify the Display acknowledges it. Check that the Display's board, not the Controller's stale copy, is authoritative after reconnect.
+3. With a session paired, switch away from Safari, lock the tablet for at least 30 seconds, then resume. Repeat while the Controller has changed the board. If suspended asynchronous FileReader stalls, the lightweight relay should retire its socket rather than remain indefinitely paired with frozen messages; it should then reconnect and request a fresh authoritative Display seed. The 15-second deadline only advances while Safari timers actually run, so measure from resumption as well as from suspension.
+4. After reconnection, verify exactly one authoritative board state on both devices and that pending Controller edits do not reappear from the old session. Make a fresh move and Undo, check both peers, then export both boards and compare piece count, identifiers and physical coordinates. Record any conflict, repeated edit, status message or failed reconnect.
+5. Repeat on weak or interrupted Wi-Fi, and during a ten-minute connected session. Note Safari reloads, unresponsive controls, unexpected network traffic, memory warnings and battery impact. A successful desktop regression does **not** establish actual older-Safari compatibility. No physical pass is recorded until this procedure is performed.
