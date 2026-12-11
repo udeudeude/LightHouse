@@ -184,6 +184,35 @@ async function run(name,engine,origin){
     if(!remoteSmoke.adapter||!remoteSmoke.ui||!remoteSmoke.title||
       !/six-character pairing code|needs Web Crypto/i.test(remoteSmoke.status))
       throw Error('Encrypted Remote Table Display modules or pairing feedback did not initialize');
+    // A modern Lighthouse Controller sends wireDie snapshots rather than
+    // the lightweight diceFaces array. Both should render as distinct
+    // read-only groups on the actual browser Canvas page.
+    const wireDice=await page.evaluate(()=>{
+      const adapter=window.DilapidatedRemoteBoard;
+      const before=JSON.stringify(adapter.exportState());
+      try{
+        adapter.setRemotePaired(true,'display',false);
+        const applied=adapter.applyRuntime({
+          activeToys:['wireDie'],diceBubbleCount:2,
+          dice:{selectedIds:['standard#1','d20#2'],
+                faces:{'standard#1':5,'d20#2':19}},
+          secondDice:{selectedIds:['color#1'],faces:{'color#1':1}}
+        });
+        const groups=[...document.querySelectorAll('#remoteDiceFaces .remote-dice-group')];
+        return {applied,groups:groups.map(node=>[...node.children].map(c=>c.textContent)),
+          visible:document.getElementById('remoteDiceBubble').style.display==='block',
+          unchanged:JSON.stringify(adapter.exportState())===before};
+      }finally{
+        adapter.setRemotePaired(false);
+        adapter.clearRemoteRuntime();
+      }
+    });
+    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||
+       wireDice.groups.length!==2||
+       wireDice.groups[0].join('|')!=='6|20'||
+       wireDice.groups[1].join('|')!=='♥')
+      throw Error('Modern Controller Dice Bubble did not mirror on old table: '+
+        JSON.stringify(wireDice));
     // Exercise an invalid legacy group through the real import menu on both
     // browsers, without relying on the Node mock or native dialog handling.
     const invalidLegacyGroup=await page.evaluate(()=>{

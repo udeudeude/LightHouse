@@ -84,24 +84,93 @@
     }
     return parsed;
   }
+  // Modern Lighthouse sends arcade dice snapshots, rather than the compact
+  // lightweight {kinds, results} form. Project up to two distinct modern
+  // bubbles without importing their state into local dice or board files.
+  function validateModernRemote(runtime){
+    if(!runtime||Object.prototype.toString.call(runtime)!=='[object Object]'||
+       (runtime.diceBubbleCount!==1&&runtime.diceBubbleCount!==2&&runtime.diceBubbleCount!==3))
+      return false;
+    function unpack(snapshot){
+      if(!snapshot||Object.prototype.toString.call(snapshot)!=='[object Object]'||
+         Object.prototype.toString.call(snapshot.selectedIds)!=='[object Array]'||
+         snapshot.selectedIds.length<1||snapshot.selectedIds.length>3||
+         !snapshot.faces||Object.prototype.toString.call(snapshot.faces)!=='[object Object]')
+        return false;
+      var kinds=[],results=[],seen=Object.create(null);
+      for(var j=0;j<snapshot.selectedIds.length;j++){
+        var id=snapshot.selectedIds[j];
+        if(typeof id!=='string'||!id||id.length>100||seen[id])return false;
+        seen[id]=true;
+        var kind=id.split('#')[0];
+        if(kind.indexOf('standard-')===0)kind='standard';
+        if(kind.indexOf('lightning-')===0)kind='lightning';
+        if(!Object.prototype.hasOwnProperty.call(byKind,kind))return false;
+        var face=Object.prototype.hasOwnProperty.call(snapshot.faces,id)?
+          snapshot.faces[id]:0;
+        if(typeof face!=='number'||!isFinite(face)||face%1!==0||
+           face<0||face>=byKind[kind][2])return false;
+        kinds.push(kind);results.push(face);
+      }
+      return {kinds:kinds,results:results};
+    }
+    var count=runtime.diceBubbleCount,bubbles=[],first,second;
+    if(count===1||count===2){
+      first=unpack(runtime.dice);
+      if(!first)return false;
+      bubbles.push(first);
+    }
+    if(count===2||count===3){
+      second=unpack(runtime.secondDice);
+      if(!second)return false;
+      bubbles.push(second);
+    }
+    return {bubbles:bubbles};
+  }
   function clearRemote(){
     if(remoteBox)remoteBox.style.display='none';
     if(remoteFaces)while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
   }
+  function remoteFace(kind,face){
+    var node=document.createElement('div');
+    node.className=faceClass(kind);
+    node.textContent=format(kind,face);
+    node.title=byKind[kind][1];
+    if(kind==='color'){
+      var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
+      node.style.backgroundColor='#f2f2f2';node.style.color=colors[face];
+    }
+    return node;
+  }
   function applyRemote(state){
-    var parsed=validateRemote(state);
-    if(!parsed||!remoteBox||!remoteFaces)return false;
-    while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
-    for(var i=0;i<parsed.kinds.length;i++){
-      var kind=parsed.kinds[i],face=parsed.results[i],node=document.createElement('div');
-      node.className=faceClass(kind);
-      node.textContent=format(kind,face);
-      node.title=byKind[kind][1];
-      if(kind==='color'){
-        var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
-        node.style.backgroundColor='#f2f2f2';node.style.color=colors[face];
+    var isModern=!!(state&&state.bubbles),parsed,groups=[],i,j,box,heading;
+    if(isModern){
+      if(Object.prototype.toString.call(state.bubbles)!=='[object Array]'||
+         state.bubbles.length<1||state.bubbles.length>2)return false;
+      for(i=0;i<state.bubbles.length;i++){
+        parsed=validateRemote(state.bubbles[i]);
+        if(!parsed)return false;
+        groups.push(parsed);
       }
-      remoteFaces.appendChild(node);
+    }else{
+      parsed=validateRemote(state);
+      if(!parsed)return false;
+      groups.push(parsed);
+    }
+    if(!remoteBox||!remoteFaces)return false;
+    while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
+    for(i=0;i<groups.length;i++){
+      // Retain the compact lightweight projection's original DOM semantics;
+      // distinguish modern Bubble 1 and Bubble 2 when both are projected.
+      if(isModern){
+        box=document.createElement('div');box.className='remote-dice-group';
+        heading=document.createElement('div');heading.className='remote-dice-label';
+        heading.textContent=state.bubbles.length===1?'Dice Bubble':'Bubble '+(i+1);
+        remoteFaces.appendChild(heading);
+      }else box=remoteFaces;
+      for(j=0;j<groups[i].kinds.length;j++)
+        box.appendChild(remoteFace(groups[i].kinds[j],groups[i].results[j]));
+      if(isModern)remoteFaces.appendChild(box);
     }
     remoteBox.style.display='block';
     return true;
@@ -316,5 +385,5 @@
   toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
   render();if(visible)place();
   window.DilapidatedDiceBubble={localRuntimeState:localRuntimeState,
-    validateRemote:validateRemote,applyRemote:applyRemote,clearRemote:clearRemote};
+    validateRemote:validateRemote,validateModernRemote:validateModernRemote,applyRemote:applyRemote,clearRemote:clearRemote};
 })();
