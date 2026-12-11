@@ -108,21 +108,6 @@ finishRead();
 assert.equal(pendingReads.length,1,'second Blob read starts only after first');
 finishRead();
 assert.deepEqual(messages.slice(-2),['Blob_Third','Blob_Fourth']);
-receivedBlob(encryptedFrame('Unreadable'));
-socket.receive(encryptedFrame('After_Error'));
-finishRead(true);
-assert.equal(states.at(-1),'unreadable message');
-assert.equal(messages.at(-1),'After_Error',
- 'unreadable Blob does not block subsequent authenticated packets');
-receivedBlob(encryptedFrame('Aborted'));
-socket.receive(encryptedFrame('After_Abort'));
-assert.equal(pendingReads.length,1);
-const aborted=pendingReads.shift();
-aborted.reader.onabort();
-assert.equal(states.at(-1),'unreadable message');
-assert.equal(messages.at(-1),'After_Abort',
- 'an aborted FileReader must release its queue and deliver subsequent frames');
-
 for(const fn of timers.values())fn();
 assert.deepEqual(socket.sent.at(-1),Buffer.from([0xC0,0]),'keepalive PINGREQ');
 assert.equal(timeouts.size,1,'PINGREQ starts a response deadline');
@@ -213,4 +198,73 @@ for(const malformed of [[0x30,0x05,0x00],[0x30,0x80,0x80,0x80,0x80,0x00]]){
  assert.equal(timers.size,0,'malformed framing clears keepalive timer');
  assert.equal(timeouts.size,0,'malformed framing clears handshake deadline');
 }
-console.log('Dilapidated Remote MQTT: handshake, framing, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
+// Safari may never complete a FileReader after backgrounding a tab. MQTT
+// keepalive can still succeed in that state, so the Blob itself needs a
+// deadline. Retire the connection rather than silently dropping a board seed.
+const stuck=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
+const stuckSocket=sentSockets.at(-1);
+stuckSocket.open();
+stuckSocket.receive([0x20,0x02,0,0]);
+stuckSocket.receive([0x90,0x03,0,1,1]);
+assert.equal(stuck.connected(),true);
+const unread=encryptedFrame('Stalled_Seed');
+stuckSocket.onmessage({data:{size:unread.length,bytes:Array.from(unread)}});
+const heldReader=pendingReads.at(-1).reader;
+assert.equal(timeouts.size,1,'one stalled Blob reader has a deadline');
+const pendingWatchdog=Array.from(timeouts.entries())[0];
+timeouts.delete(pendingWatchdog[0]);pendingWatchdog[1]();
+assert.equal(stuck.connected(),false,'stalled Safari Blob read must retire authority');
+assert.equal(stuckSocket.readyState,3,'timed-out reader closes the socket');
+assert.equal(states.at(-1),'network error','session must be told to re-pair and re-seed');
+assert.equal(heldReader.onload,null,'closed socket detaches an obsolete Blob callback');
+assert.equal(heldReader.onerror,null,'closed socket detaches an obsolete error callback');
+assert.equal(timers.size,0,'watchdog failure clears keepalive');
+assert.equal(timeouts.size,0,'watchdog failure clears all deadlines');
+
+const promptlyRead=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
+const promptSocket=sentSockets.at(-1);
+promptSocket.open();
+promptSocket.receive([0x20,0x02,0,0]);
+promptSocket.receive([0x90,0x03,0,1,1]);
+assert.equal(promptlyRead.connected(),true,'prompt fixture must be fully subscribed');
+const quick=encryptedFrame('Prompt_Seed');
+promptSocket.onmessage({data:{size:quick.length,bytes:Array.from(quick)}});
+const completed=pendingReads.pop();
+assert.ok(completed,'prompt fixture must create a FileReader');
+assert.deepEqual(completed.blob.bytes,Array.from(quick),'prompt fixture must read its own packet');
+assert.equal(typeof completed.reader.onload,'function','prompt reader must remain live');
+completed.reader.result=Uint8Array.from(completed.blob.bytes).buffer;
+completed.reader.onload();
+assert.equal(states.at(-1),'connected','normal Blob delivery must keep the socket connected');
+assert.equal(timeouts.size,0,'completed FileReader clears its own watchdog');
+assert.equal(messages.at(-1),'Prompt_Seed','valid Blob delivers normally');
+promptlyRead.close();
+assert.equal(timeouts.size,0,'explicit close leaves no Blob deadlines');
+assert.equal(timers.size,0,'explicit close leaves no keepalive');
+
+// A read error/abort is not a harmless malformed packet: dropping it might
+// drop the sole authoritative seed or board edit. Require a fresh handshake.
+for(const event of ['onerror','onabort']){
+ const interrupted=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
+ const interruptedSocket=sentSockets.at(-1);
+ interruptedSocket.open();
+ interruptedSocket.receive([0x20,0x02,0,0]);
+ interruptedSocket.receive([0x90,0x03,0,1,1]);
+ assert.equal(interrupted.connected(),true);
+ const lost=encryptedFrame('Unreadable_Seed');
+ interruptedSocket.onmessage({data:{size:lost.length,bytes:Array.from(lost)}});
+ const held=pendingReads.pop();
+ const deliveredBefore=messages.length;
+ interruptedSocket.receive(encryptedFrame('Later_Update'));
+ assert.equal(messages.length,deliveredBefore,'subsequent frames wait for pending Blob');
+ held.reader[event]();
+ assert.equal(interrupted.connected(),false,event+' must revoke stream authority');
+ assert.equal(interruptedSocket.readyState,3,event+' must retire the socket');
+ assert.equal(states.at(-1),'network error',event+' must force re-pair');
+ assert.equal(held.reader.onload,null,'failed reader callback must be detached');
+ assert.equal(messages.length,deliveredBefore,'out-of-order buffered edits must not leak');
+ assert.equal(timers.size,0,'failure clears keepalive');
+ assert.equal(timeouts.size,0,'failure clears read watchdog');
+}
+
+console.log('Dilapidated Remote MQTT: handshake, framing, ordered Blob reads, interrupted-reader re-pair, stalled-reader recovery and liveness deadlines passed.');
