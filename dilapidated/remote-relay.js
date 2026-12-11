@@ -144,6 +144,7 @@
   function finishBlobRead(reader){
    if(readDeadline!==null){root.clearTimeout(readDeadline);readDeadline=null;}
    if(activeReader===reader)activeReader=null;
+   reader.onload=null;reader.onerror=null;reader.onabort=null;
    readingBlob=false;
   }
   function stopBlobRead(){
@@ -178,7 +179,10 @@
      };
      reader.onerror=function(){
       finishBlobRead(reader);
-      if(!closed){bufferedBytes-=next.size;status('unreadable message');drainIncoming();}
+      // A failed read can discard a Display seed or the sole copy of a
+      // change. Force a fresh authenticated handshake instead of skipping
+      // a ciphertext frame and continuing from an inconsistent board.
+      fail('network error');
      };
      // Safari can abort a pending Blob read during memory pressure or page
      // suspension. Treat it as an unreadable frame and advance the queue.
@@ -188,7 +192,7 @@
       fail('network error');
      },15000);
      try{reader.readAsArrayBuffer(data);}
-     catch(e){finishBlobRead(reader);bufferedBytes-=next.size;status('invalid packet');continue;}
+     catch(e){finishBlobRead(reader);fail('network error');return;}
      return;
     }
     bufferedBytes-=next.size;
