@@ -1,3 +1,13 @@
+## Modern/Lightweight Remote: projectiles and Side Guns (not yet performed)
+
+1. Pair a modern Lighthouse Controller with Dilapidated Table Display on two physical devices. Record exact published revisions, Safari/system versions and ruler calibration. Fire modern Side Guns from each corner: compare directions, five-round magazines, 0.8 mm shots and 800 ms impact rings. The Display must not delete shapes independently from *runtime* packets; authoritative board updates should still delete hit pieces once.
+2. Launch Corner Ricochet on modern Controller: four 2.1 mm balls should appear on lightweight Display even without a persistent toy marker in `activeToys`. Compare positions after edge and rotated-polygon reflections and while rotating the screen.
+3. Reverse roles: fire Side Guns and ricochets from lightweight Controller and check the modern Display receives positions, velocities, impacts and saved magazines/angles. Interrupt or disconnect mid-flight and confirm no stale overlays, duplicate deletions, or new Undo steps.
+4. Hide Display pyramids while a peer broadcasts impacts. Projectile and impact *Canvas visuals* must disappear and return with visibility. This is visual privacy only; encrypted runtime frames still contain coordinates. Reject packets with 57 bullets, 41 impacts, invalid ammunition and nonfinite positions without changing the last valid frame.
+5. Fire fifty times and run mixed toys for twenty minutes on the oldest physical iPad. Record touch delay, physical alignment, memory pressure, screen redraw intervals and any Safari reloads. Desktop WebKit does not certify real-device compatibility.
+
+---
+
 ## Side Guns: physical ruler, drag-to-aim, impact and Safari acceptance (not performed)
 
 1. Record both iPad models, system and Safari versions, current deployed revision, orientation and ruler calibration. Export a board backup. Open Side Guns and verify **four physical corners**, 132 logical-pixel aiming regions, visible five-round ammunition dots on each gun, 18-pixel top inset and 68-pixel bottom inset. Compare with modern Lighthouse. Check that menu access remains possible while armed, especially the upper-left gun.
