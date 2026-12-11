@@ -1,3 +1,11 @@
+## December 10, 2026: #179 browser failure isolated and corrected (feature branch)
+
+- [x] Fresh [#179 run 48697338402](https://github.com/udeudeude/LightHouse/actions/runs/48697338402) passed JavaScript/Flutter, historical HTML, Android, and iOS, but Chromium/WebKit failed gun paint assertions again: background intensity was already bright, so relative-brightness tests were insufficient. The Event Zone test preceding Side Guns starts a **12-second white circular outline** centered at (12, 12) mm, radius 12 mm; depending on calibrated pixels per millimeter, its arc crosses the gun's exact (18,18) Canvas sample. This is an **independent, still-running toy**, not a stopped Side Guns remnant.
+- [x] Moved the Random Event Zone browser test to the **end** of the sequence, after gun pixel/impact/Undo tests, so its persistent overlay cannot contaminate Side Guns measurements. Restored strict gun black/white/black pixel assertions in both Chromium and WebKit; preserved Event Zone's own actual Canvas checks. Source and persisted-board behavior are unaffected.
+- [ ] Re-run all exact-head checks before merging. The earlier successful mobile builds were for the previous commit, not proof of this new head. Older physical Safari and modern Remote parity remain unverified.
+
+---
+
 ## December 10, 2026: Side Guns real-pixel regression and exact modern collision parity (feature branch)
 
 - [x] Inspected failing current-head [#179 browser checks, run 48690520790](https://github.com/udeudeude/LightHouse/actions/runs/48690520790). Both Chromium and WebKit failed the `dark` and `removed` expectations only; the projectile, drawing, ammunition, mouse input and cleanup checks passed. The preceding Random Event Zone test deliberately leaves its 12-second faint filled circle active, so black-background expectations were incorrect. The test now verifies restored *underlying Canvas intensity* rather than requiring literal black, without suppressing active toys or weakening the gun brightness checks.
