@@ -103,6 +103,48 @@ assert.equal(t.nodes.remoteDiceFaces.children[1].textContent,'20',
 assert.equal(JSON.stringify(t.saved()),beforeProjection,
  'remote dice cannot alter local saved dice');
 assert.equal(t.notifications,priorCount,'remote projection cannot echo as a local change');
+// Modern Lighthouse's wireDie runtime uses instance IDs and can display
+// two independent bubbles. Convert both without changing local dice.
+const modernWire={
+ diceBubbleCount:2,
+ dice:{selectedIds:['standard#1','d20#2'],faces:{'standard#1':5,'d20#2':19}},
+ secondDice:{selectedIds:['color#1'],faces:{'color#1':1}}
+};
+const translated=t.remote.validateModernRemote(modernWire);
+assert.deepEqual(JSON.parse(JSON.stringify(translated)),{bubbles:[
+ {kinds:['standard','d20'],results:[5,19]},
+ {kinds:['color'],results:[1]}
+]});
+const secondOnly=t.remote.validateModernRemote({
+ diceBubbleCount:3,secondDice:modernWire.secondDice
+});
+assert.deepEqual(JSON.parse(JSON.stringify(secondOnly)),{
+ bubbles:[{kinds:['color'],results:[1]}]
+},'modern second-only mode must not silently display the first bubble');
+assert.equal(t.remote.applyRemote(translated),true);
+assert.equal(t.nodes.remoteDiceFaces.children.length,4);
+assert.equal(t.nodes.remoteDiceFaces.children[0].textContent,'Bubble 1');
+assert.equal(t.nodes.remoteDiceFaces.children[1].children.length,2);
+assert.equal(t.nodes.remoteDiceFaces.children[1].children[0].textContent,'6');
+assert.equal(t.nodes.remoteDiceFaces.children[1].children[1].textContent,'20');
+assert.equal(t.nodes.remoteDiceFaces.children[2].textContent,'Bubble 2');
+assert.equal(t.nodes.remoteDiceFaces.children[3].children[0].textContent,'♥');
+assert.equal(t.remote.validateModernRemote({
+ diceBubbleCount:1,dice:{selectedIds:['d20#1'],faces:{'d20#1':20}}
+}),false,'invalid modern face must never be shown');
+assert.equal(t.remote.validateModernRemote({
+ diceBubbleCount:1,dice:{selectedIds:['unknown#1'],faces:{'unknown#1':0}}
+}),false);
+assert.equal(t.remote.validateModernRemote({
+ diceBubbleCount:2,dice:modernWire.dice
+}),false,'missing second bubble must not produce a partial projection');
+assert.equal(t.remote.validateModernRemote({
+ diceBubbleCount:1,dice:{selectedIds:['d4#1','d4#1'],faces:{'d4#1':0}}
+}),false,'duplicate instance names must be rejected');
+assert.equal(JSON.stringify(t.saved()),beforeProjection,
+ 'modern Remote dice cannot mutate local stored dice');
+assert.equal(t.notifications,priorCount,
+ 'modern Remote dice cannot echo a local outbound update');
 t.remote.clearRemote();
 assert.equal(t.nodes.remoteDiceBubble.style.display,'none');
 assert.equal(t.nodes.remoteDiceFaces.children.length,0);

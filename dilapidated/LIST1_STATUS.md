@@ -35,7 +35,12 @@
 
 Branch `feature/dilapidated-display-parity` implements M08's actual sharp/rounded triangular Canvas apex toggle, stores modern-compatible `tableData.sharpTriangleTips` in exported boards, and exposes truthful Safari brightness, orientation and full-screen guidance. Deterministic rendering/Undo tests and Chromium/WebKit Display-menu tests are added. M08 remains OPEN until the change is tested, merged, published, and visually reviewed; H01 requires real-device observation.
 
+## Modern Dice Bubble Remote interoperability (unmerged)
+
+Branch `feature/dilapidated-modern-dice-remote` addresses the concrete M06 failure where the older Table Display cannot show modern Controller Dice Bubble rolls. It accepts modern `wireDie` snapshots with both optional bubbles, renders each visible result read-only, and adds bounded validation and browser/Node tests. Existing lightweight-to-lightweight dice projection remains unchanged. Full toy animation parity and physical old-iPad observation remain open; no parity gap is closed by this unmerged branch.
+
 Status conventions: **resolved** means merged and evidenced; **previously verified** is not proof of the latest deployment; **partial** is neither complete nor certified; **pending hardware** cannot be checked off by simulation.
+
 
 ## Saved-board file workflow candidate (PR #201, not yet shipped)
 

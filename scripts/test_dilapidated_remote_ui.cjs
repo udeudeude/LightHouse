@@ -134,6 +134,12 @@ async function main(){
  assert.equal(messages.at(-1).payload.origin,session.clientId);
  assert.equal(messages.at(-1).payload.turnTimerProgress,.82);
  assert.equal(messages.at(-1).payload.redSweepY,.26);
+ // Appearance is shared as an ephemeral runtime attribute, not as a board edit.
+ localToyFrame.roundedTriangleTips=false;
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.equal(messages.at(-1).payload.roundedTriangleTips,false,
+  'modern peers must receive the lightweight tablet sharp-tip preference');
  assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
   'Display toy visual announcements do not edit the board');
  nextSendFails=true;

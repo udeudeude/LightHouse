@@ -266,6 +266,7 @@
   if(frame.constellationElementIds!==undefined)payload.constellationElementIds=frame.constellationElementIds;
    if(frame.ghostTrails!==undefined)payload.ghostTrails=frame.ghostTrails;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
+  if(frame.roundedTriangleTips!==undefined)payload.roundedTriangleTips=frame.roundedTriangleTips;
   if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
   if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;
   if(frame.heartbeatElapsedMs!==undefined)payload.heartbeatElapsedMs=frame.heartbeatElapsedMs;
