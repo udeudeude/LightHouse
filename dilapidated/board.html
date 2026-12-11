@@ -412,6 +412,7 @@ function drawCornerRicochets(){
   tableData.sideGunAmmo=gunAmmo.slice(0);
   save();
   if(remoteBoardChange&&!remoteApplying)remoteBoardChange();
+  notifyLocalToyRuntime();
  }
  function restoreGuns(){
   var angles=tableData.sideGunAnglesDegrees,ammo=tableData.sideGunAmmo,i;
@@ -543,37 +544,53 @@ function drawCornerRicochets(){
   gunImpacts=gunImpacts.filter(function(p){return p.endsAt>now;}).slice(-40);
   if(!gunShots.length&&!gunImpacts.length)gunShotAt=0;
  }
- function drawSideGuns(){
-  var i,j,p,cx,cy,angle,dx,dy,nx,ny,center;
-  if(!remoteShapesVisible)return;
-  if(gunActive){
-   g.save();g.fillStyle='rgba(255,255,255,.34)';
-   g.strokeStyle='rgba(255,255,255,.60)';g.lineWidth=4;
-   for(i=0;i<4;i++){
-    center=gunCenter(i);cx=center.x;cy=center.y;
-    angle=gunAngles[i]*Math.PI/180;
-    dx=Math.cos(angle);dy=Math.sin(angle);nx=-dy;ny=dx;
-    g.beginPath();g.moveTo(cx+nx*6.4,cy+ny*6.4);
-    g.lineTo(cx-nx*6.4,cy-ny*6.4);
-    g.lineTo(cx+dx*14-nx*4.2,cy+dy*14-ny*4.2);
-    g.lineTo(cx+dx*14+nx*4.2,cy+dy*14+ny*4.2);
-    g.closePath();g.fill();
-    g.beginPath();g.moveTo(cx+dx*10,cy+dy*10);
-    g.lineTo(cx+dx*26,cy+dy*26);g.stroke();
-    g.fillStyle='rgba(255,255,255,.68)';
-    for(j=0;j<gunAmmo[i];j++){
-     g.beginPath();g.arc(cx+(i%2?-1:1)*(10+j*6.2),
-      cy+(i>=2?11:-11),2.15,0,Math.PI*2);g.fill();
-    }
-    g.fillStyle='rgba(255,255,255,.34)';
+ function drawGunBodies(angles,ammo,opacity){
+  var i,j,cx,cy,angle,dx,dy,nx,ny,center;
+  g.save();g.globalAlpha*=opacity;
+  g.fillStyle='rgba(255,255,255,.34)';
+  g.strokeStyle='rgba(255,255,255,.60)';g.lineWidth=4;
+  for(i=0;i<4;i++){
+   center=gunCenter(i);cx=center.x;cy=center.y;
+   angle=angles[i]*Math.PI/180;
+   dx=Math.cos(angle);dy=Math.sin(angle);nx=-dy;ny=dx;
+   g.beginPath();g.moveTo(cx+nx*6.4,cy+ny*6.4);
+   g.lineTo(cx-nx*6.4,cy-ny*6.4);
+   g.lineTo(cx+dx*14-nx*4.2,cy+dy*14-ny*4.2);
+   g.lineTo(cx+dx*14+nx*4.2,cy+dy*14+ny*4.2);
+   g.closePath();g.fill();
+   g.beginPath();g.moveTo(cx+dx*10,cy+dy*10);
+   g.lineTo(cx+dx*26,cy+dy*26);g.stroke();
+   g.fillStyle='rgba(255,255,255,.68)';
+   for(j=0;j<ammo[i];j++){
+    g.beginPath();g.arc(cx+(i%2?-1:1)*(10+j*6.2),
+     cy+(i>=2?11:-11),2.15,0,Math.PI*2);g.fill();
    }
-   g.restore();
+   g.fillStyle='rgba(255,255,255,.34)';
   }
+  g.restore();
+ }
+ function drawSideGuns(){
+  var i,p,remote=remoteRuntime;
+  // Hide projected impacts when the Display hides shapes. This only
+  // hides Canvas imagery, not the authenticated wire payload.
+  if(!remoteShapesVisible)return;
+  if(gunActive)drawGunBodies(gunAngles,gunAmmo,1);
+  if(remote&&remote.sideGunsActive)
+   drawGunBodies(remote.sideGunAngles,remote.sideGunAmmo,.65);
   if(gunShots.length){
    g.save();g.fillStyle='rgba(255,255,255,.88)';
    for(i=0;i<gunShots.length;i++){
     p=gunShots[i];g.beginPath();g.arc(p.x*ppm,p.y*ppm,
-      Math.max(1.4,p.r*ppm),0,Math.PI*2);g.fill();
+     Math.max(1.4,p.r*ppm),0,Math.PI*2);g.fill();
+   }
+   g.restore();
+  }
+  if(remote&&remote.projectiles.length){
+   g.save();g.fillStyle='rgba(255,255,255,.70)';
+   for(i=0;i<remote.projectiles.length;i++){
+    p=remote.projectiles[i];g.beginPath();
+    g.arc(p.position.xMm*ppm,p.position.yMm*ppm,
+     Math.max(1.4,p.radiusMm*ppm),0,Math.PI*2);g.fill();
    }
    g.restore();
   }
@@ -583,6 +600,16 @@ function drawCornerRicochets(){
     p=gunImpacts[i];var fraction=Math.max(0,(p.endsAt-toyNow())/800);
     g.strokeStyle='rgba(255,255,255,'+(fraction*.7)+')';
     g.beginPath();g.arc(p.x*ppm,p.y*ppm,3+(1-fraction)*9,0,Math.PI*2);g.stroke();
+   }
+   g.restore();
+  }
+  if(remote&&remote.impacts.length){
+   g.save();g.lineWidth=1.3;
+   for(i=0;i<remote.impacts.length;i++){
+    p=remote.impacts[i];var remaining=Math.max(0,Math.min(1,p.lifeSeconds/.8));
+    g.strokeStyle='rgba(255,255,255,'+(remaining*.48)+')';
+    g.beginPath();g.arc(p.position.xMm*ppm,p.position.yMm*ppm,
+     3+(1-remaining)*9,0,Math.PI*2);g.stroke();
    }
    g.restore();
   }
@@ -598,7 +625,7 @@ function cornerRicochetState(){
   velocityX:p.vx,velocityY:p.vy,edgeHits:p.hits,escaping:p.escaping};});
 }
 function localRuntimeState(){
- var now=toyNow(),toys=[],frame={activeToys:toys},duration,position;
+ var now=toyNow(),toys=[],frame={activeToys:toys},duration,position,i,p;
  if(toyTimer){
   duration=toyTimer.seconds*1000;
   toys.push('turnTimer');
@@ -620,6 +647,30 @@ function localRuntimeState(){
   frame.constellationElementIds=constellationIds;}
  if(toyPotato){toys.push('hotPotato');frame.hotPotatoChoiceId=toyPotato.choice;
   frame.hotPotatoPreviousId=toyPotato.previous;}
+ if(gunActive){toys.push('sideGuns');frame.sideGunAnglesDegrees=gunAngles.slice(0);
+  frame.sideGunAmmo=gunAmmo.slice(0);}
+ // Modern runtime frames carry ricochets even with an empty activeToys list.
+ if(toyRicochets.length||gunShots.length){
+  frame.projectiles=[];
+  for(i=0;i<toyRicochets.length;i++){
+   p=toyRicochets[i];
+   frame.projectiles.push({position:{xMm:p.x,yMm:p.y},
+    velocity:{xMm:p.vx,yMm:p.vy},radiusMm:p.r,
+    ricochet:true,edgeHits:p.hits,escaping:!!p.escaping});
+  }
+  for(i=0;i<gunShots.length;i++){
+   p=gunShots[i];frame.projectiles.push({position:{xMm:p.x,yMm:p.y},
+    velocity:{xMm:p.vx,yMm:p.vy},radiusMm:p.r,
+    ricochet:false,edgeHits:0,escaping:false});
+  }
+ }
+ if(gunImpacts.length){
+  frame.impacts=[];
+  for(i=0;i<gunImpacts.length;i++){
+   p=gunImpacts[i];frame.impacts.push({position:{xMm:p.x,yMm:p.y},
+    lifeSeconds:Math.max(0,Math.min(.8,(p.endsAt-now)/1000))});
+  }
+ }
  var localZone=randomEventFrame(now,toyEventZone);
  if(localZone){toys.push('eventZone');frame.eventZoneCenter=localZone.center;
   frame.eventZoneRadiusMm=localZone.radiusMm;
@@ -650,7 +701,7 @@ function applyRemoteRuntime(payload){
  if(!remotePaired||!payload||Object.prototype.toString.call(payload)!=='[object Object]'||
     Object.prototype.toString.call(payload.activeToys)!=='[object Array]'||
     payload.activeToys.length>50)return false;
- var timer=false,sweep=false,lottery=false,potato=false,dice=false,breathing=false,nestCycle=false,radar=false,heartbeat=false,triangleBounce=false,squareChase=false,eventZone=false,constellation=false,ghost=false;
+ var timer=false,sweep=false,lottery=false,potato=false,dice=false,breathing=false,nestCycle=false,radar=false,heartbeat=false,triangleBounce=false,squareChase=false,eventZone=false,constellation=false,ghost=false,sideGuns=false;
  for(var i=0;i<payload.activeToys.length;i++){
   if(typeof payload.activeToys[i]!=='string')return false;
   if(payload.activeToys[i]==='turnTimer')timer=true;
@@ -660,6 +711,7 @@ function applyRemoteRuntime(payload){
   if(payload.activeToys[i]==='constellationDraw')constellation=true;
   if(payload.activeToys[i]==='ghostPaths')ghost=true;
   if(payload.activeToys[i]==='diceBubble')dice=true;
+  if(payload.activeToys[i]==='sideGuns')sideGuns=true;
   if(payload.activeToys[i]==='breathing')breathing=true;
   if(payload.activeToys[i]==='nestCycle')nestCycle=true;
   if(payload.activeToys[i]==='radar')radar=true;
@@ -786,6 +838,67 @@ if(ghost){
  }
  ghostKey=JSON.stringify(ghostEntries);
 }
+ // Validate the modern projectile schema before changing any visuals.
+ // The receiver never simulates projectile hits or deletes board elements.
+ var remoteProjectiles=[],remoteImpacts=[],projectileKey=null,impactKey=null,
+  sideGunAngles=[45,135,315,225],sideGunAmmo=[0,0,0,0],sideGunKey=null,
+  rawProjectiles=payload.projectiles,rawImpacts=payload.impacts,
+  rawAngles=payload.sideGunAnglesDegrees,rawAmmo=payload.sideGunAmmo,
+  pi,gunPos,gunVel,gunRadius,gunEntry,gunHit,gunLife;
+ function validWirePoint(point,limit){
+  return point&&Object.prototype.toString.call(point)==='[object Object]'&&
+   typeof point.xMm==='number'&&isFinite(point.xMm)&&Math.abs(point.xMm)<=limit&&
+   typeof point.yMm==='number'&&isFinite(point.yMm)&&Math.abs(point.yMm)<=limit;
+ }
+ if(rawProjectiles!==undefined&&rawProjectiles!==null){
+  if(Object.prototype.toString.call(rawProjectiles)!=='[object Array]'||
+     rawProjectiles.length>56)return false;
+  for(pi=0;pi<rawProjectiles.length;pi++){
+   gunEntry=rawProjectiles[pi];
+   if(!gunEntry||Object.prototype.toString.call(gunEntry)!=='[object Object]')return false;
+   gunPos=gunEntry.position;gunVel=gunEntry.velocity;gunRadius=gunEntry.radiusMm;
+   if(!validWirePoint(gunPos,10000)||!validWirePoint(gunVel,1000)||
+      typeof gunRadius!=='number'||!isFinite(gunRadius)||gunRadius<=0||gunRadius>10||
+      gunEntry.ricochet!==undefined&&typeof gunEntry.ricochet!=='boolean'||
+      gunEntry.escaping!==undefined&&typeof gunEntry.escaping!=='boolean'||
+      gunEntry.edgeHits!==undefined&&(typeof gunEntry.edgeHits!=='number'||
+       !isFinite(gunEntry.edgeHits)||Math.floor(gunEntry.edgeHits)!==gunEntry.edgeHits||
+       gunEntry.edgeHits<0||gunEntry.edgeHits>100))return false;
+   remoteProjectiles.push({position:{xMm:gunPos.xMm,yMm:gunPos.yMm},
+    velocity:{xMm:gunVel.xMm,yMm:gunVel.yMm},radiusMm:gunRadius,
+    ricochet:gunEntry.ricochet===true,edgeHits:gunEntry.edgeHits||0,
+    escaping:gunEntry.escaping===true});
+  }
+  projectileKey=JSON.stringify(remoteProjectiles);
+ }
+ if(rawImpacts!==undefined&&rawImpacts!==null){
+  if(Object.prototype.toString.call(rawImpacts)!=='[object Array]'||
+     rawImpacts.length>40)return false;
+  for(pi=0;pi<rawImpacts.length;pi++){
+   gunHit=rawImpacts[pi];
+   if(!gunHit||Object.prototype.toString.call(gunHit)!=='[object Object]'||
+      !validWirePoint(gunHit.position,10000))return false;
+   gunLife=gunHit.lifeSeconds;
+   if(typeof gunLife!=='number'||!isFinite(gunLife)||gunLife<0||gunLife>1.2)return false;
+   remoteImpacts.push({position:{xMm:gunHit.position.xMm,yMm:gunHit.position.yMm},
+    lifeSeconds:gunLife});
+  }
+  impactKey=JSON.stringify(remoteImpacts);
+ }
+ if(rawAngles!==undefined||rawAmmo!==undefined){
+  if(Object.prototype.toString.call(rawAngles)!=='[object Array]'||
+     Object.prototype.toString.call(rawAmmo)!=='[object Array]'||
+     rawAngles.length!==4||rawAmmo.length!==4)return false;
+  for(pi=0;pi<4;pi++){
+   if(typeof rawAngles[pi]!=='number'||!isFinite(rawAngles[pi])||
+      rawAngles[pi]<0||rawAngles[pi]>=360||
+      typeof rawAmmo[pi]!=='number'||!isFinite(rawAmmo[pi])||
+      rawAmmo[pi]<0||rawAmmo[pi]>5||Math.floor(rawAmmo[pi])!==rawAmmo[pi])
+    return false;
+   sideGunAngles[pi]=rawAngles[pi];sideGunAmmo[pi]=rawAmmo[pi];
+  }
+  if(sideGuns)sideGunKey=JSON.stringify([sideGunAngles,sideGunAmmo]);
+ }else sideGuns=false;
 var previous=remoteRuntime;
  var squareSeed=squareChase&&previous&&previous.squareChaseActive?previous.squareChaseSeed:0;
  if(squareChase&&payload.squareChaseSeed!==undefined){
@@ -803,7 +916,9 @@ var previous=remoteRuntime;
     previous.heartbeatWireElapsed===heartbeatElapsed&&
     previous.triangleBounceActive===triangleBounce&&
     previous.squareChaseActive===squareChase&&previous.squareChaseSeed===squareSeed&&previous.eventZoneKey===zoneKey&&
-    previous.constellationKey===constellationKey&&previous.ghostKey===ghostKey)return true;
+    previous.constellationKey===constellationKey&&previous.ghostKey===ghostKey&&
+    previous.projectileKey===projectileKey&&previous.impactKey===impactKey&&
+    previous.sideGunKey===sideGunKey)return true;
  // All validation precedes visual mutation, so bad dice cannot partially
  // replace a legitimate timer, sweep, Lottery, or preceding dice frame.
  if(diceModule){
@@ -833,7 +948,11 @@ var previous=remoteRuntime;
    squareAt:squareChase?(previous&&previous.squareChaseActive?previous.squareAt:toyNow()):0,
     eventZone:zoneFrame,eventZoneKey:zoneKey,
     constellationIds:constellationIds,constellationKey:constellationKey,
-    ghostPathsActive:ghost,ghostTrails:ghostTrails,ghostKey:ghostKey};
+    ghostPathsActive:ghost,ghostTrails:ghostTrails,ghostKey:ghostKey,
+    projectiles:remoteProjectiles,impacts:remoteImpacts,
+    projectileKey:projectileKey,impactKey:impactKey,
+    sideGunsActive:sideGuns,sideGunAngles:sideGunAngles,
+    sideGunAmmo:sideGunAmmo,sideGunKey:sideGunKey};
  if(!previous||(previous.turnTimerProgress===null)!==(progress===null)||
     (previous.redSweepY===null)!==(position===null)||
     previous.lotteryActive!==lottery||previous.hotPotatoActive!==potato||
@@ -843,7 +962,8 @@ var previous=remoteRuntime;
     previous.heartbeatActive!==heartbeat||previous.heartbeatOddId!==heartbeatOddId||
     previous.triangleBounceActive!==triangleBounce||
     previous.squareChaseActive!==squareChase||previous.eventZoneKey!==zoneKey||
-    previous.constellationKey!==constellationKey||previous.ghostPathsActive!==ghost)refreshToys();
+    previous.constellationKey!==constellationKey||previous.ghostPathsActive!==ghost||
+    previous.sideGunKey!==sideGunKey)refreshToys();
  // Projected breathing/nesting clocks must keep painting even when the
  // sender's compact runtime frame does not change every 100 ms.
  if(breathing||nestCycle||radar||heartbeat||triangleBounce||squareChase)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
@@ -869,7 +989,12 @@ function remoteRuntimeState(){
     eventZone:remoteRuntime.eventZone,
     constellationIds:remoteRuntime.constellationIds.slice(0),
     ghostPathsActive:remoteRuntime.ghostPathsActive,
-    ghostTrails:remoteRuntime.ghostTrails}:null;
+    ghostTrails:remoteRuntime.ghostTrails,
+    sideGunsActive:remoteRuntime.sideGunsActive,
+    sideGunAngles:remoteRuntime.sideGunAngles.slice(0),
+    sideGunAmmo:remoteRuntime.sideGunAmmo.slice(0),
+    projectiles:JSON.parse(JSON.stringify(remoteRuntime.projectiles)),
+    impacts:JSON.parse(JSON.stringify(remoteRuntime.impacts))}:null;
 }
 function toyNow(){return Date.now();}
 // Match modern Lighthouse's distinct 2.5 / 3.6 / 5 second breathing
@@ -937,7 +1062,7 @@ function startToyTicker(){
  if(toyTicker===null){toyTicker=setInterval(tickToys,step);toyTickerStep=step;}
 }
 function saveToySettings(){try{localStorage.setItem('dilapidated-toy-settings-v1',JSON.stringify({timerSeconds:toyTimerSeconds,sweepSeconds:toySweepSeconds}));}catch(e){}}
-function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');E('breathing').innerHTML='Breathing: '+(toyBreathingAt?'on':'off');E('nestCycle').innerHTML='Nest Cycle: '+(toyNestCycleAt?'on':'off');E('radar').innerHTML='Radar: '+(toyRadarAt?'on':'off');E('heartbeat').innerHTML='Heartbeat: '+(toyHeartbeatAt?'on':'off');E('triangleBounce').innerHTML='Triangle Bounce: '+(toyTriangleAt?'on':'off');E('squareChase').innerHTML='Square Chase: '+(toySquareAt?'on':'off');E('ghostPaths').innerHTML='Ghost Paths: '+(ghostPathsActive?'on':'off');E('eventZone').innerHTML='Random Event Zone'+(toyEventZone?' (restart)':'');E('constellation').innerHTML='Constellation Draw: '+(toyConstellationIds.length>=2?'on':'off');E('cornerRicochet').innerHTML='Corner Ricochet: '+(toyRicochets.length?'launch again':'launch');E('sideGuns').innerHTML='Side Guns: '+(gunActive?'reload five / unload':'load five rounds');E('gunLayer').style.display=gunActive?'block':'none';var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyPotato)status.push('Hot Potato: '+toyPotato.step+'/30 hops');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyBreathingAt)status.push('Breathing active');if(toyNestCycleAt)status.push('Nest Cycle active');if(toyRadarAt)status.push('Radar active');if(toyHeartbeatAt)status.push('Heartbeat active');if(toyTriangleAt)status.push('Triangle Bounce active');if(toySquareAt)status.push('Square Chase active');if(ghostPathsActive)status.push('Ghost Paths active');if(remoteRuntime&&remoteRuntime.ghostPathsActive)status.push('Remote Ghost Paths');if(toyEventZone)status.push('Random Event Zone active');if(toyConstellationIds.length>=2)status.push('Constellation Draw active');if(toyRicochets.length)status.push('Corner Ricochet: '+toyRicochets.length+' moving');if(gunActive)status.push('Side Guns: '+gunAmmo.join('/')+' rounds');if(gunShots.length)status.push(gunShots.length+' gun projectiles');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.breathingActive)status.push('Remote Breathing');if(remoteRuntime&&remoteRuntime.nestCycleActive)status.push('Remote Nest Cycle');if(remoteRuntime&&remoteRuntime.radarActive)status.push('Remote Radar');if(remoteRuntime&&remoteRuntime.heartbeatActive)status.push('Remote Heartbeat');if(remoteRuntime&&remoteRuntime.triangleBounceActive)status.push('Remote Triangle Bounce');if(remoteRuntime&&remoteRuntime.squareChaseActive)status.push('Remote Square Chase');if(remoteRuntime&&remoteRuntime.eventZone)status.push('Remote Random Event Zone');if(remoteRuntime&&remoteRuntime.constellationIds.length>=2)status.push('Remote Constellation Draw');if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');if(remoteRuntime&&remoteRuntime.hotPotatoActive)status.push('Remote Hot Potato');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
+function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');E('breathing').innerHTML='Breathing: '+(toyBreathingAt?'on':'off');E('nestCycle').innerHTML='Nest Cycle: '+(toyNestCycleAt?'on':'off');E('radar').innerHTML='Radar: '+(toyRadarAt?'on':'off');E('heartbeat').innerHTML='Heartbeat: '+(toyHeartbeatAt?'on':'off');E('triangleBounce').innerHTML='Triangle Bounce: '+(toyTriangleAt?'on':'off');E('squareChase').innerHTML='Square Chase: '+(toySquareAt?'on':'off');E('ghostPaths').innerHTML='Ghost Paths: '+(ghostPathsActive?'on':'off');E('eventZone').innerHTML='Random Event Zone'+(toyEventZone?' (restart)':'');E('constellation').innerHTML='Constellation Draw: '+(toyConstellationIds.length>=2?'on':'off');E('cornerRicochet').innerHTML='Corner Ricochet: '+(toyRicochets.length?'launch again':'launch');E('sideGuns').innerHTML='Side Guns: '+(gunActive?'reload five / unload':'load five rounds');E('gunLayer').style.display=gunActive?'block':'none';var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyPotato)status.push('Hot Potato: '+toyPotato.step+'/30 hops');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyBreathingAt)status.push('Breathing active');if(toyNestCycleAt)status.push('Nest Cycle active');if(toyRadarAt)status.push('Radar active');if(toyHeartbeatAt)status.push('Heartbeat active');if(toyTriangleAt)status.push('Triangle Bounce active');if(toySquareAt)status.push('Square Chase active');if(ghostPathsActive)status.push('Ghost Paths active');if(remoteRuntime&&remoteRuntime.ghostPathsActive)status.push('Remote Ghost Paths');if(toyEventZone)status.push('Random Event Zone active');if(toyConstellationIds.length>=2)status.push('Constellation Draw active');if(toyRicochets.length)status.push('Corner Ricochet: '+toyRicochets.length+' moving');if(gunActive)status.push('Side Guns: '+gunAmmo.join('/')+' rounds');if(gunShots.length)status.push(gunShots.length+' gun projectiles');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.breathingActive)status.push('Remote Breathing');if(remoteRuntime&&remoteRuntime.nestCycleActive)status.push('Remote Nest Cycle');if(remoteRuntime&&remoteRuntime.radarActive)status.push('Remote Radar');if(remoteRuntime&&remoteRuntime.heartbeatActive)status.push('Remote Heartbeat');if(remoteRuntime&&remoteRuntime.triangleBounceActive)status.push('Remote Triangle Bounce');if(remoteRuntime&&remoteRuntime.squareChaseActive)status.push('Remote Square Chase');if(remoteRuntime&&remoteRuntime.eventZone)status.push('Remote Random Event Zone');if(remoteRuntime&&remoteRuntime.constellationIds.length>=2)status.push('Remote Constellation Draw');if(remoteRuntime&&remoteRuntime.sideGunsActive)status.push('Remote Side Guns: '+remoteRuntime.sideGunAmmo.join('/')+' rounds');if(remoteRuntime&&remoteRuntime.projectiles.length)status.push('Remote projectiles: '+remoteRuntime.projectiles.length);if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');if(remoteRuntime&&remoteRuntime.hotPotatoActive)status.push('Remote Hot Potato');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
 function resetToys(){toyLottery=null;toyPotato=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;toyBreathingAt=0;toyNestCycleAt=0;toyRadarAt=0;toyRadarOffset=0;toyHeartbeatAt=0;toyHeartbeatOddId=null;toyTriangleAt=0;toySquareAt=0;toySquareSeed=0;toyEventZone=null;toyConstellationIds=[];toyRicochets=[];toyRicochetAt=0;gunActive=false;gunAmmo=[0,0,0,0];gunGesture=null;gunShots=[];gunImpacts=[];gunShotAt=0;stopToyTicker();if(hasToyAnimation())startToyTicker();refreshToys();notifyLocalToyRuntime();}
 // Background tabs must not keep repainting, nor silently consume toy time.
 // Preserve relative deadlines across Safari page suspension and back-forward cache.
