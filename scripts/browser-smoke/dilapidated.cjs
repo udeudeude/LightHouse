@@ -2712,6 +2712,49 @@ async function run(name,engine,origin){
       if(finalShared!=='SECOND TAB RECONCILED')
         throw Error('Normal autosave did not resume after explicit reconciliation');
     }finally{await peerTab.close();}
+    // Exercise real Chromium/WebKit localStorage while simulating another tab
+    // writing precisely during each synchronous confirmation. This checks
+    // browser-specific storage semantics without depending on modal timing.
+    const namedConflict=await page.evaluate(()=>{
+      const dirKey='dilapidated-named-boards-v1';
+      const damageKey='dilapidated-named-boards-damaged-v1';
+      const originalDir=localStorage.getItem(dirKey);
+      const originalDamage=localStorage.getItem(damageKey);
+      const originalPrompt=window.prompt;
+      const originalConfirm=window.confirm;
+      const raw=localStorage.getItem('dilapidated-lighthouse-v1')||'{"shapes":[]}';
+      const initial=JSON.stringify({Alpha:raw});
+      const peer=JSON.stringify({Alpha:raw,Beta:raw});
+      try{
+        window.prompt=()=> 'Alpha';
+        localStorage.setItem(dirKey,initial);
+        window.confirm=()=>{localStorage.setItem(dirKey,peer);return true;};
+        document.getElementById('saveNamed').click();
+        const save={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent};
+        localStorage.setItem(dirKey,initial);
+        document.getElementById('deleteNamed').click();
+        const del={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent};
+        localStorage.setItem(dirKey,'{"truncated":');
+        document.getElementById('archiveDamagedNamed').click();
+        const archive={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent,damaged:localStorage.getItem(damageKey)};
+        return {save,del,archive,peer,originalDamage};
+      }finally{
+        window.prompt=originalPrompt;
+        window.confirm=originalConfirm;
+        if(originalDir===null)localStorage.removeItem(dirKey);
+        else localStorage.setItem(dirKey,originalDir);
+        if(originalDamage===null)localStorage.removeItem(damageKey);
+        else localStorage.setItem(damageKey,originalDamage);
+      }
+    });
+    if(namedConflict.save.raw!==namedConflict.peer||
+       namedConflict.del.raw!==namedConflict.peer||
+       namedConflict.archive.raw!==namedConflict.peer||
+       namedConflict.archive.damaged!==namedConflict.originalDamage||
+       !/Another tab changed/.test(namedConflict.save.notice)||
+       !/Another tab changed/.test(namedConflict.del.notice)||
+       !/Another tab changed/.test(namedConflict.archive.notice))
+      throw Error('Chromium/WebKit named-board catalog race: '+JSON.stringify(namedConflict));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
