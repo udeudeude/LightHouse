@@ -1561,7 +1561,7 @@ function canUseRemoteButton(id){
 // unfinished gesture back first, but retain the selected piece by stable ID
 // so Size, Rotate, etc. still act on the intended selection.
 function cancelPendingGestureForCommand(){
- last=0;
+ cancelGunGesture();last=0;
  if(!start&&!pan)return;
  var selectedId=sel>=0&&s[sel]?s[sel].id:null;
  cancelGesture();
@@ -1975,8 +1975,10 @@ resize();window.addEventListener('resize',function(){
  // rotation is unfinished. Roll it back before broadcasting the resized
  // board to Remote, otherwise an uncommitted pose leaks to paired devices
  // and a late touchend can commit movement after the layout changes.
- if((start||pan)&&(window.innerWidth!==c.width||window.innerHeight!==c.height))
-  cancelGesture();
+ if(window.innerWidth!==c.width||window.innerHeight!==c.height){
+  if(start||pan)cancelGesture();
+  cancelGunGesture();
+ }
  resize();
  if(remoteBoardChange)remoteBoardChange();
 },false);})();
