@@ -3659,16 +3659,23 @@ console.log('Dilapidated Lighthouse: Constellation Draw identity, drawing, persi
 
 // Saturation: with 20 independently moving pieces, the 16-element relay cap
 // must prioritize recently active pyramids, not the initial array order.
+// Real gesture callbacks, not inaccessible closure-local test state.
+// Wider viewport fits twenty non-overlapping physical pyramid targets.
+window.innerWidth=900;window.innerHeight=580;
+events['window:resize']();
 const ghostCrowd=Array.from({length:20},(_,i)=>Object.assign(
- manualPiece('ghost-crowd-'+i,0,false),{x:i*20,y:0}));
+ manualPiece('ghost-crowd-'+i,0,false),{
+  x:(i%5)*25-50,y:Math.floor(i/5)*25-37.5
+ }));
 toyFixture(ghostCrowd);
-const crowdBefore=JSON.stringify(exported());
 click('ghostPaths');
 for(let i=0;i<20;i++){
- const id='ghost-crowd-'+i;
- context.ghostPaths[id]=[{xMm:i*20,yMm:0},{xMm:i*20+3,yMm:0}];
- context.ghostPathUse[id]=i+1;
+ const target=gesturePosition('ghost-crowd-'+i);
+ canvas.onmousedown({clientX:target.x,clientY:target.y});
+ window.onmousemove({clientX:target.x+25,clientY:target.y});
+ window.onmouseup({clientX:target.x+25,clientY:target.y});
 }
+const crowdAfterMoves=JSON.stringify(exported());
 const crowdFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.equal(crowdFrame.ghostTrails.length,16);
 assert.equal(crowdFrame.ghostTrails[0].id,'ghost-crowd-19',
@@ -3676,6 +3683,6 @@ assert.equal(crowdFrame.ghostTrails[0].id,'ghost-crowd-19',
 assert.ok(!crowdFrame.ghostTrails.some(t=>t.id==='ghost-crowd-0'));
 assert.equal(crowdFrame.ghostTrails[0].points.length,2);
 click('ghostPaths');
-assert.equal(JSON.stringify(exported()),crowdBefore,
- 'capped lightweight visual relay may never alter the saved board');
+assert.equal(JSON.stringify(exported()),crowdAfterMoves,
+ 'capped lightweight visual relay may never alter saved geometry after moves');
 console.log('Dilapidated Lighthouse: bounded Ghost Paths Remote favors recent pieces without persistence.');

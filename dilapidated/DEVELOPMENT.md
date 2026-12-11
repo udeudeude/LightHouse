@@ -1,3 +1,10 @@
+## December 10, 2026: Ghost Paths saturation test corrected
+
+- [x] [#177 CI 48680458310](https://github.com/udeudeude/LightHouse/actions/runs/48680458310) advanced past the cross-realm assertion but exposed another test defect: a test attempted to mutate closure-local ghostPaths through context.ghostPaths, which is never exposed. Replaced this with **20 real physical mouse drags** through production handlers in a larger viewport; verify the newest 16 trails take priority. Export comparison correctly accounts for intentional moves. Fresh current-head verification is pending.
+- [ ] Do not merge #177 until current-head JavaScript, browser, Android and iOS checks pass. Verify main publishing independently; genuine older Safari remains untested.
+
+---
+
 ## December 10, 2026: #176 merge and #177 current-head repair
 
 - [x] [#176](https://github.com/udeudeude/LightHouse/pull/176) merged as [`89e27e82`](https://github.com/udeudeude/LightHouse/commit/89e27e82a0285845b4ffa07b9670c70112c6f4dd) after its exact-head Node/Flutter, Chromium/WebKit, Android and iOS runs succeeded (CI 48670925325; browser 48670925344; Android 48670925129; iOS 48670925208). Production publishing must be verified separately after merge.
