@@ -2,11 +2,11 @@
 
 **Reviewed:** December 11, 2026, against the live GitHub repository rather than earlier handoffs. Software, deployed code and physical hardware results are separate. The feature and appearance evidence register is [PARITY.md](PARITY.md). Modern Lighthouse and Abandoned Lighthouse remain unchanged.
 
-**Current main:** [#199 merged at `89a851fc`](https://github.com/udeudeude/LightHouse/commit/89a851fc6dc97ec657add8460019159c014da66a) after all exact-head JavaScript/Flutter, Chromium/WebKit, Android and iOS checks passed; production [Pages run 48877216391](https://github.com/udeudeude/LightHouse/actions/runs/48877216391) passed public board, asset and exact revision probes. #198's earlier navigable menu was also merged and its [Pages publication 48868357594](https://github.com/udeudeude/LightHouse/actions/runs/48868357594) succeeded. The preceding [#197 Remote frame integrity merge `48ffa8fa`](https://github.com/udeudeude/LightHouse/commit/48ffa8faf79f288d8f537ae8f543d3f0e9a2454c) has [successful production publishing verification](https://github.com/udeudeude/LightHouse/actions/runs/48866918249).
+**Current main:** [#201 merged at `9fabc1bb`](https://github.com/udeudeude/LightHouse/commit/9fabc1bb3fd6ff53846611e54d87782964e0846b) after all exact-head Node/Flutter, Chromium/WebKit, Android and iOS checks passed. Its Pages publication is pending. [#200 merged and published at `b2dca6d2`](https://github.com/udeudeude/LightHouse/commit/b2dca6d2b27d70cb7fb5522288b0f9c515d38164), verified by [production run 48887711661](https://github.com/udeudeude/LightHouse/actions/runs/48887711661) including exact revision, playable board and required assets. Earlier #197–#199 deployments remain independently verified.
 
 **Visible parity now merged:** [#198 navigable menu](https://github.com/udeudeude/LightHouse/pull/198) and [#199 Display parity](https://github.com/udeudeude/LightHouse/pull/199), including real Canvas sharp-tip geometry, portable preferences, Undo/Redo and truthful Safari guidance. Chromium/WebKit browser tests and production revision probes passed. M01/M08 still need independent qualitative visual judgment and hardware H01.
 
-**Current material candidates:** [#200 modern Dice Bubble Remote interoperability](https://github.com/udeudeude/LightHouse/pull/200) and [#201 searchable saved-board browser](https://github.com/udeudeude/LightHouse/pull/201). These branches need exact-head green checks, merge and publishing; neither has been counted closed.
+**Recent material improvements:** #200 modern Dice Bubble projection is merged and published; #201 searchable saved-board browser is merged after all checks and awaiting publication. #202 underlay snapping parity is unmerged, with tests in progress. No entire material gap is closed.
 
 **Material-gap register:** [PARITY.md](PARITY.md) still has 10 material software gaps (M01–M10) pending full acceptance evidence and three separate physical hardware gates (H01–H03). #198/#199 software is published, while #200/#201 remain proposed.
 
@@ -25,23 +25,27 @@
 
 ## Current next actions
 
-1. #197, #198 and #199 published successfully, latest #199 exact public revision `89a851fc` in Pages run 48877216391.
-2. Complete #200 Dice Bubble Remote cross-edition display and #201 searchable saved-board library tests, merge them only after exact-head checks and verify each new public revision.
+1. #197–#200 are published and verified. #201 is merged after exact-head green checks, pending Pages confirmation.
+2. Confirm #201 Pages deployment; complete #202 finite-board/nearest-target and Wheel centroid snap acceptance, merge after exact-head green checks and verify the public revision.
 3. Continue closing the 10 specifically identified parity gaps on main, prioritizing substantive display, underlay and toy deficiencies. Don't substitute additional defensive fixes for user-visible completion.
 4. Perform [physical acceptance](ACCEPTANCE.md) on actual iPad 2 (iOS 9.3.5) and iPad mini 2 (iOS 12) only after the software is ready. Report individual evidence rather than calling simulator results hardware acceptance.
 5. Create List 2 and disable hourly work **only after independently actionable software gaps have been resolved with verification evidence**. Hardware-only checks remain assigned to physical acceptance.
 
-## Display software-parity implementation (unmerged)
+## Display software-parity implementation (#199 published)
 
-Branch `feature/dilapidated-display-parity` implements M08's actual sharp/rounded triangular Canvas apex toggle, stores modern-compatible `tableData.sharpTriangleTips` in exported boards, and exposes truthful Safari brightness, orientation and full-screen guidance. Deterministic rendering/Undo tests and Chromium/WebKit Display-menu tests are added. M08 remains OPEN until the change is tested, merged, published, and visually reviewed; H01 requires real-device observation.
+Branch `feature/dilapidated-display-parity` implements M08's actual sharp/rounded triangular Canvas apex toggle, stores modern-compatible `tableData.sharpTriangleTips` in exported boards, and exposes truthful Safari brightness, orientation and full-screen guidance. Deterministic rendering/Undo tests and Chromium/WebKit Display-menu tests are added. #199 exact-head and production checks passed. M08 remains OPEN for qualitative appearance review; H01 requires real-device observation.
 
-## Modern Dice Bubble Remote interoperability (unmerged)
+## Modern Dice Bubble Remote interoperability (#200 published)
 
-Branch `feature/dilapidated-modern-dice-remote` addresses the concrete M06 failure where the older Table Display cannot show modern Controller Dice Bubble rolls. It accepts modern `wireDie` snapshots with both optional bubbles, renders each visible result read-only, and adds bounded validation and browser/Node tests. Existing lightweight-to-lightweight dice projection remains unchanged. Full toy animation parity and physical old-iPad observation remain open; no parity gap is closed by this unmerged branch.
+Branch `feature/dilapidated-modern-dice-remote` addresses the concrete M06 failure where the older Table Display cannot show modern Controller Dice Bubble rolls. It accepts modern `wireDie` snapshots with both optional bubbles, renders each visible result read-only, and adds bounded validation and browser/Node tests. Existing lightweight-to-lightweight dice projection remains unchanged. Unit, Node, Chromium/WebKit and mobile build checks passed; #200 published as `b2dca6d2` in run 48887711661. Full toy animation parity and physical old-iPad observation remain open, so M06 is still partial.
 
 Status conventions: **resolved** means merged and evidenced; **previously verified** is not proof of the latest deployment; **partial** is neither complete nor certified; **pending hardware** cannot be checked off by simulation.
 
 
-## Saved-board file workflow candidate (PR #201, not yet shipped)
+## Saved-board file workflow improvement (#201 merged)
 
-A searchable local saved-board list now offers direct Open, Save Over, Rename, Duplicate and Delete without typing the board name every time. It retains a prompt fallback for older flows and existing save-collision protection. Test coverage is added for name escaping, filtering, deletion preservation and the Chromium/WebKit list interaction. This improves the M04 user experience but **M04 is not closed**: publication, quota and comprehensive recovery/import/export acceptance remain outstanding. No modern or Abandoned Lighthouse files changed.
+A searchable local saved-board list now offers direct Open, Save Over, Rename, Duplicate and Delete without typing the board name every time. It retains a prompt fallback for older flows and existing save-collision protection. Test coverage is added for name escaping, filtering, deletion preservation and the Chromium/WebKit list interaction. #201 passed all exact-head CI/browser/mobile checks and merged at `9fabc1bb`. The M04 user experience is improved, but **M04 is not closed**: production publishing, quota and comprehensive recovery/import/export acceptance remain outstanding. No modern or Abandoned Lighthouse files changed.
+
+## Underlay snapping parity (#202, proposed)
+
+A source comparison found that modern Lighthouse snaps translated pieces to the nearest underlay target without a 10 mm threshold, clamps pieces dragged beyond finite grids to the nearest edge location, and offsets flat Wheel pieces so their centroid aligns to the target. Branch `feature/dilapidated-underlay-snap-parity` implements and tests those behaviors. This is not merged, deployed or verified on physical older iPads. M05 remains open for visual rendering acceptance.

@@ -2134,6 +2134,61 @@ async function run(name,engine,origin){
     if(Object.values(atomicCommandBoundary).some(value=>!value))
       throw Error('Chromium/WebKit atomic tool boundary regression: '+
         JSON.stringify(atomicCommandBoundary));
+    // Exercise actual Chromium/WebKit pointer events and exported physical
+    // coordinates, not only the standalone simulated gesture model.
+    const nearestUnderlayInBrowser=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const px=board.dimensions().pixelsPerMm;
+      const cx=canvas.width/2,cy=canvas.height/2;
+      const origin={xMm:cx/px,yMm:cy/px};
+      const control=document.getElementById('snap');
+      const gesture=document.getElementById('gestureMode');
+      if(/tip \/ stand/.test(gesture.textContent))gesture.click();
+      const setSnap=enabled=>{
+        if(/Snap: on/.test(control.textContent)!==enabled)control.click();
+      };
+      const seed=(underlay,pose='upright',headingDegrees=0)=>{
+        const data={format:'lighthouse-board',version:4,
+          title:'Real-browser underlay nearest test',underlay,structures:[],
+          elements:[{id:'underlay-actor',size:'small',kind:'pyramid',
+            pose,position:origin,headingDegrees,illumination:'full'}]};
+        return board.applyProposal(data,'seed');
+      };
+      const pointer=(type,x,y,target)=>
+        target.dispatchEvent(new MouseEvent(type,{
+          bubbles:true,clientX:x,clientY:y
+        }));
+      const drag=(dx,dy)=>{
+        pointer('mousedown',cx,cy,canvas);
+        pointer('mousemove',cx+dx*px,cy+dy*px,window);
+        pointer('mouseup',cx+dx*px,cy+dy*px,window);
+        return board.exportState().elements[0].position;
+      };
+      const close=(a,b)=>Math.abs(a-b)<.03;
+      setSnap(true);
+      if(!seed('grid3x3'))return {seeded:false};
+      const clamped=drag(100,90);
+      const finite=close(clamped.xMm,origin.xMm+27)&&
+        close(clamped.yMm,origin.yMm+27);
+      setSnap(false);
+      if(!seed('grid3x3'))return {seeded:true,finite,reseeded:false};
+      const free=drag(100,90);
+      const unsnapped=close(free.xMm,origin.xMm+100)&&
+        close(free.yMm,origin.yMm+90);
+      setSnap(true);
+      if(!seed('wheel','flat',90))
+        return {seeded:true,finite,unsnapped,wheelSeeded:false};
+      const wheelX=(236.159564-147.6495)*127/141.2275;
+      const wheelY=(173.468715-146.4045)*127/141.2275;
+      const atWheel=drag(wheelX+1,wheelY+1);
+      const flatCentroid=close(atWheel.xMm,origin.xMm+wheelX+25.4/6)&&
+        close(atWheel.yMm,origin.yMm+wheelY);
+      return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid};
+    });
+    if(Object.values(nearestUnderlayInBrowser).some(value=>!value))
+      throw Error('Chromium/WebKit nearest underlay or flat Wheel mismatch: '+
+        JSON.stringify(nearestUnderlayInBrowser));
     const lotteryPhases=await page.evaluate(async()=>{
       const board=window.DilapidatedRemoteBoard,
         canvas=document.getElementById('c'),
