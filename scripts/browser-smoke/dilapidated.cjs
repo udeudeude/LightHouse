@@ -1050,7 +1050,11 @@ async function run(name,engine,origin){
         return peak;
       };
       const base=14.2875*ppm/2,ringAge=.2;
-      const rippleRadius=base+13;
+      // Freeze halfway through the 2.25-second cycle while measuring the
+      // expanded polygon's right edge, not the obsolete circular indicator.
+      const realNow=Date.now;
+      Date.now=()=>Math.floor(realNow()/2250)*2250+1125;
+      const rippleRadius=base+(16*.5/Math.SQRT2)*ppm;
       board.applyControlCommand({command:'setRipple',elementId:id,level:2});
       const visibleRipple=sample(rippleRadius);
       board.applyControlCommand({command:'setDisplayShapesVisible',visible:false});
@@ -1072,6 +1076,7 @@ async function run(name,engine,origin){
       const shownRing=sample(ringRadius);
       const unchanged=JSON.stringify(board.exportState())===seededState;
       board.setRemotePaired(false);
+      Date.now=realNow;
       board.applyProposal(previous,'seed');
       return {seeded:true,visibleRipple:visibleRipple>35,
         hiddenRipple:hiddenRipple<12,shownRipple:shownRipple>35,
