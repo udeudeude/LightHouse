@@ -8,7 +8,7 @@
   var surface=document.getElementById('zendoSurface');
   var bridge=window.dilapidatedZendoBridge;
   var stones=[],revision=0,nextId=1,visible=false,interactive=true,drag=null;
-  var selected=-1,lastTap=0,lastId=-1;
+  var selected=-1,lastTap=0,lastId=-1,lastTouch=0;
   function node(id){return document.getElementById(id);}
   function clamp(x){return Math.max(0,Math.min(1,x));}
   function isArray(a){return Object.prototype.toString.call(a)==='[object Array]';}
@@ -51,24 +51,36 @@
     for(var i=0;i<stones.length;i++)if(stones[i].id===id)return i;
     return -1;
   }
-  function eventXY(e){
-    var p=e.touches&&e.touches.length?e.touches[0]:
-      e.changedTouches&&e.changedTouches.length?e.changedTouches[0]:e;
-    return {x:p.clientX,y:p.clientY};
-  }
   function startDrag(e,id,el){
     if(!interactive||drag||indexById(id)<0)return;
-    var p=eventXY(e),s=stones[indexById(id)];
-    drag={id:id,el:el,x:p.x,y:p.y,fx:s.xFraction,fy:s.yFraction,moved:false};
+    var touch=!!e.touches,p;
+    if(touch){
+      if(e.touches.length!==1)return; // Never begin a drag on a two-finger gesture.
+      p=e.touches[0];
+      lastTouch=(new Date()).getTime();
+    }else{
+      // Historical Safari synthesizes mouse events after touchend. Those must
+      // not select, move or double-tap the stone a second time.
+      if((new Date()).getTime()-lastTouch<650)return;
+      p=e;
+    }
+    var s=stones[indexById(id)];
+    drag={id:id,el:el,x:p.clientX,y:p.clientY,fx:s.xFraction,fy:s.yFraction,
+      moved:false,touchId:touch?p.identifier:null};
     selected=id;
     if(e.preventDefault)e.preventDefault();
     if(e.stopPropagation)e.stopPropagation();
   }
   function moveDrag(e){
     if(!interactive||!drag)return;
-    var p=eventXY(e),i=indexById(drag.id);
-    if(i<0)return;
-    var dx=p.x-drag.x,dy=p.y-drag.y;
+    var touch=drag.touchId!==null;
+    if(touch!==!!e.touches)return; // Mouse and touch events cannot steal each other's drag.
+    if(touch&&(e.touches.length!==1||e.touches[0].identifier!==drag.touchId)){
+      finishDrag(null,true);return;
+    }
+    var p=touch?e.touches[0]:e,i=indexById(drag.id);
+    if(i<0){finishDrag(null,true);return;}
+    var dx=p.clientX-drag.x,dy=p.clientY-drag.y;
     if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
     stones[i].xFraction=clamp(drag.fx+dx/Math.max(1,window.innerWidth));
     stones[i].yFraction=clamp(drag.fy+dy/Math.max(1,window.innerHeight));
@@ -82,6 +94,7 @@
     drag=null;
     if(i>=0){
       if(cancel){
+        lastTap=0;lastId=-1;
         stones[i].xFraction=d.fx;stones[i].yFraction=d.fy;
         place(d.el,stones[i]);
       }else if(d.moved&&(stones[i].xFraction!==d.fx||stones[i].yFraction!==d.fy))
@@ -126,6 +139,7 @@
     publish();render();
   }
   function load(raw){
+    if(drag)finishDrag(null,true); // An incoming snapshot must not preserve a half-dragged position.
     var d=normalize(raw),current=JSON.stringify(snapshot());
     if(current===JSON.stringify(d))return;
     revision=d.revision;stones=d.stones;selected=-1;nextId=1;
@@ -133,6 +147,7 @@
     drag=null;lastTap=0;render();
   }
   function setVisible(next){
+    if(!next&&drag)finishDrag(null,true);
     visible=!!next;layer.style.display=visible?'block':'none';
     node('zendoToggle').textContent='Zendo Stones: '+(visible?'hide':'show');
   }
@@ -150,11 +165,32 @@
   node('zendoGreen').onclick=function(){add('green');};
   node('zendoRemove').onclick=removeSelected;
   window.addEventListener('mousemove',moveDrag,false);
-  window.addEventListener('mouseup',function(e){finishDrag(e,false);},false);
+  window.addEventListener('mouseup',function(e){
+    if(drag&&drag.touchId===null)finishDrag(e,false);
+  },false);
+  window.addEventListener('touchstart',function(e){
+    if(drag&&drag.touchId!==null&&
+       (!e.touches||e.touches.length!==1||e.touches[0].identifier!==drag.touchId))
+      finishDrag(null,true); // A second finger cancels rather than hijacks the move.
+  },false);
   window.addEventListener('touchmove',moveDrag,false);
-  window.addEventListener('touchend',function(e){finishDrag(e,false);},false);
-  window.addEventListener('touchcancel',function(e){finishDrag(e,true);},false);
+  window.addEventListener('touchend',function(e){
+    if(!drag||drag.touchId===null||!e.changedTouches)return;
+    for(var i=0;i<e.changedTouches.length;i++){
+      if(e.changedTouches[i].identifier===drag.touchId){
+        finishDrag(e,!!(e.touches&&e.touches.length));return;
+      }
+    }
+  },false);
+  window.addEventListener('touchcancel',function(e){
+    if(drag&&drag.touchId!==null)finishDrag(e,true);
+  },false);
   window.addEventListener('resize',render,false);
+  window.addEventListener('blur',function(){if(drag)finishDrag(null,true);},false);
+  window.addEventListener('pagehide',function(){if(drag)finishDrag(null,true);},false);
+  if(document.addEventListener)document.addEventListener('visibilitychange',function(){
+    if(document.hidden&&drag)finishDrag(null,true);
+  },false);
   window.DilapidatedZendo={load:load,setVisible:setVisible,setInteractive:setInteractive,snapshot:snapshot};
   load(bridge&&bridge.state?bridge.state():null);
   setVisible(bridge&&bridge.visible?bridge.visible():false);
