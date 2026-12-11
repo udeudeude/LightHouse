@@ -23,7 +23,8 @@
   runtimeInFlight=false,runtimeFailures=0,
   runtimeGeneration=0,runtimePublishSerial=0,runtimeAttempt=0,
   lastPeerRuntimeSerial=null,
-  controllerPendingSnapshot=null,controllerRecentProposals=[];
+  controllerPendingSnapshot=null,controllerRecentProposals=[],
+  controllerProposalChars=0,maxControllerProposalChars=262144;
  var commandBox=document.getElementById('remoteControllerControls');
  var allowInput=document.getElementById('remoteAllowInput');
  var showShapes=document.getElementById('remoteShowShapes');
@@ -126,13 +127,20 @@
  // modern Display state packets omit proposal identifiers, so a late echo
  // of an older proposal must not roll back a newer local edit.
  function resetControllerReconciliation(){
-  controllerPendingSnapshot=null;controllerRecentProposals=[];
+  controllerPendingSnapshot=null;controllerRecentProposals=[];controllerProposalChars=0;
  }
  function rememberControllerProposal(snapshot){
-  if(controllerRecentProposals[controllerRecentProposals.length-1]!==snapshot){
-   controllerRecentProposals.push(snapshot);
-   if(controllerRecentProposals.length>16)controllerRecentProposals.shift();
+  // Historical Safari can run out of memory on long sessions. Limit both
+  // history length and actual retained UTF-16 characters, not just entries.
+  if(snapshot.length>maxControllerProposalChars){
+   controllerRecentProposals=[];controllerProposalChars=0;return;
   }
+  if(controllerRecentProposals[controllerRecentProposals.length-1]===snapshot)return;
+  while(controllerRecentProposals.length>=16||
+        controllerProposalChars+snapshot.length>maxControllerProposalChars){
+   controllerProposalChars-=controllerRecentProposals.shift().length;
+  }
+  controllerRecentProposals.push(snapshot);controllerProposalChars+=snapshot.length;
  }
  function controllerStateWouldRollback(state){
   var incoming=JSON.stringify(state),current=JSON.stringify(board.exportState());
