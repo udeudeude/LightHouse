@@ -266,6 +266,14 @@ async function main(){
  assert.equal(messages.at(-1).payload.control.displayShapesVisible,false);
  session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'sample',level:2});
  await tick();assert.equal(remoteControls.rippleLevels.sample,2);
+ session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'other',level:1});
+ await tick();assert.equal(remoteControls.rippleLevels.other,1);
+ session.callbacks.onApp('controlCommand',{command:'setRipple',elementId:'sample',level:0});
+ await tick();
+ assert.equal(remoteControls.rippleLevels.sample,undefined,
+  'removing a selected Ripple deletes its single element entry');
+ assert.equal(remoteControls.rippleLevels.other,1,
+  'removing one Ripple preserves an unrelated pyramid marker');
  session.callbacks.onApp('controlCommand',{command:'clearRipples'});
  await tick();assert.deepEqual(remoteControls.rippleLevels,{});
  const originalDocument=JSON.stringify(documentState);
