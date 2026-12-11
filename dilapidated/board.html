@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>Dilapidated Lighthouse</title><style>html,body{margin:0;background:#000;color:#eee;font:16px Arial;overflow:hidden}canvas{display:block}button,input,select{font:16px Arial}button{background:#252525;color:white;border:1px solid #777;padding:9px;margin:3px}#toolbar{position:absolute;top:3px;left:3px}#panel{display:none;position:absolute;top:48px;left:5px;right:5px;max-width:420px;max-height:75%;overflow:auto;background:#171717;border:1px solid #777;padding:12px;box-sizing:border-box}p{font-size:14px;line-height:1.4}label{display:block;margin:10px 0}#diceBubble{display:none;position:absolute;z-index:6;top:70px;left:12px;width:270px;max-width:calc(100% - 18px);box-sizing:border-box;border:1px solid #a6a6a6;border-radius:12px;padding:10px;background:#202227;color:#fff;box-shadow:0 4px 22px #000}#diceHeader{font-weight:bold;cursor:move;padding:1px 0 10px;min-height:28px;-webkit-user-select:none;user-select:none;touch-action:none}#diceClose{float:right;margin:-5px 0 0 0}#diceFaces{display:-webkit-flex;display:flex;min-height:76px;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:5px 0 9px}#diceFaces .dice-face{margin:3px}.dice-face{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:69px;height:69px;border-radius:12px;border:2px solid #e1e1e1;background:#f2f2f2;color:#171717;font-size:20px;font-weight:bold;text-align:center;box-shadow:inset -5px -5px 11px #aaa;line-height:1.1;overflow:hidden}.dice-dark{background:#151515;color:#fff;box-shadow:inset -5px -5px 10px #555}#diceBubble button,#diceBubble select{font-size:14px;padding:5px;margin:3px 2px}#diceStatus{font-size:12px;color:#ccc;min-height:17px;margin:6px 0 0}
 #remoteDiceBubble{display:none;position:absolute;z-index:13;right:8px;bottom:8px;max-width:calc(100% - 16px);box-sizing:border-box;background:#202227;border:1px solid #a6a6a6;border-radius:12px;padding:9px;color:#fff;pointer-events:none;box-shadow:0 4px 22px #000}
-#remoteDiceFaces{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:3px}#remoteDiceFaces .dice-face{margin:3px}
+#remoteDiceFaces{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin-top:3px}#remoteDiceFaces .dice-face{margin:3px}#remoteDiceFaces .remote-dice-group{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;width:100%;min-width:0}#remoteDiceFaces .remote-dice-label{width:100%;font-size:12px;color:#ccc;margin-top:4px}
 #remoteDiceBubble strong{font-size:13px}
 #toolbar{z-index:11}#panel{z-index:10}#diceBubble{z-index:12}#zendoRulesPanel{position:absolute;right:8px;top:174px;width:290px;max-width:calc(100% - 16px);max-height:55%;overflow-y:auto;box-sizing:border-box;padding:10px;background:#1a1a1a;color:#fff;border:1px solid #aaa;border-radius:9px;pointer-events:auto;font-size:13px;box-shadow:0 3px 14px #000}#zendoRulesPanel label{font-size:13px;margin:4px 0;display:block}#zendoRulesPanel button,#zendoRulesPanel select{font-size:13px;padding:4px;margin:3px 0}#zendoRuleText{padding:9px;background:#292929;border-radius:6px;min-height:22px}#zendoLayer{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;pointer-events:none}#zendoSurface{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}#zendoTray{position:absolute;top:auto;bottom:12px;right:8px;max-width:245px;padding:6px;border-radius:9px;background:#222;color:white;pointer-events:auto;font-size:12px;box-shadow:0 2px 12px #000}#zendoTray button{font-size:12px;padding:5px;min-width:42px;min-height:32px}#zendoTray button:disabled{opacity:.4}#zendoTray .zendo-white{background:#eee;color:#000}#zendoTray .zendo-black{background:#070707;color:#fff}#zendoTray .zendo-green{background:#31c95a;color:#000}#zendoStatus{display:block;font-size:11px;color:#ddd}.zendo-stone{position:absolute;width:42px;height:42px;margin:0;padding:0;border-radius:50%;border:2px solid #aaa;pointer-events:auto;box-shadow:0 2px 5px #000;background-image:radial-gradient(circle at 31% 27%,rgba(255,255,255,.8),rgba(255,255,255,0) 48%);touch-action:none}.zendo-stone.zendo-white{background-color:#fff;border-color:#555}.zendo-stone.zendo-black{background-color:#080808;border-color:#ccc}.zendo-stone.zendo-green{background-color:#31c95a;border-color:#eee}.zendo-stone.zendo-selected{outline:2px solid #ffc84d;outline-offset:2px}
 #saveWarning{display:none;position:absolute;z-index:20;bottom:10px;left:8px;right:8px;max-width:590px;box-sizing:border-box;background:#603a04;border:1px solid #ffdb75;padding:10px;font-size:14px;line-height:1.45;color:#fff}
@@ -707,7 +707,7 @@ function cornerRicochetState(){
   velocityX:p.vx,velocityY:p.vy,edgeHits:p.hits,escaping:p.escaping};});
 }
 function localRuntimeState(){
- var now=toyNow(),toys=[],frame={activeToys:toys},duration,position,i,p;
+ var now=toyNow(),toys=[],frame={activeToys:toys,roundedTriangleTips:!sharpTriangleTips},duration,position,i,p;
  if(toyTimer){
   duration=toyTimer.seconds*1000;
   toys.push('turnTimer');
@@ -792,7 +792,7 @@ function applyRemoteRuntime(payload){
   if(payload.activeToys[i]==='hotPotato')potato=true;
   if(payload.activeToys[i]==='constellationDraw')constellation=true;
   if(payload.activeToys[i]==='ghostPaths')ghost=true;
-  if(payload.activeToys[i]==='diceBubble')dice=true;
+  if(payload.activeToys[i]==='diceBubble'||payload.activeToys[i]==='wireDie')dice=true;
   if(payload.activeToys[i]==='sideGuns')sideGuns=true;
   if(payload.activeToys[i]==='breathing')breathing=true;
   if(payload.activeToys[i]==='nestCycle')nestCycle=true;
@@ -849,16 +849,28 @@ function applyRemoteRuntime(payload){
       (typeof potatoPrevious!=='string'||!potatoPrevious||
        potatoPrevious.length>128||!toyPiece(potatoPrevious))))return false;
  }
- // Modern Controllers can advertise a Dice Bubble without sending these
- // lightweight face fields. Ignore that one visual, retaining other toys.
+ // Modern Lighthouse sends arcade DiceBubbleSnapshot objects under
+ // 'dice' / 'secondDice', selected by diceBubbleCount. The lightweight
+ // edition uses compact 'diceFaces'. Both are read-only Remote visuals.
  var diceModule=window.DilapidatedDiceBubble,diceState=null,diceKey=null;
- if(dice&&payload.diceFaces===undefined)dice=false;
  if(dice){
   if(!diceModule||typeof diceModule.validateRemote!=='function')return false;
-  diceState=diceModule.validateRemote(payload.diceFaces);
-  if(!diceState)return false;
-  diceKey=JSON.stringify(diceState);
+  if(payload.diceFaces!==undefined)
+   diceState=diceModule.validateRemote(payload.diceFaces);
+  else if(payload.diceBubbleCount===1||payload.diceBubbleCount===2||
+          payload.diceBubbleCount===3){
+   if(typeof diceModule.validateModernRemote!=='function')return false;
+   diceState=diceModule.validateModernRemote(payload);
+  }else dice=false;
+  if(dice){
+   if(!diceState)return false;
+   diceKey=JSON.stringify(diceState);
+  }
  }
+ // A paired modern peer can project its tip appearance without overwriting
+ // the local tablet's stored device/board setting.
+ var roundedRemote=payload.roundedTriangleTips;
+ if(roundedRemote!==undefined&&typeof roundedRemote!=='boolean')return false;
  var radarAngle=null,heartbeatOddId=null,heartbeatElapsed=null;
  if(radar&&payload.radarAngleDegrees!==undefined){
   radarAngle=payload.radarAngleDegrees;
@@ -992,6 +1004,7 @@ var previous=remoteRuntime;
     previous.lotteryChoiceId===choice&&previous.lotteryWinnerAge===winnerAge&&
     previous.lotteryActive===lottery&&previous.hotPotatoActive===potato&&
     previous.hotPotatoChoiceId===potatoChoice&&previous.hotPotatoPreviousId===potatoPrevious&&previous.diceKey===diceKey&&
+    previous.roundedTriangleTips===roundedRemote&&
     previous.breathingActive===breathing&&previous.nestCycleActive===nestCycle&&
     previous.radarActive===radar&&previous.radarWireAngle===radarAngle&&
     previous.heartbeatActive===heartbeat&&previous.heartbeatOddId===heartbeatOddId&&
@@ -1012,6 +1025,7 @@ var previous=remoteRuntime;
   lotteryChoiceId:choice,lotteryWinnerAge:winnerAge,lotteryActive:lottery,
   hotPotatoActive:potato,hotPotatoChoiceId:potatoChoice,hotPotatoPreviousId:potatoPrevious,
   diceActive:dice,diceFaces:diceState,diceKey:diceKey,
+  roundedTriangleTips:roundedRemote,
   breathingActive:breathing,nestCycleActive:nestCycle,
   breathingAt:breathing?(previous&&previous.breathingActive?previous.breathingAt:toyNow()):0,
   nestCycleAt:nestCycle?(previous&&previous.nestCycleActive?previous.nestCycleAt:toyNow()):0,
@@ -1060,6 +1074,7 @@ function remoteRuntimeState(){
   hotPotatoChoiceId:remoteRuntime.hotPotatoChoiceId,
   hotPotatoPreviousId:remoteRuntime.hotPotatoPreviousId,
   diceActive:remoteRuntime.diceActive,diceFaces:remoteRuntime.diceFaces,
+  roundedTriangleTips:remoteRuntime.roundedTriangleTips,
   breathingActive:remoteRuntime.breathingActive,
   nestCycleActive:remoteRuntime.nestCycleActive,
   radarActive:remoteRuntime.radarActive,radarAngleDegrees:remoteRuntime.radarWireAngle,
@@ -1658,7 +1673,7 @@ function drawRemoteRipples(now,cx,cy){
   g.stroke();g.restore();
  }
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),lotteryActive=!!toyLottery||!!toyPotato||
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,lotteryActive=!!toyLottery||!!toyPotato||
  !!(remoteRuntime&&(remoteRuntime.lotteryActive||remoteRuntime.hotPotatoActive));
 // A projected Remote Red Sweep must dim the receiver's pieces too, not just
 // draw its red line. An independently running local sweep keeps precedence.
@@ -1716,7 +1731,7 @@ if(!lotteryActive){
   continuousOpacity=a.size===nestWanted?1:.025;
 }
 g.globalAlpha*=continuousOpacity;
-if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();if(sharpTriangleTips)g.moveTo(0,-length/2);else{var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);}g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();if(trianglePhase!==null&&a.kind==='pyramid'){
+if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();if(displaySharpTips)g.moveTo(0,-length/2);else{var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);}g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();if(trianglePhase!==null&&a.kind==='pyramid'){
  var fullAlpha=g.globalAlpha;g.globalAlpha=fullAlpha*.045;g.fill();
  g.globalAlpha=fullAlpha;g.save();g.clip();
  var bounceBand=Math.max(3,length*.16);
@@ -1989,6 +2004,7 @@ bind('sharpTips',function(){
  try{localStorage.setItem('dilapidated-sharp-tips-v1',String(sharpTriangleTips));}catch(e){}
  E('sharpTips').textContent='Sharp triangle tips: '+(sharpTriangleTips?'on':'off');
  update();
+ notifyLocalToyRuntime();
 });
 bind('brightnessGuide',function(){displayGuide('Safari cannot change the iPad screen brightness. Use Control Center or Settings > Display & Brightness. This adjusts the real screen light, not pyramid geometry.');});
 bind('orientationGuide',function(){displayGuide('Use the iPad rotation lock in Control Center. This browser edition preserves pyramid positions in millimeters when the viewport rotates; it cannot override the system orientation lock.');});

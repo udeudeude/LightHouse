@@ -1836,6 +1836,31 @@ assert.equal(remoteDieView.frame,null,'unsupported modern dice frames clear a st
 assert.equal(remoteBoard.applyRuntime({activeToys:['diceBubble'],
  diceFaces:{kinds:['d20'],results:[3]}}),true);
 assert.equal(remoteBoard.remoteRuntimeState().diceFaces.results[0],3);
+// Verify the board's Remote handler recognizes modern wireDie rather than
+// silently hiding it, and preserves other toys on malformed frames.
+let modernDiceConversions=0;
+window.DilapidatedDiceBubble.validateModernRemote=function(frame){
+ modernDiceConversions++;
+ if(frame.diceBubbleCount!==2||!frame.dice||!frame.secondDice)return false;
+ return {bubbles:[{kinds:['standard'],results:[5]},
+                  {kinds:['d20'],results:[19]}]};
+};
+assert.equal(remoteBoard.applyRuntime({
+ activeToys:['wireDie','turnTimer'],
+ diceBubbleCount:2,
+ dice:{selectedIds:['standard#1'],faces:{'standard#1':5}},
+ secondDice:{selectedIds:['d20#1'],faces:{'d20#1':19}},
+ turnTimerProgress:.6
+}),true);
+assert.equal(modernDiceConversions,1);
+assert.equal(JSON.parse(remoteDieView.frame).bubbles.length,2,
+ 'modern paired dice must display both bubbles on the old table');
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.6);
+assert.equal(remoteBoard.applyRuntime({
+ activeToys:['wireDie','turnTimer'],
+ diceBubbleCount:2,dice:{},turnTimerProgress:.9
+}),false,'invalid modern dice must not partially replace the timer');
+assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.6);
 assert.equal(remoteBoard.applyRuntime({activeToys:['turnTimer','redSweep'],
  turnTimerProgress:.5,redSweepY:.3}),true);
 assert.match(ui.toyStatus.innerHTML,/Remote Turn Timer/);
@@ -4367,11 +4392,23 @@ console.log('Dilapidated Lighthouse: cross-tab autosave conflict detection, expo
 // Display parity: shape rendering is user-selectable, preserved in the
 // portable board's table metadata, and included in coherent Undo/Redo.
 click('clear');
+// Earlier import/Remote tests may leave an explicit sharp-tip preference.
+// Normalize the baseline rather than assuming a fresh browser profile.
+if(ui.sharpTips.textContent==='Sharp triangle tips: on')click('sharpTips');
+assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: off',
+  'Display regression must begin from an explicitly rounded board');
+assert.equal(remoteBoard.localRuntimeState().roundedTriangleTips,true,
+  'outbound runtime must initially advertise the rounded appearance');
 click('add');
 click('flat');
 const roundedTipBaseline=drawing.roundedTips;
 assert.ok(roundedTipBaseline>0);
+const beforeSharpRuntimeNotice=localRuntimeUpdates;
 click('sharpTips');
+assert.equal(remoteBoard.localRuntimeState().roundedTriangleTips,false,
+ 'outgoing runtime must reflect the physical sharp-tip appearance');
+assert.ok(localRuntimeUpdates>beforeSharpRuntimeNotice,
+ 'paired peers must be notified when the sharp-tip appearance changes');
 assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: on');
 assert.equal(drawing.roundedTips,roundedTipBaseline,
   'sharp tips must draw actual vertices rather than a quadratic rounded tip');
@@ -4402,4 +4439,20 @@ assert.match(ui.displayGuideStatus.textContent,/rotation lock/);
 click('fullscreenGuide');
 assert.match(ui.displayGuideStatus.textContent,/Add to Home Screen/);
 assert.equal(ui.displayGuideStatus.style.display,'block');
+// Modern Remote runtime appearance is projected temporarily. It must not
+// overwrite local device preferences, Undo history, or saved board geometry.
+const localSharpBefore=ui.sharpTips.textContent;
+const beforeRemoteTipPaint=drawing.roundedTips;
+remoteBoard.setRemotePaired(true,'display',false);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],roundedTriangleTips:true}),true);
+assert.equal(remoteBoard.remoteRuntimeState().roundedTriangleTips,true);
+assert.ok(drawing.roundedTips>beforeRemoteTipPaint,
+ 'modern Remote rounded-tip frame must actually change Canvas rendering');
+assert.equal(ui.sharpTips.textContent,localSharpBefore,
+ 'Remote visual projection must not toggle local sharp-tip preference');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],roundedTriangleTips:'yes'}),false);
+assert.equal(remoteBoard.remoteRuntimeState().roundedTriangleTips,true,
+ 'malformed Remote appearance field cannot replace the last valid frame');
+remoteBoard.clearRemoteRuntime();remoteBoard.setRemotePaired(false);
+assert.equal(ui.sharpTips.textContent,localSharpBefore);
 console.log('Dilapidated Lighthouse: sharp/rounded triangle parity, Undo/Redo and Safari display guidance passed.');
