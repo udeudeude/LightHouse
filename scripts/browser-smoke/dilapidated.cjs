@@ -2755,6 +2755,10 @@ async function run(name,engine,origin){
         localStorage.setItem(dirKey,initial);
         document.getElementById('deleteNamed').click();
         const del={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent};
+        // Earlier browser recovery coverage deliberately left a damaged
+        // archive. Isolate this race without disturbing that recoverable
+        // evidence once the test completes.
+        localStorage.removeItem(damageKey);
         localStorage.setItem(dirKey,'{"truncated":');
         document.getElementById('archiveDamagedNamed').click();
         const archive={raw:localStorage.getItem(dirKey),notice:document.getElementById('namedStatus').textContent,damaged:localStorage.getItem(damageKey)};
@@ -2771,7 +2775,7 @@ async function run(name,engine,origin){
     if(namedConflict.save.raw!==namedConflict.peer||
        namedConflict.del.raw!==namedConflict.peer||
        namedConflict.archive.raw!==namedConflict.peer||
-       namedConflict.archive.damaged!==namedConflict.originalDamage||
+       namedConflict.archive.damaged!==null||
        !/Another tab changed/.test(namedConflict.save.notice)||
        !/Another tab changed/.test(namedConflict.del.notice)||
        !/Another tab changed/.test(namedConflict.archive.notice))
