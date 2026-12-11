@@ -196,4 +196,21 @@ for(let i=0;i<129;i++)sixth.receive([0]); // Tiny packets also need a cap.
 assert.equal(tinyFlood.connected(),false,'queued frame count is bounded independently of bytes');
 assert.equal(sixth.readyState,3);
 assert.equal(states.at(-1),'network overload');
-console.log('Dilapidated Remote MQTT: handshake, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
+// Invalid MQTT framing must retire the socket immediately. Merely reporting
+// a protocol error while continuing to trust the stream risks losing packet
+// boundaries and accepting later messages under a corrupted connection.
+for(const malformed of [[0x30,0x05,0x00],[0x30,0x80,0x80,0x80,0x80,0x00]]){
+ const broken=relay.connect(topic,{onStatus(value){states.push(value);}});
+ const sock=sentSockets.at(-1);
+ sock.open();
+ sock.receive([0x20,0x02,0,0]);
+ sock.receive([0x90,0x03,0,1,1]);
+ assert.equal(broken.connected(),true);
+ sock.receive(malformed);
+ assert.equal(broken.connected(),false,'invalid frame revokes connection');
+ assert.equal(sock.readyState,3,'invalid frame retires the transport');
+ assert.equal(states.at(-1),'protocol error');
+ assert.equal(timers.size,0,'malformed framing clears keepalive timer');
+ assert.equal(timeouts.size,0,'malformed framing clears handshake deadline');
+}
+console.log('Dilapidated Remote MQTT: handshake, framing, subscription, encrypted publish, QoS1, and liveness deadlines passed.');
