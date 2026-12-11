@@ -21,7 +21,12 @@
   var closed=false,peer=false,peerId=null,ready=false,transport=null,secret=null,retry=null,announcer=null,
    clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
    transportGeneration=0,
-   highestBySender=Object.create(null),retryCount=0,phase='deriving';
+   highestBySender=Object.create(null),retryCount=0,phase='deriving',
+   queuedDecrypts=0,queuedCipherBytes=0;
+  // Relay buffering alone does not limit Web Crypto's asynchronous work.
+  // Older Safari may suspend decryption while incoming WebSocket packets
+  // continue to arrive. Bound both queued frame count and encrypted bytes.
+  var maxQueuedDecrypts=24,maxQueuedCipherBytes=2*1024*1024;
   function emit(status){
    phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
   }
@@ -116,7 +121,29 @@
     if(callbacks.onMulti)callbacks.onMulti();
    }
   }
+  function retireTransport(reason){
+   if(closed)return;
+   ready=false;peer=false;peerId=null;
+   // Invalidate every pending encrypted read/write immediately. In particular,
+   // do not make the replacement socket wait for suspended Safari Web Crypto.
+   transportGeneration++;
+   sending=Promise.resolve();receiving=Promise.resolve();
+   queuedDecrypts=0;queuedCipherBytes=0;
+   clearTimer();emit(reason);
+   if(transport){var old=transport;transport=null;old.close();}
+   scheduleRetry();
+  }
   function receive(value,generation){
+   if(closed||generation!==transportGeneration)return;
+   var bytes=typeof value==='string'?value.length:0;
+   if(!bytes||queuedDecrypts>=maxQueuedDecrypts||
+      queuedCipherBytes+bytes>maxQueuedCipherBytes){
+    // Do not silently discard an authoritative seed or board edit: force a
+    // fresh peer handshake and seed instead of accepting a partial stream.
+    retireTransport('network overload');
+    return;
+   }
+   queuedDecrypts++;queuedCipherBytes+=bytes;
    receiving=receiving.then(function(){
     if(closed||!secret||generation!==transportGeneration)return;
     return wire.open(secret,value).then(function(message){
@@ -124,7 +151,12 @@
      // replacement pairs. Never resurrect stale authority or apply a board.
      if(!closed&&generation===transportGeneration)accept(message);
     });
-   }).catch(function(){/* Invalid authenticated payload is discarded. */});
+   }).catch(function(){/* Invalid authenticated payload is discarded. */})
+   .then(function(){
+    if(generation===transportGeneration){
+     queuedDecrypts--;queuedCipherBytes-=bytes;
+    }
+   });
   }
   function connect(){
    if(closed||!secret||transport)return;
@@ -139,18 +171,8 @@
       }else if(status==='disconnected'||status==='network error'||
        status==='broker rejected connection'||status==='subscription rejected'||
        status==='network overload'||status==='protocol error'){
-       // Relay limits are fatal: retaining a paired peer after the socket
-       // closes would leave Remote stuck without reconnection or reseeding.
-       ready=false;peer=false;peerId=null;
-       // Invalidate pending seal/decrypt completions immediately, not just
-       // when the retry timer eventually opens a replacement connection.
-       transportGeneration++;
-       // A suspended Safari Web Crypto operation may never settle. Fresh
-       // traffic must not wait behind an abandoned send/decrypt promise.
-       sending=Promise.resolve();receiving=Promise.resolve();
-       clearTimer();emit(status);
-       if(transport){var old=transport;transport=null;old.close();}
-       scheduleRetry();
+       // Both relay and crypto-backlog failures need a clean peer handshake.
+       retireTransport(status);
       }else if(!ready)emit(status);
      },
      onMessage:function(value){receive(value,generation);}
@@ -170,6 +192,8 @@
   function close(){
    if(closed)return;
    closed=true;ready=false;peer=false;peerId=null;clearTimer();
+   sending=Promise.resolve();receiving=Promise.resolve();
+   queuedDecrypts=0;queuedCipherBytes=0;
    if(transport){var last=transport;transport=null;last.close();}
    emit('closed');
   }
