@@ -66,6 +66,54 @@ async function run(name,engine,origin){
       const c=document.getElementById('c');
       return c&&c.width===window.innerWidth&&c.height===window.innerHeight;
     });
+    // Exercise the actual browser cookie path, not just the Node document
+    // mock. The calibration preference is per-device; it must never leak
+    // from modern Lighthouse by rewriting that app's cookie.
+    await page.evaluate(()=>{
+      document.cookie='lighthouse_calibration=5.75; Path=/';
+      localStorage.removeItem('dilapidated-display-ppm-v1');
+    });
+    await page.reload({waitUntil:'load'});
+    const inheritedPpm=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.dimensions().pixelsPerMm);
+    if(inheritedPpm!==5.75)throw Error('Modern calibration cookie was not inherited on first run');
+    const transferSeed={format:'lighthouse-board',version:4,title:'Cookie transfer',
+      underlay:'none',elements:[{id:'transfer-physical',kind:'pyramid',size:'large',
+        pose:'upright',position:{xMm:25,yMm:35},headingDegrees:30,
+        illumination:'wall'}],structures:[]};
+    await page.evaluate(seed=>window.DilapidatedRemoteBoard.applyProposal(seed,'seed'),transferSeed);
+    await page.locator('#ppm').evaluate(el=>{
+      el.value='4.25';el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    await page.reload({waitUntil:'load'});
+    const localWins=await page.evaluate(()=>({
+      ppm:window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,
+      cookie:document.cookie,
+      position:window.DilapidatedRemoteBoard.exportState().elements[0].position
+    }));
+    if(localWins.ppm!==4.25||!localWins.cookie.includes('lighthouse_calibration=5.75'))
+      throw Error('Local physical calibration must take priority over modern cookie');
+    await page.locator('#modernCalibration').evaluate(el=>el.click());
+    const copied=await page.evaluate(()=>({
+      ppm:window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,
+      stored:localStorage.getItem('dilapidated-display-ppm-v1'),
+      cookie:document.cookie,
+      position:window.DilapidatedRemoteBoard.exportState().elements[0].position
+    }));
+    if(copied.ppm!==5.75||copied.stored!=='5.75'||
+       copied.cookie!==localWins.cookie||
+       Math.abs(copied.position.xMm-localWins.position.xMm)>1e-7||
+       Math.abs(copied.position.yMm-localWins.position.yMm)>1e-7)
+      throw Error('Modern calibration opt-in changed cookie or physical board positions: '+
+        JSON.stringify({localWins,copied}));
+    await page.evaluate(()=>{
+      document.cookie='lighthouse_calibration=; Max-Age=0; Path=/';
+      localStorage.removeItem('dilapidated-display-ppm-v1');
+      window.DilapidatedRemoteBoard.applyProposal({
+        format:'lighthouse-board',version:4,title:'Untitled Table',
+        underlay:'none',elements:[],structures:[]},'seed');
+    });
+    await page.reload({waitUntil:'load'});
     // At narrow-phone width all three essential controls must be visible
     // and tappable without scrolling, rather than pushing Undo offscreen.
     await page.setViewportSize({width:320,height:568});
