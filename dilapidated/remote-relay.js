@@ -54,6 +54,7 @@
   if(ping!==null){root.clearInterval(ping);ping=null;}
   if(pongTimer!==null){root.clearTimeout(pongTimer);pongTimer=null;}
   if(handshakeTimer!==null){root.clearTimeout(handshakeTimer);handshakeTimer=null;}
+  stopBlobRead();
  }
  function fail(reason){
   if(closed)return;
@@ -134,7 +135,26 @@
   // an ordered queue, a later packet can overtake an earlier one, causing
   // Remote replay protection to discard a legitimate control/board message.
   // Bound buffered data to avoid retaining unbounded Blobs on small iPads.
-  var incoming=[],bufferedBytes=0,readingBlob=false,maxBuffered=4*maximum,maxQueuedPackets=128;
+  var incoming=[],bufferedBytes=0,readingBlob=false,activeReader=null,readDeadline=null,
+   maxBuffered=4*maximum,maxQueuedPackets=128;
+  // A suspended Safari FileReader can strand the entire ordered MQTT stream
+  // forever even while the socket still answers PINGREQ. Discarding a single
+  // encrypted frame is unsafe: it may be the Display's authoritative seed.
+  // Retire the socket on timeout so the session re-pairs and re-seeds.
+  function finishBlobRead(reader){
+   if(readDeadline!==null){root.clearTimeout(readDeadline);readDeadline=null;}
+   if(activeReader===reader)activeReader=null;
+   readingBlob=false;
+  }
+  function stopBlobRead(){
+   if(readDeadline!==null){root.clearTimeout(readDeadline);readDeadline=null;}
+   if(activeReader){
+    var reader=activeReader;activeReader=null;
+    reader.onload=null;reader.onerror=null;reader.onabort=null;
+    try{if(typeof reader.abort==='function')reader.abort();}catch(e){}
+   }
+   readingBlob=false;incoming.length=0;bufferedBytes=0;
+  }
   function drainIncoming(){
    if(closed||readingBlob)return;
    while(incoming.length&&!closed){
@@ -147,8 +167,9 @@
     if(root.FileReader&&data&&typeof data.size==='number'){
      readingBlob=true;
      var reader=new root.FileReader();
+     activeReader=reader;
      reader.onload=function(){
-      readingBlob=false;
+      finishBlobRead(reader);
       if(!closed){
        bufferedBytes-=next.size;
        try{decode(new Uint8Array(reader.result));}catch(e){status('invalid packet');}
@@ -156,14 +177,18 @@
       }
      };
      reader.onerror=function(){
-      readingBlob=false;
+      finishBlobRead(reader);
       if(!closed){bufferedBytes-=next.size;status('unreadable message');drainIncoming();}
      };
      // Safari can abort a pending Blob read during memory pressure or page
      // suspension. Treat it as an unreadable frame and advance the queue.
      reader.onabort=reader.onerror;
+     readDeadline=root.setTimeout(function(){
+      readDeadline=null;
+      fail('network error');
+     },15000);
      try{reader.readAsArrayBuffer(data);}
-     catch(e){readingBlob=false;bufferedBytes-=next.size;status('invalid packet');continue;}
+     catch(e){finishBlobRead(reader);bufferedBytes-=next.size;status('invalid packet');continue;}
      return;
     }
     bufferedBytes-=next.size;
