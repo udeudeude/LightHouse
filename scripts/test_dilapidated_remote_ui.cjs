@@ -574,6 +574,36 @@ async function main(){
  assert.equal(documentState.title,'Confirmed by Display');
  boardChanged();await fireTimers();
  assert.equal(messages.length,afterControllerProposal,'acknowledged board state does not echo');
+ // A delayed Display acknowledgement must not erase a newer Controller edit
+ // while that edit is still coalescing or being transmitted.
+ const acknowledgedState=JSON.parse(JSON.stringify(documentState));
+ documentState.title='Controller edit not yet sent';boardChanged();
+ const beforeStaleState=messages.length;
+ controller.callbacks.onApp('state',{role:'display',state:acknowledgedState,
+  control:{displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}}});
+ assert.match(controls.remoteAllowInput.textContent,/locked/,
+  'stale board echoes must still enforce current Display input restrictions');
+ assert.equal(documentState.title,'Controller edit not yet sent',
+  'a delayed Display state cannot erase the pending Controller gesture');
+ assert.equal(messages.length,beforeStaleState,'pending gesture remains coalesced');
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'proposal');
+ assert.equal(messages.at(-1).payload.state.title,'Controller edit not yet sent');
+ const olderProposal=JSON.parse(JSON.stringify(documentState));
+ documentState.title='Controller newer edit';boardChanged();await fireTimers();
+ assert.equal(messages.at(-1).payload.state.title,'Controller newer edit');
+ controller.callbacks.onApp('state',{role:'display',state:olderProposal});
+ assert.equal(documentState.title,'Controller newer edit',
+  'a late echo of the prior proposal must not roll back a later sent proposal');
+ controller.callbacks.onApp('state',{role:'display',state:
+  JSON.parse(JSON.stringify(documentState))});
+ assert.equal(documentState.title,'Controller newer edit',
+  'the current confirmed proposal is still accepted');
+ controller.callbacks.onApp('state',{role:'display',state:{
+  format:'lighthouse-board',version:4,title:'Fresh authoritative Display edit',
+  elements:[],structures:[]}});
+ assert.equal(documentState.title,'Fresh authoritative Display edit',
+  'an independent Display update is accepted after local convergence');
  nextSendFails=true;documentState.title='Retry Controller edit';
  boardChanged();await fireTimers();
  assert.match(controls.remoteStatus.textContent,/could not send board state/);

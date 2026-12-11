@@ -22,7 +22,9 @@
   controllerSeedTimer=null,scheduledRuntime=null,lastRuntimeSent=null,lastRuntimeAttempted=null,
   runtimeInFlight=false,runtimeFailures=0,
   runtimeGeneration=0,runtimePublishSerial=0,runtimeAttempt=0,
-  lastPeerRuntimeSerial=null;
+  lastPeerRuntimeSerial=null,
+  controllerPendingSnapshot=null,controllerRecentProposals=[],
+  controllerProposalChars=0,maxControllerProposalChars=262144;
  var commandBox=document.getElementById('remoteControllerControls');
  var allowInput=document.getElementById('remoteAllowInput');
  var showShapes=document.getElementById('remoteShowShapes');
@@ -121,6 +123,36 @@
  }
  // Board sends are asynchronous. An older success must not mark a newer
  // board as delivered, particularly across a Controller reseed or peer loss.
+ // Preserve a bounded history of Controller proposals. Both lightweight and
+ // modern Display state packets omit proposal identifiers, so a late echo
+ // of an older proposal must not roll back a newer local edit.
+ function resetControllerReconciliation(){
+  controllerPendingSnapshot=null;controllerRecentProposals=[];controllerProposalChars=0;
+ }
+ function rememberControllerProposal(snapshot){
+  // Historical Safari can run out of memory on long sessions. Limit both
+  // history length and actual retained UTF-16 characters, not just entries.
+  if(snapshot.length>maxControllerProposalChars){
+   controllerRecentProposals=[];controllerProposalChars=0;return;
+  }
+  if(controllerRecentProposals[controllerRecentProposals.length-1]===snapshot)return;
+  while(controllerRecentProposals.length>=16||
+        controllerProposalChars+snapshot.length>maxControllerProposalChars){
+   controllerProposalChars-=controllerRecentProposals.shift().length;
+  }
+  controllerRecentProposals.push(snapshot);controllerProposalChars+=snapshot.length;
+ }
+ function controllerStateWouldRollback(state){
+  var incoming=JSON.stringify(state),current=JSON.stringify(board.exportState());
+  if(incoming===current)return false;
+  // A board gesture has not reached (or finished reaching) the Display yet.
+  // Preserve it and let the already scheduled/in-flight proposal complete.
+  if(controllerPendingSnapshot===current&&current!==lastSent)return true;
+  // Two proposals may be encrypted or relayed in order, but acknowledgements
+  // can arrive after newer local gestures. Do not apply obsolete known echoes.
+  var previous=controllerRecentProposals.lastIndexOf(incoming);
+  return previous!==-1&&previous<controllerRecentProposals.length-1;
+ }
  function resetBoardDelivery(){
   boardDeliveryGeneration++;boardDeliveryAttempt=0;boardDeliveryFailures=0;lastSent=null;
   if(scheduled!==null){clearTimeout(scheduled);scheduled=null;}
@@ -175,6 +207,7 @@
   if(!session||!session.connected()||(role==='controller'&&!seeded))return;
   var state=board.exportState(),snapshot=JSON.stringify(state);
   if((kind==='state'||kind==='proposal')&&snapshot===lastSent)return;
+  if(role==='controller'&&kind==='proposal')rememberControllerProposal(snapshot);
   var generation=boardDeliveryGeneration,attempt=++boardDeliveryAttempt;
   var payload={
    role:role,origin:session.clientId,state:state,
@@ -260,13 +293,14 @@
  }
  function changed(){
   if(!active||!active.connected()||(role==='controller'&&!seeded))return;
+  if(role==='controller')controllerPendingSnapshot=JSON.stringify(board.exportState());
   if(scheduled!==null)return;
   scheduled=setTimeout(function(){
    scheduled=null;outbound(role==='display'?'state':'proposal');
   },80);
  }
  function clearSession(){
-  cancelSeedRequest();cancelPublish();resetBoardDelivery();resetRuntimeOrder();seeded=false;resetViewControl();
+  cancelSeedRequest();cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetControllerReconciliation();seeded=false;resetViewControl();
   if(board.clearRemoteRuntime)board.clearRemoteRuntime();
   board.setRemotePaired(false);
   var old=active;active=null;showCommandControls();
@@ -299,12 +333,12 @@
     onStatus:function(value){
      if(active!==session)return;
      if(value!=='paired'){
-      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
+      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetControllerReconciliation();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
      }
      if(value==='paired'){
-      cancelSeedRequest();resetRuntimeOrder();resetBoardDelivery();
+      cancelSeedRequest();resetRuntimeOrder();resetBoardDelivery();resetControllerReconciliation();
       seeded=role==='display';
       board.setRemotePaired(true,role,false);
       if(role==='display'){
@@ -367,11 +401,17 @@
        // Extra responses to earlier hello retries must not overwrite
        // edits made after the first authoritative seed was accepted.
        if(kind==='seed'&&seeded)return;
+       if(kind==='state'&&controllerStateWouldRollback(payload.state)){
+        // Preserve Display control restrictions even if its board echo is old.
+        syncViewControl(payload.control);
+        // Do not destroy a newer Controller gesture or its pending delivery.
+        return;
+       }
        if(!board.applyProposal(payload.state,kind)){
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
        seeded=true;cancelSeedRequest();
-       resetBoardDelivery();syncViewControl(payload.control);
+       resetBoardDelivery();controllerPendingSnapshot=null;syncViewControl(payload.control);
        board.setRemotePaired(true,'controller',true);
        showCommandControls();
        lastSent=JSON.stringify(board.exportState());
@@ -387,7 +427,7 @@
       }
      }
      if(kind==='disconnect'){
-      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetViewControl();
+      cancelSeedRequest();seeded=false;cancelPublish();resetBoardDelivery();resetRuntimeOrder();resetControllerReconciliation();resetViewControl();
       if(board.clearRemoteRuntime)board.clearRemoteRuntime();
       board.setRemotePaired(role==='controller','controller',false);
       notice(role==='controller'
