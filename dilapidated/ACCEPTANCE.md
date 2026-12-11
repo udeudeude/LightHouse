@@ -1,3 +1,13 @@
+## Safari Remote crypto-backpressure and malformed-packet recovery (hardware acceptance pending)
+
+1. On an actual target older iPad Safari, record the device model, operating system/Safari version, physical pixels-per-millimeter calibration, saved board export, published `revision.txt` and diagnostic report. Pair **Dilapidated Table Display** with a modern Lighthouse **Controller** over a network with stable latency.
+2. Use a board with several nested and tipped pyramids. Start an animated Remote toy with frequent runtime updates; drag/rotate a piece on the Controller and verify that Table Display state follows, without ghost positions or incorrect Undo. Record latency and the diagnostics' repaint percentiles.
+3. While updates are arriving, switch Wi-Fi off and on, background and foreground Safari, and allow the old iPad to reconnect. Confirm that previously queued updates cannot overwrite a new Controller state, that neither device can edit during unpaired/locked periods, and that the new Display seed restores the complete board. Repeat after several minutes of operation.
+4. On a test relay or controlled proxy only, deliberately delay decryption/backlog or transmit malformed MQTT frames. Verify the app reports **network overload** or **protocol error**, retires its old socket, and obtains a fresh pairing/seed rather than accepting a partial stream. Ordinary manual interaction cannot reliably trigger the synthetic 24-frame/2-MiB boundary; the deterministic tests cover that condition.
+5. Inspect an exported board after interruptions for exact element identifiers, pose, orientation, nesting and structures. Compare against the Controller and backup before accepting parity. Observe memory over a ten-minute run. Report any error or Safari reload; desktop headless WebKit success is not physical old-device certification.
+
+---
+
 ## Remote hidden-pyramid visual privacy (hardware acceptance pending)
 
 1. On an actual older Safari tablet running Dilapidated Lighthouse **Table Display**, pair with a modern Lighthouse **Controller**. Record both published revisions, Safari version, device models, calibration and board export before any testing. Add one upright pyramid well away from underlay markings and from the screen edge. Leave Remote input locked.
