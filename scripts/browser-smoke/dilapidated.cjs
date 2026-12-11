@@ -2909,6 +2909,56 @@ async function run(name,engine,origin){
        tipVisual.exported!==true)
       throw Error('Sharp-tip setting did not change real Canvas pixels and portable metadata: '+
         JSON.stringify(tipVisual));
+    // Exercise the real select/list controls, escaping and direct management
+    // in both browsers. Preserve existing named-board data after the test.
+    const libraryBrowser=await page.evaluate(()=>{
+      const key='dilapidated-named-boards-v1';
+      const original=localStorage.getItem(key);
+      const oldPrompt=window.prompt,oldConfirm=window.confirm;
+      const name='Board & <script>';
+      const renamed='Board & <renamed>';
+      const duplicate='Board duplicate';
+      const data=localStorage.getItem('dilapidated-lighthouse-v1');
+      try{
+        window.confirm=()=>true;
+        localStorage.setItem(key,JSON.stringify({[name]:data}));
+        document.getElementById('namedRefresh').click();
+        const picker=document.getElementById('namedPicker');
+        const initialNames=Array.from(picker.options).map(option=>option.textContent);
+        const safeMarkup=!picker.innerHTML.includes('<script>');
+        document.getElementById('namedFilter').value='not-present';
+        document.getElementById('namedFilter').dispatchEvent(new Event('input',{bubbles:true}));
+        const filtered=picketNames();
+        document.getElementById('namedFilter').value='';
+        document.getElementById('namedFilter').dispatchEvent(new Event('input',{bubbles:true}));
+        picker.value=name;
+        window.prompt=()=>renamed;
+        document.getElementById('renameSaved').click();
+        const afterRename=JSON.parse(localStorage.getItem(key));
+        picker.value=renamed;
+        window.prompt=()=>duplicate;
+        document.getElementById('duplicateSaved').click();
+        const afterDuplicate=JSON.parse(localStorage.getItem(key));
+        picker.value=duplicate;
+        document.getElementById('deleteNamed').click();
+        const afterDelete=JSON.parse(localStorage.getItem(key));
+        return {initialNames,safeMarkup,filtered,renamed:!!afterRename[renamed],
+          originalGone:!afterRename[name],duplicated:!!afterDuplicate[duplicate],
+          deleted:!afterDelete[duplicate],preserved:!!afterDelete[renamed]};
+        function picketNames(){return Array.from(picker.options).map(option=>option.textContent);}
+      }finally{
+        window.prompt=oldPrompt;window.confirm=oldConfirm;
+        if(original===null)localStorage.removeItem(key);
+        else localStorage.setItem(key,original);
+        document.getElementById('namedRefresh').click();
+      }
+    });
+    if(!libraryBrowser.initialNames.includes('Board & <script>')||
+       !libraryBrowser.safeMarkup||libraryBrowser.filtered.length!==1||
+       !libraryBrowser.renamed||!libraryBrowser.originalGone||
+       !libraryBrowser.duplicated||!libraryBrowser.deleted||!libraryBrowser.preserved)
+      throw Error('Saved-board browser interaction or escaping failed: '+
+        JSON.stringify(libraryBrowser));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
