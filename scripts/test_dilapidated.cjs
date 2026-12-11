@@ -278,7 +278,29 @@ assert.equal(saved[namedKey],validNamedDirectory,
   'an archive confirmation must not reset a peer-repaired directory');
 assert.equal(saved[damagedNamedKey],undefined);
 assert.match(ui.namedStatus.textContent,/Another tab changed/);
+// A different Safari tab may also install a new damaged-data archive while
+// the confirmation is pending. Preserve the newer archive without resetting.
+saved[namedKey]='{"truncated":';
+context.confirm=()=>{saved[damagedNamedKey]='newer archive from peer';return true;};
+click('archiveDamagedNamed');
+assert.equal(saved[namedKey],'{"truncated":');
+assert.equal(saved[damagedNamedKey],'newer archive from peer');
+assert.match(ui.namedStatus.textContent,/Another tab changed/);
+delete saved[damagedNamedKey];
+// Even after writing the damaged archive, a peer may repair the directory
+// before reset. Do not destroy the repair.
 context.confirm=originalNamedConfirm;
+const setWithPeerRepair=context.localStorage.setItem;
+context.localStorage.setItem=(key,value)=>{
+  setWithPeerRepair.call(context.localStorage,key,value);
+  if(key===damagedNamedKey)saved[namedKey]=validNamedDirectory;
+};
+click('archiveDamagedNamed');
+assert.equal(saved[namedKey],validNamedDirectory);
+assert.equal(saved[damagedNamedKey],'{"truncated":');
+assert.match(ui.namedStatus.textContent,/newer directory was preserved/);
+context.localStorage.setItem=setWithPeerRepair;
+delete saved[damagedNamedKey];
 saved[namedKey]='{"truncated":';
 prompts.push('New board after corruption');
 click('saveNamed');
