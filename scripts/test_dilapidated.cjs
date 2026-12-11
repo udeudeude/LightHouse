@@ -4011,8 +4011,11 @@ assert.ok(Math.abs(dimSpan-(14.2875+Math.SQRT2*5.2)*privatePpm)<.01,
   'dim Ripple expands 10.4 mm over a complete physical cycle');
 assert.ok(restoredPaths[0].alpha<brightPaths[0].alpha,
   'dim Ripple must be fainter');
+const outboundBeforeRipple=localRuntimeUpdates;
 const animatedPaths=captureRipplePaths(()=>{advanceToys(180);return true;});
 assert.ok(animatedPaths.length>0,'visible Ripple must keep repainting');
+assert.equal(localRuntimeUpdates,outboundBeforeRipple,
+  'read-only Ripple animation must never publish local Remote toy frames');
 assert.ok(animatedPaths[0].points[1][0]-animatedPaths[0].points[0][0]>dimSpan,
   'Ripple must animate outward, not remain a stationary ring');
 assert.equal(privateBridge.applyControlCommand({
