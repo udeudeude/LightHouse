@@ -267,4 +267,93 @@ for(const event of ['onerror','onabort']){
  assert.equal(timeouts.size,0,'failure clears read watchdog');
 }
 
-console.log('Dilapidated Remote MQTT: handshake, framing, ordered Blob reads, interrupted-reader re-pair, stalled-reader recovery and liveness deadlines passed.');
+// Empty or anomalous MQTT payloads must not silently discard authoritative
+// Display updates while the transport still appears healthy.
+function subscribedSocket(){
+ const session=relay.connect(topic,{
+  onStatus(value){states.push(value);},
+  onMessage(value){messages.push(value);}
+ });
+ const ws=sentSockets.at(-1);
+ ws.open();ws.receive([0x20,0x02,0,0]);ws.receive([0x90,0x03,0,1,1]);
+ assert.equal(session.connected(),true);
+ return {session,ws};
+}
+{
+ const {session,ws}=subscribedSocket();
+ const one=encryptedFrame('View_One');
+ const two=encryptedFrame('View_Two');
+ ws.onmessage({data:new DataView(Uint8Array.from(one).buffer)});
+ ws.onmessage({data:Uint8Array.from(two)});
+ assert.deepEqual(messages.slice(-2),['View_One','View_Two'],
+  'typed arrays and DataViews preserve encrypted MQTT payload bytes');
+ assert.equal(session.connected(),true);
+ session.close();
+ assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+}
+for(const anomaly of ['null','short','string']){
+ const {session,ws}=subscribedSocket();
+ const unreadable=encryptedFrame('Critical_Seed');
+ ws.onmessage({data:{size:unreadable.length,bytes:Array.from(unreadable)}});
+ const pending=pendingReads.pop();
+ assert.ok(pending);
+ const received=messages.length;
+ pending.reader.result=anomaly==='null'?null:
+  anomaly==='string'?'invalid':
+   Uint8Array.from(unreadable.subarray(0,-1)).buffer;
+ pending.reader.onload();
+ assert.equal(session.connected(),false,'bad FileReader result '+anomaly+' must revoke authority');
+ assert.equal(ws.readyState,3,'bad FileReader result retires MQTT socket');
+ assert.equal(states.at(-1),'network error');
+ assert.equal(messages.length,received,'bad read must not emit partial plaintext');
+ assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+}
+for(const anomaly of ['text','empty','invalid-utf8']){
+ const {session,ws}=subscribedSocket();
+ if(anomaly==='text')ws.onmessage({data:'unexpected text'});
+ else if(anomaly==='empty')ws.receive([]);
+ else ws.receive(frame(0x30,Buffer.concat([prefix(topic),Buffer.from([0xff])])));
+ assert.equal(session.connected(),false,'invalid MQTT '+anomaly+' must revoke authority');
+ assert.equal(ws.readyState,3);
+ assert.equal(states.at(-1),'protocol error');
+ assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+}
+{
+ const {session,ws}=subscribedSocket();
+ ws.send=function(){throw Error('suspended Safari socket');};
+ assert.equal(session.publish('Valid_Encrypted'),false,
+  'failed socket sends return false rather than throwing to callers');
+ assert.equal(session.connected(),false,'socket send failure forces re-pair');
+ assert.equal(states.at(-1),'network error');
+ assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+}
+// Fatal packets in the same WebSocket message must stop decoding immediately.
+// A later SUBACK cannot re-emit "connected" after a rejected CONNACK.
+{
+ const bad=relay.connect(topic,{onStatus(value){states.push(value);}});
+ const ws=sentSockets.at(-1);
+ ws.open();
+ ws.receive([0x20,0x02,0,5,0x90,0x03,0,1,1]);
+ assert.equal(bad.connected(),false);
+ assert.equal(ws.readyState,3);
+ assert.equal(states.at(-1),'broker rejected connection');
+ assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+}
+// Even FileReader construction can fail on a memory-constrained Safari tab.
+// In that case retire the relay and re-request the authoritative board.
+{
+ const FileReader=root.FileReader;
+ root.FileReader=class UnavailableReader {
+  constructor(){throw Error('out of memory');}
+ };
+ try{
+  const {session,ws}=subscribedSocket();
+  const seed=encryptedFrame('Construction_Seed');
+  ws.onmessage({data:{size:seed.length,bytes:Array.from(seed)}});
+  assert.equal(session.connected(),false,'FileReader constructor failure revokes authority');
+  assert.equal(ws.readyState,3);
+  assert.equal(states.at(-1),'network error');
+  assert.equal(timers.size,0);assert.equal(timeouts.size,0);
+ }finally{root.FileReader=FileReader;}
+}
+console.log('Dilapidated Remote MQTT: ordered and intact binary frames, reader integrity, failed-send recovery, suspended-reader deadlines and liveness passed.');
