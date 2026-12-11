@@ -55,8 +55,8 @@ async function run(name,engine,origin){
       !probeReport.includes('Local storage: read/write pass'))
       throw Error('Actual Chromium/WebKit Canvas pixel readback or storage diagnostic failed');
     await page.locator('#bench').click();
-    await page.waitForFunction(()=>/Frames drawn: (?!0\\b)[0-9]+/.test(
-      document.getElementById('output').textContent),{timeout:10000});
+    await page.waitForFunction(()=>/Frames drawn: [1-9][0-9]*/.test(
+      document.getElementById('output').textContent),null,{timeout:10000});
     await page.locator('#stop').click();
     if(!(await page.locator('#status').textContent()).includes('stopped by user'))
       throw Error('Older Safari diagnostics Canvas exercise did not stop cleanly');
