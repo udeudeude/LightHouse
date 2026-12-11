@@ -8,6 +8,7 @@ const path=require('node:path');
 const {chromium,webkit}=require('playwright');
 const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
 const html=fs.readFileSync(file,'utf8');
+const diagnosticsHtml=fs.readFileSync(path.join(path.dirname(file),'index.html'),'utf8');
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
@@ -30,6 +31,10 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(remoteAssets[req.url]);return;
   }
+  if(req.url==='/diagnostics.html'){
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+    res.end(diagnosticsHtml);return;
+  }
   if(req.url!=='/board.html'){res.writeHead(404).end();return;}
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
   res.end(html);
@@ -43,6 +48,18 @@ async function run(name,engine,origin){
       deviceScaleFactor:2,isMobile:true,hasTouch:true});
     const page=await context.newPage();
     page.on('pageerror',error=>result.errors.push(String(error.message)));
+    const probeResponse=await page.goto(origin+'/diagnostics.html',{waitUntil:'load',timeout:30000});
+    if(!probeResponse||probeResponse.status()!==200)throw Error('Older Safari diagnostics did not load');
+    const probeReport=await page.locator('#output').textContent();
+    if(!probeReport.includes('Canvas pixel readback: pass')||
+      !probeReport.includes('Local storage: read/write pass'))
+      throw Error('Actual Chromium/WebKit Canvas pixel readback or storage diagnostic failed');
+    await page.locator('#bench').click();
+    await page.waitForFunction(()=>/Frames drawn: (?!0\\b)[0-9]+/.test(
+      document.getElementById('output').textContent),{timeout:10000});
+    await page.locator('#stop').click();
+    if(!(await page.locator('#status').textContent()).includes('stopped by user'))
+      throw Error('Older Safari diagnostics Canvas exercise did not stop cleanly');
     const response=await page.goto(origin+'/board.html',{waitUntil:'load',timeout:30000});
     if(!response||response.status()!==200)throw Error('Board did not load (HTTP '+(response&&response.status())+')');
     await page.waitForFunction(()=>{
