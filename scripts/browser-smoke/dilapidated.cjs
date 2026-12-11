@@ -2707,10 +2707,31 @@ async function run(name,engine,origin){
       if(reconciled.visible!=='FIRST TAB SHARED'||reconciled.warning!=='none')
         throw Error('Explicit cross-tab reconciliation failed: '+JSON.stringify(reconciled));
       await rename(peerTab,'SECOND TAB RECONCILED');
-      const finalShared=await page.evaluate(()=>JSON.parse(
-        localStorage.getItem('dilapidated-lighthouse-v1')).title);
-      if(finalShared!=='SECOND TAB RECONCILED')
-        throw Error('Normal autosave did not resume after explicit reconciliation');
+      // Check the writer first. Safari WebKit can deliver cross-tab storage
+      // updates a little later than the originating tab's synchronous write.
+      // Never treat propagation lag as a failed save, but still require
+      // convergence on the first tab before accepting the regression.
+      const writer=await peerTab.evaluate(()=>({
+        shared:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+        visible:window.DilapidatedRemoteBoard.exportState().title,
+        warning:document.getElementById('saveWarning').textContent
+      }));
+      if(writer.shared!=='SECOND TAB RECONCILED')
+        throw Error('Normal autosave did not resume in writer: '+JSON.stringify(writer));
+      try{
+        await page.waitForFunction(()=>{
+          const raw=localStorage.getItem('dilapidated-lighthouse-v1');
+          return raw&&JSON.parse(raw).title==='SECOND TAB RECONCILED';
+        },null,{timeout:5000});
+      }catch(error){
+        const reader=await page.evaluate(()=>({
+          shared:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).title,
+          visible:window.DilapidatedRemoteBoard.exportState().title,
+          warning:document.getElementById('saveWarning').textContent
+        }));
+        throw Error('Shared autosave did not converge across tabs: '+
+          JSON.stringify({writer,reader,cause:String(error.message)}));
+      }
     }finally{await peerTab.close();}
     // Exercise real Chromium/WebKit localStorage while simulating another tab
     // writing precisely during each synchronous confirmation. This checks
