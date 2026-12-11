@@ -2,13 +2,13 @@
 
 **Reviewed:** December 11, 2026, against the live GitHub repository rather than earlier handoffs. Software, deployed code and physical hardware results are separate. The feature and appearance evidence register is [PARITY.md](PARITY.md). Modern Lighthouse and Abandoned Lighthouse remain unchanged.
 
-**Current main:** [#198 merged at `f54c967d`](https://github.com/udeudeude/LightHouse/commit/f54c967d1ff8382e4ae29f0d07797c0f5c0b14ba) following exact-head success for JavaScript/Flutter, historical HTML and Chromium/WebKit, Android, and iOS. Its production Pages publication and exact deployed revision are still to be independently verified. The preceding [#197 Remote frame integrity merge `48ffa8fa`](https://github.com/udeudeude/LightHouse/commit/48ffa8faf79f288d8f537ae8f543d3f0e9a2454c) has [successful production publishing verification](https://github.com/udeudeude/LightHouse/actions/runs/48866918249).
+**Current main:** [#199 merged at `89a851fc`](https://github.com/udeudeude/LightHouse/commit/89a851fc6dc97ec657add8460019159c014da66a) after all exact-head JavaScript/Flutter, Chromium/WebKit, Android and iOS checks passed; production [Pages run 48877216391](https://github.com/udeudeude/LightHouse/actions/runs/48877216391) passed public board, asset and exact revision probes. #198's earlier navigable menu was also merged and its [Pages publication 48868357594](https://github.com/udeudeude/LightHouse/actions/runs/48868357594) succeeded. The preceding [#197 Remote frame integrity merge `48ffa8fa`](https://github.com/udeudeude/LightHouse/commit/48ffa8faf79f288d8f537ae8f543d3f0e9a2454c) has [successful production publishing verification](https://github.com/udeudeude/LightHouse/actions/runs/48866918249).
 
-**Visible parity now merged:** [#198 navigable menu](https://github.com/udeudeude/LightHouse/pull/198): six category jumps, search and enlarged controls; its Chromium/WebKit live browser checks passed. M01 remains open pending exact public deployment verification and final visual acceptance.
+**Visible parity now merged:** [#198 navigable menu](https://github.com/udeudeude/LightHouse/pull/198) and [#199 Display parity](https://github.com/udeudeude/LightHouse/pull/199), including real Canvas sharp-tip geometry, portable preferences, Undo/Redo and truthful Safari guidance. Chromium/WebKit browser tests and production revision probes passed. M01/M08 still need independent qualitative visual judgment and hardware H01.
 
-**Next visible parity candidate:** [#199 Display controls](https://github.com/udeudeude/LightHouse/pull/199) implements M08 sharp/rounded triangular Canvas rendering, modern-compatible portable preference, Undo/Redo, plus truthful Safari brightness/orientation/full-screen guidance. Its tests and publication must pass before M08 can be considered complete. Real-device physical gates remain open.
+**Current material candidates:** [#200 modern Dice Bubble Remote interoperability](https://github.com/udeudeude/LightHouse/pull/200) and [#201 searchable saved-board browser](https://github.com/udeudeude/LightHouse/pull/201). These branches need exact-head green checks, merge and publishing; neither has been counted closed.
 
-**Material-gap register:** [PARITY.md](PARITY.md) has 10 open independently actionable software gaps (M01–M10), including M01 pending deploy, and three separate hardware gates (H01–H03).
+**Material-gap register:** [PARITY.md](PARITY.md) still has 10 material software gaps (M01–M10) pending full acceptance evidence and three separate physical hardware gates (H01–H03). #198/#199 software is published, while #200/#201 remain proposed.
 
 | List 1 | Software status, evidence and remaining condition |
 | --- | --- |
@@ -25,8 +25,8 @@
 
 ## Current next actions
 
-1. #197 production revision `48ffa8fa` passed exact-head public publishing verification; #198 is merged at `f54c967d`, pending deployment.
-2. Verify public publication of #198; finish #199 exact-head geometry and Display checks, merge and verify its publication. It is the first direct improvement toward M01 in [PARITY.md](PARITY.md).
+1. #197, #198 and #199 published successfully, latest #199 exact public revision `89a851fc` in Pages run 48877216391.
+2. Complete #200 Dice Bubble Remote cross-edition display and #201 searchable saved-board library tests, merge them only after exact-head checks and verify each new public revision.
 3. Continue closing the 10 specifically identified parity gaps on main, prioritizing substantive display, underlay and toy deficiencies. Don't substitute additional defensive fixes for user-visible completion.
 4. Perform [physical acceptance](ACCEPTANCE.md) on actual iPad 2 (iOS 9.3.5) and iPad mini 2 (iOS 12) only after the software is ready. Report individual evidence rather than calling simulator results hardware acceptance.
 5. Create List 2 and disable hourly work **only after independently actionable software gaps have been resolved with verification evidence**. Hardware-only checks remain assigned to physical acceptance.
@@ -40,3 +40,8 @@ Branch `feature/dilapidated-display-parity` implements M08's actual sharp/rounde
 Branch `feature/dilapidated-modern-dice-remote` addresses the concrete M06 failure where the older Table Display cannot show modern Controller Dice Bubble rolls. It accepts modern `wireDie` snapshots with both optional bubbles, renders each visible result read-only, and adds bounded validation and browser/Node tests. Existing lightweight-to-lightweight dice projection remains unchanged. Full toy animation parity and physical old-iPad observation remain open; no parity gap is closed by this unmerged branch.
 
 Status conventions: **resolved** means merged and evidenced; **previously verified** is not proof of the latest deployment; **partial** is neither complete nor certified; **pending hardware** cannot be checked off by simulation.
+
+
+## Saved-board file workflow candidate (PR #201, not yet shipped)
+
+A searchable local saved-board list now offers direct Open, Save Over, Rename, Duplicate and Delete without typing the board name every time. It retains a prompt fallback for older flows and existing save-collision protection. Test coverage is added for name escaping, filtering, deletion preservation and the Chromium/WebKit list interaction. This improves the M04 user experience but **M04 is not closed**: publication, quota and comprehensive recovery/import/export acceptance remain outstanding. No modern or Abandoned Lighthouse files changed.
