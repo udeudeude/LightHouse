@@ -201,7 +201,7 @@ for(const malformed of [[0x30,0x05,0x00],[0x30,0x80,0x80,0x80,0x80,0x00]]){
 // Safari may never complete a FileReader after backgrounding a tab. MQTT
 // keepalive can still succeed in that state, so the Blob itself needs a
 // deadline. Retire the connection rather than silently dropping a board seed.
-const stuck=relay.connect(topic,{onStatus(value){states.push(value);}});
+const stuck=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
 const stuckSocket=sentSockets.at(-1);
 stuckSocket.open();
 stuckSocket.receive([0x20,0x02,0,0]);
@@ -221,7 +221,7 @@ assert.equal(heldReader.onerror,null,'closed socket detaches an obsolete error c
 assert.equal(timers.size,0,'watchdog failure clears keepalive');
 assert.equal(timeouts.size,0,'watchdog failure clears all deadlines');
 
-const promptlyRead=relay.connect(topic,{onStatus(value){states.push(value);}});
+const promptlyRead=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
 const promptSocket=sentSockets.at(-1);
 promptSocket.open();
 promptSocket.receive([0x20,0x02,0,0]);
@@ -245,7 +245,7 @@ assert.equal(timers.size,0,'explicit close leaves no keepalive');
 // A read error/abort is not a harmless malformed packet: dropping it might
 // drop the sole authoritative seed or board edit. Require a fresh handshake.
 for(const event of ['onerror','onabort']){
- const interrupted=relay.connect(topic,{onStatus(value){states.push(value);}});
+ const interrupted=relay.connect(topic,{onStatus(value){states.push(value);},onMessage(value){messages.push(value);}});
  const interruptedSocket=sentSockets.at(-1);
  interruptedSocket.open();
  interruptedSocket.receive([0x20,0x02,0,0]);
