@@ -4181,6 +4181,9 @@ console.log('Dilapidated Lighthouse: safe same-origin modern calibration fallbac
 // suspend the page before notifying it of writes from another tab).
 const crossTabKey='dilapidated-lighthouse-v1';
 const crossTabBackupKey='dilapidated-lighthouse-previous-v1';
+// Earlier calibration tests deliberately delete the on-disk board and reboot
+// the page. Create a fresh baseline in that final, live document first.
+click('add');
 const priorShared=JSON.parse(saved[crossTabKey]);
 const otherTab=JSON.stringify({...priorShared,title:'Edited in another tab'});
 const preservedBackup=saved[crossTabBackupKey];
