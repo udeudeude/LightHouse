@@ -3963,22 +3963,61 @@ function capturePrivateRadii(action){
 function radiusWasDrawn(arcs,r){
   return arcs.some(v=>Math.abs(v-r)<.001);
 }
-const brightMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+// Capture actual outline strokes instead of the obsolete gold circle radius.
+function captureRipplePaths(action){
+  const paths=[],oldMove=canvasContext.moveTo,oldLine=canvasContext.lineTo,
+    oldStroke=canvasContext.stroke;
+  let points=[];
+  canvasContext.moveTo=function(x,y){points=[[x,y]];return oldMove.apply(this,arguments);};
+  canvasContext.lineTo=function(x,y){points.push([x,y]);return oldLine.apply(this,arguments);};
+  canvasContext.stroke=function(){
+    if(typeof this.strokeStyle==='string'&&
+      this.strokeStyle.indexOf('rgba(255,255,255,')===0&&
+      (this.lineWidth===1.6||this.lineWidth===1)){
+      paths.push({points:points.map(point=>point.slice()),
+        alpha:Number(this.strokeStyle.split(',')[3].replace(')','')),
+        width:this.lineWidth});
+    }
+    return oldStroke.apply(this,arguments);
+  };
+  try{assert.equal(action(),true);}finally{
+    canvasContext.moveTo=oldMove;canvasContext.lineTo=oldLine;
+    canvasContext.stroke=oldStroke;
+  }
+  return paths;
+}
+// At half-cycle, every square corner expands along its outward radial vector.
+fakeNow=Math.floor(fakeNow/2250)*2250+1125;
+const brightPaths=captureRipplePaths(()=>privateBridge.applyControlCommand({
   command:'setRipple',elementId:privateId,level:2}));
-assert.ok(radiusWasDrawn(brightMarker,privateBase+13),
-  'a visible pyramid should show its requested Ripple');
-const hiddenMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+assert.equal(brightPaths.length,1,'normal Ripple must paint one polygon path');
+assert.equal(brightPaths[0].points.length,4,'upright square has four vertices');
+assert.equal(brightPaths[0].width,1.6);
+const normalSpan=brightPaths[0].points[1][0]-brightPaths[0].points[0][0];
+assert.ok(Math.abs(normalSpan-(14.2875+Math.SQRT2*8)*privatePpm)<.01,
+  'normal Ripple expands 16 mm over a complete physical cycle');
+const hiddenPaths=captureRipplePaths(()=>privateBridge.applyControlCommand({
   command:'setDisplayShapesVisible',visible:false}));
-assert.equal(radiusWasDrawn(hiddenMarker,privateBase+13),false,
-  'hiding the Table Display must hide an already active Ripple');
-const hiddenNewMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+assert.equal(hiddenPaths.length,0,'hidden Table Display must not paint Ripple');
+const hiddenNewPaths=captureRipplePaths(()=>privateBridge.applyControlCommand({
   command:'setRipple',elementId:privateId,level:1}));
-assert.equal(radiusWasDrawn(hiddenNewMarker,privateBase+7),false,
-  'Ripple commands received while hidden must not expose a pyramid');
-const restoredMarker=capturePrivateRadii(()=>privateBridge.applyControlCommand({
+assert.equal(hiddenNewPaths.length,0,'fresh hidden Ripple cannot reveal a piece');
+const restoredPaths=captureRipplePaths(()=>privateBridge.applyControlCommand({
   command:'setDisplayShapesVisible',visible:true}));
-assert.ok(radiusWasDrawn(restoredMarker,privateBase+7),
-  'restoring shapes restores the retained Ripple level');
+assert.equal(restoredPaths.length,1,'showing shapes restores the retained Ripple');
+assert.equal(restoredPaths[0].width,1,'dim Ripple uses one logical pixel');
+const dimSpan=restoredPaths[0].points[1][0]-restoredPaths[0].points[0][0];
+assert.ok(Math.abs(dimSpan-(14.2875+Math.SQRT2*5.2)*privatePpm)<.01,
+  'dim Ripple expands 10.4 mm over a complete physical cycle');
+assert.ok(restoredPaths[0].alpha<brightPaths[0].alpha,
+  'dim Ripple must be fainter');
+const outboundBeforeRipple=localRuntimeUpdates;
+const animatedPaths=captureRipplePaths(()=>{advanceToys(180);return true;});
+assert.ok(animatedPaths.length>0,'visible Ripple must keep repainting');
+assert.equal(localRuntimeUpdates,outboundBeforeRipple,
+  'read-only Ripple animation must never publish local Remote toy frames');
+assert.ok(animatedPaths[0].points[1][0]-animatedPaths[0].points[0][0]>dimSpan,
+  'Ripple must animate outward, not remain a stationary ring');
 assert.equal(privateBridge.applyControlCommand({
   command:'setRipple',elementId:privateId,level:0}),true);
 const ringAge=.2,ringRadius=privateBase+19+(ringAge*2136/840)*45;
@@ -4011,6 +4050,21 @@ assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
 assert.equal(privateBridge.applyProposal(privateSeed,'state'),true);
 assert.equal(privateBridge.controlState().rippleLevels[privateId],undefined,
   'reimporting an id must not resurrect its previous owner marker');
+// A tipped, rotated wedge uses a real triangle rather than the old circular
+// marker. Its path must rotate with its physical shape, not the screen.
+const rotatedSeed=Object.assign({},privateSeed,{elements:[Object.assign(
+  {},privateSeed.elements[0],{kind:'wedge',pose:'flat',
+    wedgeFlatFace:'triangle',headingDegrees:37})]});
+assert.equal(privateBridge.applyProposal(rotatedSeed,'state'),true);
+const rotatedPath=captureRipplePaths(()=>privateBridge.applyControlCommand({
+  command:'setRipple',elementId:privateId,level:2}));
+assert.equal(rotatedPath.length,1);
+assert.equal(rotatedPath[0].points.length,3,
+  'flat wedge Ripple must trace the three true polygon vertices');
+assert.ok(Math.abs(rotatedPath[0].points[1][1]-rotatedPath[0].points[0][1])>.2,
+  'rotated triangular Ripple edge must not remain horizontal');
+assert.equal(privateBridge.applyControlCommand({
+  command:'clearRipples'}),true);
 privateBridge.setRemotePaired(false);
 console.log('Dilapidated Lighthouse: hidden Remote ripple/Lottery privacy and stale-marker cleanup.');
 
