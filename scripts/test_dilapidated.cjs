@@ -3782,6 +3782,26 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5);
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().angles[0],45,
    'cancelled aim restores original angle');
+
+ // Board commands and viewport changes cancel an unfinished Side Guns aim
+ // before a late touchend can dispatch a round into a replaced board.
+ touch0.ontouchstart({touches:[{clientX:60,clientY:48}],...stopTouch});
+ click('export');
+ touch0.ontouchend({touches:[],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'export during touch aim must not discharge');
+ touch0.ontouchstart({touches:[{clientX:60,clientY:48}],...stopTouch});
+ window.innerWidth=400;events['window:resize']();
+ touch0.ontouchend({touches:[],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'Safari viewport change must cancel unfinished gun aim');
+ window.innerWidth=320;events['window:resize']();
+ touch0.ontouchstart({touches:[{clientX:60,clientY:48}],...stopTouch});
+ events['window:blur']();
+ touch0.ontouchend({touches:[],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5,
+   'page blur must cancel aim without overriding board drag cancellation');
+
  touch0.onmousedown({clientX:36,clientY:36,preventDefault(){}});
  events['window:mousemove']({clientX:38,clientY:38});
  events['window:mouseup']({});
