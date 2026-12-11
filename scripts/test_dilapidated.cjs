@@ -4174,3 +4174,53 @@ assert.equal(window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,prior,
   'an absent cookie must leave current calibration untouched');
 assert.match(ui.calibrationStatus.textContent,/No usable modern Lighthouse calibration/);
 console.log('Dilapidated Lighthouse: safe same-origin modern calibration fallback and explicit transfer.');
+
+
+// A second tab must not overwrite this tab's board or one-step recovery
+// backup. Simulate both delivered and missed storage events (old Safari can
+// suspend the page before notifying it of writes from another tab).
+const crossTabKey='dilapidated-lighthouse-v1';
+const crossTabBackupKey='dilapidated-lighthouse-previous-v1';
+// Earlier calibration tests deliberately delete the on-disk board and reboot
+// the page. Create a fresh baseline in that final, live document first.
+click('add');
+const priorShared=JSON.parse(saved[crossTabKey]);
+const otherTab=JSON.stringify({...priorShared,title:'Edited in another tab'});
+const preservedBackup=saved[crossTabBackupKey];
+const priorVisible=exported().elements.length;
+saved[crossTabKey]=otherTab;
+assert.equal(typeof events['window:storage'],'function',
+  'cross-tab changes should raise a visible warning without replacing this tab');
+events['window:storage']({key:crossTabKey,newValue:otherTab,storageArea:context.localStorage});
+assert.match(ui.saveWarning.textContent,/Another tab changed/);
+click('add');
+assert.equal(saved[crossTabKey],otherTab,
+  'local edits must not overwrite an externally changed autosave');
+assert.equal(saved[crossTabBackupKey],preservedBackup,
+  'a conflicting write must not destroy the previous recoverable version');
+assert.equal(exported().elements.length,priorVisible+1,
+  'the local unsaved work must remain exportable');
+assert.match(ui.saveWarning.textContent,/Export this tab/);
+// Explicit Load saved board intentionally chooses the other tab's version.
+click('load');
+assert.equal(exported().title,'Edited in another tab');
+assert.equal(exported().elements.length,priorVisible);
+assert.equal(ui.saveWarning.style.display,'none');
+click('add');
+assert.notEqual(saved[crossTabKey],otherTab,
+  'normal autosaving must resume after explicitly loading the shared board');
+// Also catch changes when Safari delivers no storage event.
+const missedEvent=JSON.stringify({...JSON.parse(saved[crossTabKey]),title:'Changed while hidden'});
+saved[crossTabKey]=missedEvent;
+const previousBackup=saved[crossTabBackupKey];
+click('add');
+assert.equal(saved[crossTabKey],missedEvent,
+  'read-before-write conflict detection must work without storage events');
+assert.equal(saved[crossTabBackupKey],previousBackup);
+assert.match(ui.saveWarning.textContent,/Another tab changed/);
+click('load');
+assert.equal(exported().title,'Changed while hidden');
+click('add');
+assert.notEqual(saved[crossTabKey],missedEvent,
+  'reconciliation must restore ordinary autosave after a missed storage event');
+console.log('Dilapidated Lighthouse: cross-tab autosave conflict detection, export and reconciliation.');

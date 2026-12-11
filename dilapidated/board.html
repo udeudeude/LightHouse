@@ -1332,7 +1332,7 @@ function drawToyOverlay(){
  }
  function snapshot(){var state={shapes:s,ppm:ppm,grid:grid,ox:ox,oy:oy,snap:snap,checkerUnderlays:checkerUnderlays,title:title,tableData:tableData,unrenderedUnderlay:unrenderedUnderlay};// Recovery must not rewrite old snapshots solely because the canvas has not
  // received its first real dimensions yet. Once sized, persist the origin.
- if(viewportWidth||c.width)state.viewportWidth=viewportWidth||c.width; if(viewportHeight||c.height)state.viewportHeight=viewportHeight||c.height; return JSON.stringify(state);}function lighthouseBoard(){var names=['small','medium','large'],elements=[];for(var i=0;i<s.length;i++){var a=s[i];elements.push({id:a.id||('legacy-'+i),size:names[a.size],pose:a.flat?'flat':'upright',position:{xMm:a.x+(c.width/2+ox)/ppm,yMm:a.y+(c.height/2+oy)/ppm},headingDegrees:a.angle,illumination:a.outline?'wall':'full',kind:a.kind||'pyramid',wedgeFlatFace:a.face||'triangle'});}var structures=[],groups=Object.create(null),groupKinds=Object.create(null);for(var j=0;j<s.length;j++){if(s[j].group){if(!groups[s[j].group])groups[s[j].group]=[];groups[s[j].group].push(s[j].id||('legacy-'+j));groupKinds[s[j].group]=s[j].groupKind||'nest';}}for(var id in groups)if(Object.prototype.hasOwnProperty.call(groups,id)&&groups[id].length>1)structures.push({id:id,kind:groupKinds[id],memberIds:groups[id]});return JSON.stringify({format:'lighthouse-board',version:4,title:title,underlay:unrenderedUnderlay||(grid==='martian'?'martianChess2':grid==='martianHalf'?'martianChessHalf':grid==='square'||grid==='checker'?'infiniteSquare':grid),tableData:(function(){var out={},k;for(k in tableData)if(Object.prototype.hasOwnProperty.call(tableData,k))out[k]=tableData[k];out.checkerUnderlays=checkerUnderlays||grid==='checker';return out;})(),elements:elements,structures:structures},null,2);}function checkpoint(){h.push(snapshot());if(h.length>50)h.shift();redo=[];}function recordGestureUndo(before){if(before&&before!==snapshot()){h.push(before);if(h.length>50)h.shift();redo=[];}}var previousKey='dilapidated-lighthouse-previous-v1',damagedKey='dilapidated-lighthouse-damaged-v1',startupRecoveryBlocked=false,damagedAutosave='',skipBackupAfterRecovery=false,backupWarningPending=false;function showSaveWarning(message){var e=E('saveWarning');e.textContent=message;e.style.display=message?'block':'none';}// Accept legacy decimal strings, but never coerce null, blank text, booleans,
+ if(viewportWidth||c.width)state.viewportWidth=viewportWidth||c.width; if(viewportHeight||c.height)state.viewportHeight=viewportHeight||c.height; return JSON.stringify(state);}function lighthouseBoard(){var names=['small','medium','large'],elements=[];for(var i=0;i<s.length;i++){var a=s[i];elements.push({id:a.id||('legacy-'+i),size:names[a.size],pose:a.flat?'flat':'upright',position:{xMm:a.x+(c.width/2+ox)/ppm,yMm:a.y+(c.height/2+oy)/ppm},headingDegrees:a.angle,illumination:a.outline?'wall':'full',kind:a.kind||'pyramid',wedgeFlatFace:a.face||'triangle'});}var structures=[],groups=Object.create(null),groupKinds=Object.create(null);for(var j=0;j<s.length;j++){if(s[j].group){if(!groups[s[j].group])groups[s[j].group]=[];groups[s[j].group].push(s[j].id||('legacy-'+j));groupKinds[s[j].group]=s[j].groupKind||'nest';}}for(var id in groups)if(Object.prototype.hasOwnProperty.call(groups,id)&&groups[id].length>1)structures.push({id:id,kind:groupKinds[id],memberIds:groups[id]});return JSON.stringify({format:'lighthouse-board',version:4,title:title,underlay:unrenderedUnderlay||(grid==='martian'?'martianChess2':grid==='martianHalf'?'martianChessHalf':grid==='square'||grid==='checker'?'infiniteSquare':grid),tableData:(function(){var out={},k;for(k in tableData)if(Object.prototype.hasOwnProperty.call(tableData,k))out[k]=tableData[k];out.checkerUnderlays=checkerUnderlays||grid==='checker';return out;})(),elements:elements,structures:structures},null,2);}function checkpoint(){h.push(snapshot());if(h.length>50)h.shift();redo=[];}function recordGestureUndo(before){if(before&&before!==snapshot()){h.push(before);if(h.length>50)h.shift();redo=[];}}var previousKey='dilapidated-lighthouse-previous-v1',damagedKey='dilapidated-lighthouse-damaged-v1',startupRecoveryBlocked=false,damagedAutosave='',skipBackupAfterRecovery=false,backupWarningPending=false,lastStoredBoard=null,knownStoredBoard=false;try{lastStoredBoard=localStorage.getItem(key);knownStoredBoard=true;}catch(initialStorageError){}function showSaveWarning(message){var e=E('saveWarning');e.textContent=message;e.style.display=message?'block':'none';}// Accept legacy decimal strings, but never coerce null, blank text, booleans,
  // arrays or objects to zero. That would silently move or resize real pieces.
  function finiteBoardNumber(v){return typeof v==='number'&&isFinite(v)||
   typeof v==='string'&&/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*$/.test(v)&&isFinite(Number(v));}
@@ -1381,7 +1381,43 @@ function drawToyOverlay(){
    }
    return validBoardStructures(b.shapes);
   }catch(e){return false;}
- }function save(){if(startupRecoveryBlocked)return false;var next=snapshot(),backupOk=true;try{var old=localStorage.getItem(key);if(old===next){if(!backupWarningPending)showSaveWarning('');return true;}if(!skipBackupAfterRecovery&&old!==null&&validLocalBoard(old)){try{localStorage.setItem(previousKey,old);backupWarningPending=false;}catch(backupError){backupOk=false;backupWarningPending=true;}}localStorage.setItem(key,next);skipBackupAfterRecovery=false;showSaveWarning(backupOk&&!backupWarningPending?'':'Autosave succeeded, but the previous-board backup could not be updated. Export a separate copy.');return true;}catch(e){showSaveWarning('Autosave failed. Your changes are only in this tab. Export the board before closing or reloading it.');return false;}}// Reserve supplied identifiers before filling gaps. A backup may mix explicit
+ }function autosaveChangedInAnotherTab(){
+ showSaveWarning('Another tab changed the autosaved board. This tab will not overwrite it. Export this tab\'s board before reloading; use Load saved board to open the other tab\'s version.');
+}
+function save(){
+ if(startupRecoveryBlocked)return false;
+ var next=snapshot(),backupOk=true,old;
+ try{
+  old=localStorage.getItem(key);
+  // A second Safari tab must not silently replace a newer board or its
+  // one-step recovery backup. Storage events are advisory; re-read on EVERY
+  // save because backgrounded iPads can miss the notification entirely.
+  if((knownStoredBoard&&old!==lastStoredBoard||!knownStoredBoard&&old!==null)&&old!==next){
+   autosaveChangedInAnotherTab();return false;
+  }
+  if(old===next){
+   lastStoredBoard=old;knownStoredBoard=true;
+   if(!backupWarningPending)showSaveWarning('');
+   return true;
+  }
+  if(!skipBackupAfterRecovery&&old!==null&&validLocalBoard(old)){
+   try{localStorage.setItem(previousKey,old);backupWarningPending=false;}
+   catch(backupError){backupOk=false;backupWarningPending=true;}
+  }
+  localStorage.setItem(key,next);
+  lastStoredBoard=next;knownStoredBoard=true;
+  skipBackupAfterRecovery=false;
+  showSaveWarning(backupOk&&!backupWarningPending?'':'Autosave succeeded, but the previous-board backup could not be updated. Export a separate copy.');
+  return true;
+ }catch(e){
+  showSaveWarning('Autosave failed. Your changes are only in this tab. Export the board before closing or reloading it.');
+  return false;
+ }
+}
+if(window.addEventListener)window.addEventListener('storage',function(event){
+ if(event&&event.key===key&&event.newValue!==lastStoredBoard&&event.newValue!==snapshot())
+  autosaveChangedInAnotherTab();
+},false);// Reserve supplied identifiers before filling gaps. A backup may mix explicit
 // IDs and omitted IDs; deterministic fallback names must never steal another
 // element's original identity (Remote targets and structures depend on it).
 function unusedImportId(prefix,index,reserved){
@@ -2045,7 +2081,11 @@ bind('archiveDamagedNamed',function(){
   namedNotice('Damaged list archived on this device. The new named-board list is empty; copy the archive for long-term recovery.');
  }catch(e){namedNotice('Recovery could not finish: '+e.message+'. Original data must be preserved.');}
 });
-bind('save',function(){if(save())alert('Board saved locally.');else alert('Local storage is unavailable. Use Export Lighthouse board to keep a copy.');});bind('load',function(){try{var v=localStorage.getItem(key);if(v)load(v);else alert('No saved board');}catch(e){alert(e.message);}});bind('restorePrevious',function(){try{var v=localStorage.getItem(previousKey);if(!v||!validLocalBoard(v)){alert('No recoverable previous autosave found.');return;}if(confirm('Restore the previous autosave? The current board will remain recoverable.')){checkpoint();load(v);}}catch(e){alert('Could not restore previous autosave: '+e.message);}});E('grid').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;
+bind('save',function(){if(save())alert('Board saved locally.');else alert('Autosave was not updated. Check the warning and export this board before closing.');});bind('load',function(){try{var v=localStorage.getItem(key);if(v){
+ // Deliberately loading the shared save is the explicit reconciliation path.
+ // Do not adopt the new storage baseline unless the document validates.
+ load(v);lastStoredBoard=v;knownStoredBoard=true;save();
+ }else alert('No saved board');}catch(e){alert(e.message);}});bind('restorePrevious',function(){try{var v=localStorage.getItem(previousKey);if(!v||!validLocalBoard(v)){alert('No recoverable previous autosave found.');return;}if(confirm('Restore the previous autosave? The current board will remain recoverable.')){checkpoint();load(v);}}catch(e){alert('Could not restore previous autosave: '+e.message);}});E('grid').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;
  if(remoteEditingLocked()){
   this.value=grid;
   E('remoteStatus').textContent='Remote board editing is locked. Underlay unchanged.';
