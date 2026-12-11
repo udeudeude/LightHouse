@@ -3850,10 +3850,11 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
    [0,0,0,0]);
  assert.equal(exported().tableData.sideGunAmmo[0],0);
  assert.ok(!exported().tableData.activeToys.includes('sideGuns'));
- // A projectile is a disc of radius 0.8 mm: a near-corner graze
- // must hit, while a wider clearance must remain harmless. The
- // 14.2875 mm upright footprint has 7.14375 mm half-edges.
- for(const edge of [{offset:14.8,hit:true},{offset:16.7,hit:false}]){
+ // Match modern _tickProjectiles: the 0.8 mm painted circle does not
+ // extend the destructive hitbox. The shot CENTER must cross the true
+ // 14.2875 mm polygon; a visual graze remains harmless.
+ for(const edge of [{offset:13.7,hit:true},{offset:14.8,hit:false},
+   {offset:16.7,hit:false}]){
    const edgeTarget={...gunTarget,title:'Side Guns edge clearance '+edge.offset,
      elements:[{...gunTarget.elements[0],id:'edge-'+edge.offset,
        position:{xMm:20,yMm:20+edge.offset}}]};
