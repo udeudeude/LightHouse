@@ -13,9 +13,14 @@ const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
 const menuAsset=fs.readFileSync(path.join(path.dirname(file),'menu-navigation.js'),'utf8');
+const languageAsset=fs.readFileSync(path.join(path.dirname(file),'language-ui.js'),'utf8');
 const remoteAssets=Object.fromEntries(['remote-wire.js','remote-relay.js','remote-session.js','remote-ui.js'].map(name=>[
   '/'+name,fs.readFileSync(path.join(path.dirname(file),name),'utf8')]));
 const server=http.createServer((req,res)=>{
+  if(req.url==='/language-ui.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(languageAsset);return;
+  }
   if(req.url==='/menu-navigation.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(menuAsset);return;
@@ -3042,6 +3047,56 @@ async function run(name,engine,origin){
        !libraryBrowser.duplicated||!libraryBrowser.deleted||!libraryBrowser.preserved)
       throw Error('Saved-board browser interaction or escaping failed: '+
         JSON.stringify(libraryBrowser));
+    // Real WebKit/Chromium language switch, search, persistence and editing.
+    // These strings come from modern Lighthouse's own translation catalogs.
+    const languageFlow=await page.evaluate(()=>{
+      const lang=window.DilapidatedLanguage;
+      const picker=document.getElementById('lhLanguage');
+      if(!lang||!picker)return {missing:true};
+      const originalCount=window.DilapidatedRemoteBoard.exportState().elements.length;
+      const select=code=>{picker.value=code;
+        picker.dispatchEvent(new Event('change',{bubbles:true}));};
+      const find=document.getElementById('lhMenuSearch');
+      const lookup=word=>{find.value=word;
+        find.dispatchEvent(new Event('input',{bubbles:true}));
+        return document.getElementById('save').className.indexOf('lhSearchHidden')<0;};
+      select('es');
+      const spanish=lang.get()==='es'&&
+        document.getElementById('lhJump-file').textContent==='Archivo'&&
+        document.getElementById('save').textContent==='Guardar';
+      const spanishSearch=lookup('Guardar');
+      const englishSearch=lookup('Save');
+      find.value='';find.dispatchEvent(new Event('input',{bubbles:true}));
+      document.getElementById('add').click();
+      const editing=window.DilapidatedRemoteBoard.exportState().elements.length===originalCount+1;
+      document.getElementById('undo').click();
+      const undo=window.DilapidatedRemoteBoard.exportState().elements.length===originalCount;
+      select('ja');
+      const japanese=lang.get()==='ja'&&document.getElementById('save').textContent==='保存';
+      select('de');
+      const german=lang.get()==='de'&&document.getElementById('lhJump-file').textContent==='Datei';
+      select('es');
+      return {spanish,spanishSearch,englishSearch,editing,undo,japanese,german,
+        stored:localStorage.getItem('dilapidated-language-v1')};
+    });
+    if(languageFlow.missing||Object.values(languageFlow).some(value=>value===false)||
+       languageFlow.stored!=='es')
+      throw Error('Historical board language navigation regression: '+
+        JSON.stringify(languageFlow));
+    await page.reload({waitUntil:'load'});
+    const languageReload=await page.evaluate(()=>({
+      selected:document.getElementById('lhLanguage').value,
+      file:document.getElementById('lhJump-file').textContent,
+      label:document.getElementById('save').textContent,
+      board:!!window.DilapidatedRemoteBoard.exportState().elements.length
+    }));
+    if(languageReload.selected!=='es'||languageReload.file!=='Archivo'||
+       languageReload.label!=='Guardar'||!languageReload.board)
+      throw Error('Language preference did not survive browser reload: '+
+        JSON.stringify(languageReload));
+    await page.evaluate(()=>window.DilapidatedLanguage.set('en'));
+    if(await page.locator('#save').textContent()!=='Save')
+      throw Error('Switching to English did not restore the original command');
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
