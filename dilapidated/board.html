@@ -2000,8 +2000,11 @@ bind('structureKind',function(){
 });bind('detach',function(){if(sel>=0&&s[sel].group){checkpoint();detachPoseMember(s[sel]);}});bind('del',function(){if(sel>=0){checkpoint();detachPoseMember(s[sel]);s.splice(sel,1);sel=-1;}});bind('undo',function(){if(h.length){redo.push(snapshot());load(h.pop());}});bind('redo',function(){if(redo.length){h.push(snapshot());load(redo.pop());}});
 var namedBoardsKey='dilapidated-named-boards-v1',namedDamagedKey='dilapidated-named-boards-damaged-v1';
 function namedNotice(message){E('namedStatus').textContent=message;}
-function namedBoards(){
- var out=Object.create(null),raw=localStorage.getItem(namedBoardsKey),data,keys,i,name;
+function namedBoards(raw){
+ // Parse exactly the version read before a potentially long prompt/confirm.
+ // Never combine an old directory with a newly read storage baseline.
+ if(raw===undefined)raw=localStorage.getItem(namedBoardsKey);
+ var out=Object.create(null),data,keys,i,name;
  if(raw===null)return out;
  try{data=JSON.parse(raw);}catch(e){throw Error('Named-board list is damaged. Copy its raw data, then archive and reset it before saving anything new.');}
  if(!data||Object.prototype.toString.call(data)!=='[object Object]')
@@ -2016,9 +2019,23 @@ function namedBoards(){
  }
  return out;
 }
-function namedBoardsOrNotice(){
- try{return namedBoards();}
+function namedBoardsOrNotice(raw){
+ try{return namedBoards(raw);}
  catch(e){namedNotice(e.message);return null;}
+}
+function writeNamedBoardsIfCurrent(expectedRaw,boards,success){
+ try{
+  // Safari tabs can edit the named directory while this tab's modal
+  // is open. Read just before writing: a stale snapshot must not discard
+  // other boards, or resurrect a board deleted by the other tab.
+  if(localStorage.getItem(namedBoardsKey)!==expectedRaw){
+   namedNotice('Another tab changed the named-board list. Nothing was overwritten. Reopen the list and retry.');
+   return false;
+  }
+  localStorage.setItem(namedBoardsKey,JSON.stringify(boards));
+  namedNotice(success);
+  return true;
+ }catch(e){namedNotice('Could not update named boards: '+e.message+'. Original directory was not intentionally reset.');return false;}
 }
 function chooseNamed(boards){
  var names=Object.keys(boards).sort();
@@ -2031,12 +2048,13 @@ bind('saveNamed',function(){
  if(!name)return;
  name=name.replace(/^\s+|\s+$/g,'');
  if(!name||name.length>80){namedNotice('Enter a name up to 80 characters.');return;}
- var boards=namedBoardsOrNotice();
+ var originalRaw,boards;
+ try{originalRaw=localStorage.getItem(namedBoardsKey);}catch(e){namedNotice('Could not read named boards: '+e.message);return;}
+ boards=namedBoardsOrNotice(originalRaw);
  if(!boards)return;
  if(Object.prototype.hasOwnProperty.call(boards,name)&&!confirm('Replace '+name+'?'))return;
  boards[name]=snapshot();
- try{localStorage.setItem(namedBoardsKey,JSON.stringify(boards));namedNotice('Saved '+name+'.');}
- catch(e){namedNotice('Could not save '+name+': '+e.message+'. The existing saved-board list was not intentionally reset.');}
+ writeNamedBoardsIfCurrent(originalRaw,boards,'Saved '+name+'.');
 });
 bind('loadNamed',function(){
  var boards=namedBoardsOrNotice();
@@ -2047,13 +2065,14 @@ bind('loadNamed',function(){
  catch(e){namedNotice('Could not open '+name+': '+e.message+'. Current board unchanged.');}
 });
 bind('deleteNamed',function(){
- var boards=namedBoardsOrNotice();
+ var originalRaw,boards;
+ try{originalRaw=localStorage.getItem(namedBoardsKey);}catch(e){namedNotice('Could not read named boards: '+e.message);return;}
+ boards=namedBoardsOrNotice(originalRaw);
  if(!boards)return;
  var name=chooseNamed(boards);
  if(!name||!confirm('Delete saved board '+name+'?'))return;
  delete boards[name];
- try{localStorage.setItem(namedBoardsKey,JSON.stringify(boards));namedNotice('Deleted '+name+'.');}
- catch(e){namedNotice('Could not delete '+name+': '+e.message+'.');}
+ writeNamedBoardsIfCurrent(originalRaw,boards,'Deleted '+name+'.');
 });
 bind('copyNamedData',function(){
  try{
@@ -2076,7 +2095,17 @@ bind('archiveDamagedNamed',function(){
    return;
   }
   if(!confirm('Archive the damaged named-board list before resetting it? Copy the raw data first.'))return;
+  if(localStorage.getItem(namedBoardsKey)!==raw||
+     localStorage.getItem(namedDamagedKey)!==archived){
+   namedNotice('Another tab changed the named-board data. No archive or reset was written. Recheck and retry.');
+   return;
+  }
   if(archived===null)localStorage.setItem(namedDamagedKey,raw);
+  // Even between archive and reset, another tab may save a valid directory.
+  if(localStorage.getItem(namedBoardsKey)!==raw){
+   namedNotice('Another tab changed the named-board list while archiving. The newer directory was preserved.');
+   return;
+  }
   localStorage.setItem(namedBoardsKey,'{}');
   namedNotice('Damaged list archived on this device. The new named-board list is empty; copy the archive for long-term recovery.');
  }catch(e){namedNotice('Recovery could not finish: '+e.message+'. Original data must be preserved.');}
