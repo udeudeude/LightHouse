@@ -1179,7 +1179,7 @@ function lotteryElementOpacity(id,now){
 }
 function drawLotteryRing(id,age,isRemote,showChoosing){
  // Modern's expanding ring lasts 42 frames at 20 ms, not the entire fade.
- if(!id||!toyPiece(id)||age===null||age>840/2136)return;
+ if(!remoteShapesVisible||!id||!toyPiece(id)||age===null||age>840/2136)return;
  var a=toyPiece(id),progress=Math.max(0,Math.min(1,age*2136/840));
  var radius=(sizes[a.size]*ppm/2)+(isRemote?19:12)+progress*45;
  g.beginPath();
@@ -1386,7 +1386,13 @@ s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
  // closes the previous board's double-tap window. Otherwise one new tap
  // can resize/delete an unrelated piece at the same screen position.
- sel=-1;last=0;update();}function zendoVisible(){return typeof tableData.zendoVisible==='boolean'?tableData.zendoVisible:!!(tableData.activeToys&&tableData.activeToys.indexOf&&tableData.activeToys.indexOf('zendoStones')>=0);}window.dilapidatedZendoBridge={state:function(){return tableData.zendo;},visible:zendoVisible,metadata:function(){return tableData;},patch:function(fields){var changed=false,k;if(remoteEditingLocked()||!fields)return;for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k)&&JSON.stringify(tableData[k])!==JSON.stringify(fields[k]))changed=true;if(!changed)return;cancelPendingGestureForCommand();checkpoint();for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k))tableData[k]=fields[k];update();},changed:function(next){if(remoteEditingLocked())return;if(JSON.stringify(tableData.zendo||{revision:0,stones:[]})===JSON.stringify(next))return;cancelPendingGestureForCommand();checkpoint();tableData.zendo=next;update();}};function update(){var keptConstellation=constellationLiveIds(toyConstellationIds);
+ sel=-1;last=0;update();}function zendoVisible(){return typeof tableData.zendoVisible==='boolean'?tableData.zendoVisible:!!(tableData.activeToys&&tableData.activeToys.indexOf&&tableData.activeToys.indexOf('zendoStones')>=0);}window.dilapidatedZendoBridge={state:function(){return tableData.zendo;},visible:zendoVisible,metadata:function(){return tableData;},patch:function(fields){var changed=false,k;if(remoteEditingLocked()||!fields)return;for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k)&&JSON.stringify(tableData[k])!==JSON.stringify(fields[k]))changed=true;if(!changed)return;cancelPendingGestureForCommand();checkpoint();for(k in fields)if(Object.prototype.hasOwnProperty.call(fields,k))tableData[k]=fields[k];update();},changed:function(next){if(remoteEditingLocked())return;if(JSON.stringify(tableData.zendo||{revision:0,stones:[]})===JSON.stringify(next))return;cancelPendingGestureForCommand();checkpoint();tableData.zendo=next;update();}};function pruneRemoteRipples(){
+  // A removed/replaced pyramid must not retain a marker that could reappear
+  // on an unrelated later import reusing its identifier.
+  for(var id in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,id)&&!toyPiece(id))
+   delete remoteRipples[id];
+ }
+ function update(){pruneRemoteRipples();var keptConstellation=constellationLiveIds(toyConstellationIds);
  if(keptConstellation.length<2)keptConstellation=[];
  var constellationChanged=keptConstellation.join('|')!==toyConstellationIds.join('|');
  toyConstellationIds=keptConstellation;
@@ -1560,7 +1566,8 @@ if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.star
  }
  if(squarePhase!==null){g.globalAlpha=wallAlpha;drawSquareChase(a,i,half,band,squarePhase,squareSeed);}
  }else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.globalAlpha=1;g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
-for(var markerId in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,markerId)){
+// Ripple markers also reveal pyramid locations: a hidden Table Display must not paint them.
+ if(remoteShapesVisible)for(var markerId in remoteRipples)if(Object.prototype.hasOwnProperty.call(remoteRipples,markerId)){
  var marker=toyPiece(markerId);if(!marker)continue;
  var rx=cx+marker.x*ppm,ry=cy+marker.y*ppm,rad=sizes[marker.size]*ppm/2+(remoteRipples[markerId]===2?13:7);
  g.beginPath();g.arc(rx,ry,rad,0,Math.PI*2);
