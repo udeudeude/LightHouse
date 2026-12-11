@@ -92,6 +92,7 @@
     if(!interactive)cancel=true;
     var d=drag,i=indexById(d.id);
     drag=null;
+    if(d.touchId!==null)lastTouch=(new Date()).getTime();
     if(i>=0){
       if(cancel){
         lastTap=0;lastId=-1;
