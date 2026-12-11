@@ -112,6 +112,8 @@ async function run(name,engine,origin){
       window.DilapidatedRemoteBoard.applyProposal({
         format:'lighthouse-board',version:4,title:'Untitled Table',
         underlay:'none',elements:[],structures:[]},'seed');
+      localStorage.removeItem('dilapidated-lighthouse-v1');
+      localStorage.removeItem('dilapidated-lighthouse-previous-v1');
     });
     await page.reload({waitUntil:'load'});
     // At narrow-phone width all three essential controls must be visible
