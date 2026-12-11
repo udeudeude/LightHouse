@@ -1677,6 +1677,62 @@ async function run(name,engine,origin){
       throw Error('Browser two-finger touch targeting/blank pan regression: '+
         JSON.stringify(touchTarget));
 
+    // Real Chromium/WebKit execution with identifier-bearing touch events.
+    // This verifies the board's event wiring, not old iPad hardware.
+    const touchIdentity=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,c=document.getElementById('c');
+      const ppm=board.dimensions().pixelsPerMm,cx=c.width/2,cy=c.height/2;
+      const seed={format:'lighthouse-board',version:4,title:'Touch ownership',
+        underlay:'none',elements:[{id:'touch-identity-test',size:'small',
+          pose:'upright',position:{xMm:cx/ppm,yMm:cy/ppm},
+          headingDegrees:0,illumination:'wall',kind:'pyramid'}],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seed:false};
+      const state=()=>JSON.stringify(board.exportState());
+      const gestureMode=document.getElementById('gestureMode');
+      if(gestureMode.textContent!=='One-finger: move')gestureMode.click();
+      const mode=document.getElementById('rotateMode');
+      for(let i=0;i<3&&mode.textContent!=='Two-finger: rotate';i++)mode.click();
+      function fire(name,points,changed){
+        const ev=new Event(name,{bubbles:true,cancelable:true});
+        const touches=points.map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]}));
+        const changes=(changed||points).map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]}));
+        Object.defineProperty(ev,'touches',{value:touches});
+        Object.defineProperty(ev,'changedTouches',{value:changes});
+        c.dispatchEvent(ev);
+      }
+      const original=state();
+      fire('touchstart',[[1,cx-8,cy],[2,cx+8,cy]]);
+      fire('touchmove',[[2,cx+8,cy+8],[1,cx+8,cy-8]]);
+      fire('touchend',[],[[1,cx+8,cy-8]]);
+      const reordered=board.exportState().elements[0].headingDegrees;
+      const stableRotation=Math.abs(reordered-90)<.01;
+      document.getElementById('undo').click();
+      const undoStable=state()===original;
+      const restored=state();
+      fire('touchstart',[[3,cx,cy]]);
+      fire('touchmove',[[3,cx+32,cy+6]]);
+      const moved=state()!==restored;
+      fire('touchmove',[[4,cx+50,cy+16]]);
+      fire('touchend',[],[[4,cx+50,cy+16]]);
+      const replacedRollback=state()===restored&&moved;
+      fire('touchstart',[[5,cx-8,cy],[6,cx+8,cy]]);
+      fire('touchmove',[[5,cx+8,cy-8],[6,cx+8,cy+8]]);
+      const rotating=state()!==restored;
+      fire('touchstart',[[5,cx+8,cy-8],[6,cx+8,cy+8],[7,cx+40,cy+40]]);
+      fire('touchmove',[[5,cx+12,cy-8],[6,cx+12,cy+8]]);
+      fire('touchend',[],[[7,cx+40,cy+40]]);
+      const thirdFingerRollback=rotating&&state()===restored;
+      fire('touchstart',[[8,cx-8,cy],[9,cx+8,cy]]);
+      fire('touchmove',[[8,cx+8,cy-8],[9,cx+8,cy+8]]);
+      fire('touchend',[],[[8,cx+8,cy-8]]);
+      const freshGesture=Math.abs(board.exportState().elements[0].headingDegrees-90)<.01;
+      document.getElementById('undo').click();
+      return {stableRotation,undoStable,replacedRollback,thirdFingerRollback,
+        freshGesture,restoreAfterUndo:state()===original};
+    });
+    if(Object.values(touchIdentity).some(value=>!value))
+      throw Error('Browser board touch-identifier regression: '+JSON.stringify(touchIdentity));
+
     // Browser-engine confirmation of the other transform paths missed by
     // two-finger gesture coverage. This is modern WebKit, not Safari 9.
     const offsetCommands=await page.evaluate(async()=>{
