@@ -54,7 +54,11 @@ const document = {
     if(id==='c') return canvas;
     if(!ui[id]) {
       assert.ok(html.includes('id="'+id+'"'), 'Missing control '+id);
-      ui[id]={style:{},value:'',innerHTML:'',onclick:null,onchange:null};
+      ui[id]={style:{},value:'',innerHTML:'',onclick:null,onchange:null,
+        getBoundingClientRect(){
+          return {left:id==='gun1'||id==='gun3'?canvas.width-132:0,
+            top:id==='gun2'||id==='gun3'?canvas.height-132:0};
+        }};
     }
     return ui[id];
   }
@@ -3749,3 +3753,98 @@ assert.equal(window.DilapidatedRemoteBoard.cornerRicochetState().length,0,
 assert.equal(toyIntervals.size,0,
  'natural projectile expiration stops the animation ticker');
 console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspension, Canvas and saved-board safety.');
+
+ // Side Guns: unlike the cosmetic ricochets, these four real launchers
+ // consume saved ammunition and destroy a physically intersected pyramid.
+ const gunEmpty={format:'lighthouse-board',version:4,
+   title:'Side Guns regression',underlay:'none',tableData:{},
+   elements:[],structures:[]};
+ assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunEmpty,'seed'),true);
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,false);
+ const gunDraws=drawing.circles;
+ click('sideGuns');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,true);
+ assert.deepEqual(Array.from(window.DilapidatedRemoteBoard.sideGunState().ammo),
+   [5,5,5,5]);
+ assert.ok(drawing.circles>gunDraws,'Canvas shows armed gun bodies and ammunition');
+ assert.ok(exported().tableData.activeToys.includes('sideGuns'),
+   'modern activeToys key persists');
+ click('sideGuns'); // fully loaded toggle unloads exactly as modern does
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,false);
+ click('sideGuns');
+ const touch0=ui.gun0;
+ const stopTouch={preventDefault(){}};
+ touch0.ontouchstart({touches:[{clientX:32,clientY:32}],...stopTouch});
+ touch0.ontouchmove({touches:[{clientX:58,clientY:35}],...stopTouch});
+ touch0.ontouchcancel(stopTouch);
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().shots.length,0,
+   'Safari touchcancel must never discharge');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],5);
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().angles[0],45,
+   'cancelled aim restores original angle');
+ touch0.onmousedown({clientX:36,clientY:36,preventDefault(){}});
+ events['window:mousemove']({clientX:38,clientY:38});
+ events['window:mouseup']({});
+ let gunState=window.DilapidatedRemoteBoard.sideGunState();
+ assert.equal(gunState.ammo[0],4);
+ assert.equal(gunState.shots.length,1);
+ assert.ok(Math.abs(Math.hypot(gunState.shots[0].vx,
+   gunState.shots[0].vy)-85)<.00001);
+ assert.equal(exported().elements.length,0,'firing at empty space is harmless');
+ assert.deepEqual(Array.from(exported().tableData.sideGunAmmo),[4,5,5,5]);
+ const gunInitialX=gunState.shots[0].xMm;
+ advanceToys(100);
+ assert.ok(window.DilapidatedRemoteBoard.sideGunState().shots[0].xMm>
+   gunInitialX+5,'projectile travels in physical millimeters');
+ document.hidden=true;events['document:visibilitychange']();
+ const gunPaused=JSON.stringify(window.DilapidatedRemoteBoard.sideGunState().shots);
+ advanceToys(20000);
+ document.hidden=false;events['document:visibilitychange']();
+ assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.sideGunState().shots),
+   gunPaused,'background Safari must freeze the shot');
+ click('stopGuns');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().shots.length,0);
+ assert.equal(toyIntervals.size,0,'unloading releases projectile timers');
+ const gunTarget={...gunEmpty,title:'Side Guns impact',
+   elements:[{id:'gun-target',size:'small',pose:'upright',
+     headingDegrees:0,illumination:'full',
+     position:{xMm:20,yMm:20}}]};
+ assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunTarget,'seed'),true);
+ click('sideGuns');
+ const gunTargetCount=exported().elements.length;
+ touch0.ontouchstart({touches:[{clientX:38,clientY:38}],...stopTouch});
+ touch0.ontouchend({touches:[],...stopTouch});
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],4);
+ let gunTicks=0;
+ while(exported().elements.length&&gunTicks++<35)advanceToys(100);
+ assert.equal(exported().elements.length,0,
+   'substepped round destroys the exact physical polygon it strikes');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().impacts,1,
+   'impact ring is visible for 0.8 seconds');
+ click('undo');
+ assert.equal(exported().elements.length,gunTargetCount,
+   'Side Guns destruction has one proper Undo checkpoint');
+ click('stopGuns');
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,false);
+ assert.deepEqual(Array.from(window.DilapidatedRemoteBoard.sideGunState().ammo),
+   [0,0,0,0]);
+ assert.equal(exported().tableData.sideGunAmmo[0],0);
+ assert.ok(!exported().tableData.activeToys.includes('sideGuns'));
+ const gunSaved=exported();
+ assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunSaved,'seed'),true);
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().active,false);
+ // A round already in flight must not delete a remotely locked display.
+ assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunTarget,'seed'),true);
+ click('sideGuns');
+ touch0.ontouchstart({touches:[{clientX:38,clientY:38}],...stopTouch});
+ touch0.ontouchend({touches:[],...stopTouch});
+ window.DilapidatedRemoteBoard.setRemotePaired(true);
+ advanceToys(500);
+ assert.equal(window.DilapidatedRemoteBoard.sideGunState().shots.length,0,
+   'locking Remote must disarm already launched bullets');
+ assert.equal(exported().elements.length,1,'locked Remote board survives gun fire');
+ window.DilapidatedRemoteBoard.setRemotePaired(false);
+ click('stopGuns');
+ assert.equal(toyIntervals.size,0);
+ console.log('Dilapidated Lighthouse: Side Guns ammunition, physical impacts, Undo, Safari cancellation and Remote lock.');
+
