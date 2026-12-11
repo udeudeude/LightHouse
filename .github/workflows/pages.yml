@@ -202,3 +202,4 @@ jobs:
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-relay.js" | grep -Fq "MQTT 3.1.1/WebSocket transport"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-session.js" | grep -Fq "Encrypted Remote pairing"
           curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/remote-ui.js" | grep -Fq "Experimental encrypted Remote Table Display"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 5 "${url%/}/dilapidated/language-ui.js?commit=${{ github.sha }}" | grep -Fq "ES5-only language navigation"
