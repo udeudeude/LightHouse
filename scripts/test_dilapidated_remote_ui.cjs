@@ -176,6 +176,21 @@ async function main(){
  assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
   'Remote Random Event Zone must not change the authoritative board');
 
+ // Compact Ghost Paths carry bounded physical samples, not just a flag.
+ localToyFrame={activeToys:['ghostPaths'],ghostTrails:[
+  {id:'pyramid-1',points:[[1.2,-3.4],[5.6,7.8]]}]};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtime');
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.ghostTrails)),
+  [{id:'pyramid-1',points:[[1.2,-3.4],[5.6,7.8]]}]);
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'Remote ghost trails must never mutate a saved board');
+ localToyFrame={activeToys:[]};localToyChanged();await fireTimers();
+ assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.activeToys)),[],
+  'Remote Ghost Paths stop sends a terminal clear');
+ assert.equal(messages.at(-1).payload.ghostTrails,undefined,
+  'terminal clear does not leak old movement samples');
+
  // Static Constellation Draw needs the ordered IDs, not just an activity bit.
  localToyFrame={activeToys:['constellationDraw'],
   constellationElementIds:['pyramid-1','pyramid-2']};

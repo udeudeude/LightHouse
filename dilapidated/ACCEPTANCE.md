@@ -1,3 +1,13 @@
+## Ghost Paths lightweight Remote mirroring (not physically tested)
+
+1. On two actual iPads, record both models, operating-system/Safari versions, ruler calibration and the deployed commit. Pair a lightweight Table Display with a lightweight Controller. Export the board before starting, then enable Ghost Paths and move at least three pyramids to create long curved trails.
+2. Verify that recent motion appears on the peer as a translucent path anchored to the same physical positions. The local edition retains up to 84 samples per element; to bound network traffic the peer receives only the **most recent 42 samples for at most 16 tracked elements**, quantized to 0.1 mm. Check a movement of more than 2.4 mm triggers an updated frame, while idling does not keep transmitting. Test a board with 20 pieces and record which trails were sent.
+3. Pan, rotate and recalibrate each iPad; trails must follow physical piece coordinates. Hide the Display's pyramids remotely, verify neither local nor peer trails disclose positions, then reveal them. Delete a piece, import another board, stop Ghost Paths and disconnect: obsolete traces must not persist or reappear.
+4. Verify saved boards, Undo/Redo and exports contain no trail history. Repeat for 20 minutes on the oldest available hardware, noting packet latency, screen freezes, memory pressure, reconnection and Safari reloads.
+5. Pair a modern Lighthouse device separately. This compact Ghost Trails packet **is not modern runtime wire parity**; document whether the modern peer ignores it, and do not claim interoperability or historical Safari support without real measurements.
+
+---
+
 ## Constellation Draw: real older-iPad acceptance (not yet performed)
 
 1. Record model, Safari and operating-system version, displayed commit and measured pixels per millimeter. Lay out six separated pieces, including a wedge and a group. Toggle **Constellation Draw**: a thin translucent chain joins two to five *different* real centers with small outlined dots; ordinary piece illumination stays unchanged. Toggle off: connections immediately disappear.

@@ -227,6 +227,7 @@
   if(frame.hotPotatoChoiceId!==undefined)payload.hotPotatoChoiceId=frame.hotPotatoChoiceId;
   if(frame.hotPotatoPreviousId!==undefined)payload.hotPotatoPreviousId=frame.hotPotatoPreviousId;
   if(frame.constellationElementIds!==undefined)payload.constellationElementIds=frame.constellationElementIds;
+   if(frame.ghostTrails!==undefined)payload.ghostTrails=frame.ghostTrails;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
   if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;
