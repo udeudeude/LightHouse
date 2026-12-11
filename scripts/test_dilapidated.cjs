@@ -4391,23 +4391,28 @@ console.log('Dilapidated Lighthouse: cross-tab autosave conflict detection, expo
 
 // Display parity: shape rendering is user-selectable, preserved in the
 // portable board's table metadata, and included in coherent Undo/Redo.
+// Calibration reboot tests above replace the bridge and all event handlers.
+// Never assert against the stale bridge captured before those page reloads.
+const displayBridge=window.DilapidatedRemoteBoard;
+let displayRuntimeUpdates=0;
+displayBridge.onRuntimeChange(function(){displayRuntimeUpdates++;});
 click('clear');
 // Earlier import/Remote tests may leave an explicit sharp-tip preference.
 // Normalize the baseline rather than assuming a fresh browser profile.
 if(ui.sharpTips.textContent==='Sharp triangle tips: on')click('sharpTips');
 assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: off',
   'Display regression must begin from an explicitly rounded board');
-assert.equal(remoteBoard.localRuntimeState().roundedTriangleTips,true,
+assert.equal(displayBridge.localRuntimeState().roundedTriangleTips,true,
   'outbound runtime must initially advertise the rounded appearance');
 click('add');
 click('flat');
 const roundedTipBaseline=drawing.roundedTips;
 assert.ok(roundedTipBaseline>0);
-const beforeSharpRuntimeNotice=localRuntimeUpdates;
+const beforeSharpRuntimeNotice=displayRuntimeUpdates;
 click('sharpTips');
-assert.equal(remoteBoard.localRuntimeState().roundedTriangleTips,false,
+assert.equal(displayBridge.localRuntimeState().roundedTriangleTips,false,
  'outgoing runtime must reflect the physical sharp-tip appearance');
-assert.ok(localRuntimeUpdates>beforeSharpRuntimeNotice,
+assert.ok(displayRuntimeUpdates>beforeSharpRuntimeNotice,
  'paired peers must be notified when the sharp-tip appearance changes');
 assert.equal(ui.sharpTips.textContent,'Sharp triangle tips: on');
 assert.equal(drawing.roundedTips,roundedTipBaseline,
@@ -4443,16 +4448,16 @@ assert.equal(ui.displayGuideStatus.style.display,'block');
 // overwrite local device preferences, Undo history, or saved board geometry.
 const localSharpBefore=ui.sharpTips.textContent;
 const beforeRemoteTipPaint=drawing.roundedTips;
-remoteBoard.setRemotePaired(true,'display',false);
-assert.equal(remoteBoard.applyRuntime({activeToys:[],roundedTriangleTips:true}),true);
-assert.equal(remoteBoard.remoteRuntimeState().roundedTriangleTips,true);
+displayBridge.setRemotePaired(true,'display',false);
+assert.equal(displayBridge.applyRuntime({activeToys:[],roundedTriangleTips:true}),true);
+assert.equal(displayBridge.remoteRuntimeState().roundedTriangleTips,true);
 assert.ok(drawing.roundedTips>beforeRemoteTipPaint,
  'modern Remote rounded-tip frame must actually change Canvas rendering');
 assert.equal(ui.sharpTips.textContent,localSharpBefore,
  'Remote visual projection must not toggle local sharp-tip preference');
-assert.equal(remoteBoard.applyRuntime({activeToys:[],roundedTriangleTips:'yes'}),false);
-assert.equal(remoteBoard.remoteRuntimeState().roundedTriangleTips,true,
+assert.equal(displayBridge.applyRuntime({activeToys:[],roundedTriangleTips:'yes'}),false);
+assert.equal(displayBridge.remoteRuntimeState().roundedTriangleTips,true,
  'malformed Remote appearance field cannot replace the last valid frame');
-remoteBoard.clearRemoteRuntime();remoteBoard.setRemotePaired(false);
+displayBridge.clearRemoteRuntime();displayBridge.setRemotePaired(false);
 assert.equal(ui.sharpTips.textContent,localSharpBefore);
 console.log('Dilapidated Lighthouse: sharp/rounded triangle parity, Undo/Redo and Safari display guidance passed.');
