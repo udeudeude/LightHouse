@@ -1,3 +1,13 @@
+## Corner Ricochet: genuine older-iPad acceptance (not yet performed)
+
+1. Record actual device model, system/Safari version, displayed published revision, and ruler-verified pixels per millimeter. On an empty board, launch Corner Ricochet; four 2.1 mm luminous balls should begin 2.1 mm in from the four screen corners and travel inward at the same physically calibrated speed as modern Lighthouse. The effect must not change board exports or Undo.
+2. Balls travel at modern 42 mm/s base speeds (with the four velocity vectors implemented in board code). The first three screen-edge contacts should reflect, and on the fourth edge hit each ball escapes and eventually disappears. Test small and large viewports and device orientation changes while the animation runs.
+3. Put a flat triangle, tilted pyramid, upright square and wedge in the paths. Balls should reflect from actual rotated polygon boundaries, not a rectangular approximation. Pan and resize: balls remain anchored to the physical screen coordinates, while polygon collisions follow the displayed pieces.
+4. Launch repeatedly (maximum sixteen simultaneous balls), stop, background Safari for 30 seconds and return. Confirm paused motion, immediate cleanup, no orphaned animation interval and stable performance over ten minutes. Pair Remote and verify no hidden shapes leak through projectile reactions; this version does not claim projected projectile parity to a modern Controller.
+5. Before and after, compare named saves, exports, recovery and Undo/Redo. Desktop Chromium/WebKit tests cannot certify genuine older Safari, physical calibration or the visual feel of actual pyramids.
+
+---
+
 ## Ghost Paths lightweight Remote mirroring (not physically tested)
 
 1. On two actual iPads, record both models, operating-system/Safari versions, ruler calibration and the deployed commit. Pair a lightweight Table Display with a lightweight Controller. Export the board before starting, then enable Ghost Paths and move at least three pyramids to create long curved trails.
