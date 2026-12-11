@@ -1,3 +1,13 @@
+## One-way modern web calibration transfer (physical acceptance pending)
+
+1. On the same physical iPad and Safari browser, open modern Lighthouse and manually calibrate a 50 mm line against a physical ruler and the Large pyramid against a 25.4 mm square. Record the calibration and actual model/system/Safari versions. Ensure `lighthouse_calibration` is visible on the same origin; do not share unrelated cookies or Remote keys.
+2. On a fresh Dilapidated installation with no `dilapidated-display-ppm-v1` preference, open the lightweight board: it should use the modern calibration. Verify both the 50 mm ruler and 25.4 mm square physically, including after rotating the device. The existence of a cookie is not proof that a calibration is accurate.
+3. On the same device, explicitly set a different Dilapidated calibration, then reload. The local value must take precedence. Press **Use modern Lighthouse calibration from this browser** to copy the modern measurement, verify the rulers again, and confirm that modern Lighthouse's calibration remains unchanged.
+4. Export the same board, including angled, flat and nested pieces, before/after transferring calibration and after orientation changes. Compare the `position.xMm`, `position.yMm`, `headingDegrees`, identifiers and structure membership. Calibrating a display must not move physical board coordinates or create spurious Undo edits.
+5. In a clean or private Safari context without the modern cookie, and with an invalid/oversized cookie in a controlled test context, verify the existing iPad fallback and manual ruler controls. Confirm that Remote input lock refuses calibration writes. Repeat across actual older Safari versions; Chromium/WebKit automation cannot establish physical size.
+
+---
+
 ## Remote encryption liveness and disconnect (physical acceptance pending)
 
 1. On the actual target older iPad Safari, record device/system/Safari versions, diagnostics, exact published revision and exported board. Pair Dilapidated Table Display with a modern Lighthouse Controller; verify the Controller receives an authoritative seed before it may edit.
