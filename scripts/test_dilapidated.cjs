@@ -3873,8 +3873,9 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(window.DilapidatedRemoteBoard.applyProposal(gunTarget,'seed'),true);
  click('sideGuns');
  const gunTargetCount=exported().elements.length;
- touch0.ontouchstart({touches:[{clientX:38,clientY:38}],...stopTouch});
- touch0.ontouchend({touches:[],...stopTouch});
+ // The real finger that started the aim releases it and fires exactly once.
+ touch0.ontouchstart({touches:[gunFinger(600,38,38)],...stopTouch});
+ touch0.ontouchend({touches:[],changedTouches:[gunFinger(600,38,38)],...stopTouch});
  assert.equal(window.DilapidatedRemoteBoard.sideGunState().ammo[0],4);
  let gunTicks=0;
  while(exported().elements.length&&gunTicks++<35)advanceToys(100);
