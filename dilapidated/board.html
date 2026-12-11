@@ -110,7 +110,7 @@ function modernPpm(){
 }
 function devicePpm(){
  try{
-  var raw=localStorage.getItem(calibrationKey),v=Number(raw);
+  // devicePpm() runs before calibrationKey's assignment during startup.\n  var raw=localStorage.getItem('dilapidated-display-ppm-v1'),v=Number(raw);
   if(raw!==null&&isFinite(v)&&v>=1&&v<=30)return v;
  }catch(e){}
  return modernPpm();
