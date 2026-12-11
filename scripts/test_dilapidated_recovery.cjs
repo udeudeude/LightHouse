@@ -114,15 +114,22 @@ for(const [label,mutate] of [
  app.click('recoverPreviousStartup');
  assert.equal(JSON.parse(app.saved[primary]).title,'Previous playable board');
 }
-// A corrupt on-disk current board, introduced while the app is open,
-// must never overwrite the known-good previous autosave on the next edit.
+// A corrupt on-disk current board, introduced by another tab while this one
+// is open, must not overwrite the known-good previous autosave OR the corrupt
+// original bytes. Keep this tab's unsaved edits exportable instead.
 app=launch({[primary]:original,[previous]:backup});
 const corruptBackupCandidate=JSON.parse(original);
 corruptBackupCandidate.shapes[0].id='';
-app.saved[primary]=JSON.stringify(corruptBackupCandidate);
+const externalCorruption=JSON.stringify(corruptBackupCandidate);
+app.saved[primary]=externalCorruption;
 app.click('add');
-assert.equal(app.saved[previous],backup,'invalid previous board must not poison recovery');
-assert.equal(JSON.parse(app.saved[primary]).shapes.length,2);
+assert.equal(app.saved[previous],backup,'invalid external board must not poison recovery');
+assert.equal(app.saved[primary],externalCorruption,
+  'a stale tab must not overwrite even corrupt external autosaves');
+assert.match(app.ui.saveWarning.textContent,/Another tab changed/);
+app.click('export');
+assert.equal(JSON.parse(app.prompts[app.prompts.length-1].value).elements.length,2,
+  'both locally edited pieces must remain available to export');
 // A malformed prior backup cannot dismiss the recovery screen.
 app=launch({[primary]:bad,[previous]:'{broken'});
 app.click('recoverPreviousStartup');
