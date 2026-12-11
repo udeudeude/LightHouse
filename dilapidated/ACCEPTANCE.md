@@ -1,3 +1,12 @@
+## Side Guns independent touch ownership (pending real older Safari)
+
+1. Record older iPad model, system and Safari version, calibration and exact deployed revision. Activate Side Guns on an otherwise empty board. Aim one gun with finger A; while maintaining contact, put finger B on blank board space or a different gun. Lift A and B in both orders. No ammunition must be spent, no projectile created, and the aim should return to its original angle. Repeat after moving A to adjust aim.
+2. Start an aim with finger A and release another finger B first, without lifting A. Verify neither B's movement nor its release redirects the aim or dispatches a shot. Repeat with B touching inside the gun's target. Cancel an aim using Safari backgrounding, viewport rotation and an incoming Remote editing lock; no late release may fire.
+3. Perform a valid one-finger aim-and-release and verify **exactly one** shot and one ammunition decrement. Look for a second projectile from Safari's synthetic mouse events. After that gesture, test an intentional desktop-style mouse aim separately. Compare saved ammunition and impact/Undo behavior with modern Lighthouse.
+4. Repeat with rapid successive gestures and an unloaded gun. Verify touch cancellation cannot restore spent ammunition, resuscitate a removed gun, affect another gun's angle, or modify saved pyramid geometry. Export before and after; record exactly which steps passed. Simulated desktop WebKit does not certify this hardware gate.
+
+---
+
 ## Zendo touch identity and interruption acceptance (pending physical hardware)
 
 1. On the oldest target iPad and Safari version, add two Zendo stones. Start dragging the first with finger A; place finger B on the second stone or board. Both stones must retain their original locations without a save or Undo entry, even after finger A or B is released in either order.
