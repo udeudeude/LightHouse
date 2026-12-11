@@ -246,7 +246,39 @@ assert.equal(exported().elements[0].size,'small');
 const namedKey='dilapidated-named-boards-v1';
 const damagedNamedKey='dilapidated-named-boards-damaged-v1';
 const validNamedDirectory=saved[namedKey];
+// A modal confirmation can outlive another tab's named-board change.
+// Neither replacing an existing board nor deleting it may discard a peer's
+// new entries or resurrect old entries from the stale directory.
+const peerNamedDirectory=JSON.stringify({
+  ...JSON.parse(validNamedDirectory),
+  'Created in another tab':JSON.parse(validNamedDirectory)['Snapshot A']
+});
+const originalNamedConfirm=context.confirm;
+context.confirm=()=>{saved[namedKey]=peerNamedDirectory;return true;};
+prompts.push('Snapshot A');
+click('saveNamed');
+assert.equal(saved[namedKey],peerNamedDirectory,
+  'a replacement confirmation must not erase another tab\'s named boards');
+assert.match(ui.namedStatus.textContent,/Another tab changed/);
+saved[namedKey]=validNamedDirectory;
+prompts.push('Snapshot A');
+click('deleteNamed');
+assert.equal(saved[namedKey],peerNamedDirectory,
+  'a deletion confirmation must not erase another tab\'s named boards');
+assert.match(ui.namedStatus.textContent,/Another tab changed/);
+context.confirm=originalNamedConfirm;
+saved[namedKey]=validNamedDirectory;
 const namedBaseline=JSON.stringify(board());
+saved[namedKey]='{"truncated":';
+// Archiving stale corruption cannot reset a directory that another tab has
+// repaired during the confirmation, nor overwrite a new recovery archive.
+context.confirm=()=>{saved[namedKey]=validNamedDirectory;return true;};
+click('archiveDamagedNamed');
+assert.equal(saved[namedKey],validNamedDirectory,
+  'an archive confirmation must not reset a peer-repaired directory');
+assert.equal(saved[damagedNamedKey],undefined);
+assert.match(ui.namedStatus.textContent,/Another tab changed/);
+context.confirm=originalNamedConfirm;
 saved[namedKey]='{"truncated":';
 prompts.push('New board after corruption');
 click('saveNamed');
