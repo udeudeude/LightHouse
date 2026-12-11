@@ -67,8 +67,11 @@
    send(packet(0x82,join([word(requestId),string(topic),new Uint8Array([1])])));
   }
   function decode(bytes){
+   // A zero-byte WebSocket message is not a valid MQTT packet. It may also
+   // indicate a silently failed binary conversion; do not lose the seed.
+   if(!bytes.length){fail('protocol error');return;}
    var i=0;
-   while(i<bytes.length){
+   while(i<bytes.length&&!closed){
     var header=bytes[i++],length=0,multiplier=1,digit,count=0;
     do{
      if(i>=bytes.length||count++>=4){fail('protocol error');return;}
@@ -119,7 +122,8 @@
   socket.onopen=function(){
    if(closed)return;
    var protocol=new Uint8Array([0,4,77,81,84,84,4,2,0,20]);
-   send(packet(0x10,join([protocol,string(clientId())])));
+   try{send(packet(0x10,join([protocol,string(clientId())])));}
+   catch(e){fail('network error');return;}
    ping=root.setInterval(function(){
     if(!connected||closed||pongTimer!==null)return;
     try{send(new Uint8Array([0xC0,0]));}
@@ -160,20 +164,40 @@
    if(closed||readingBlob)return;
    while(incoming.length&&!closed){
     var next=incoming.shift(),data=next.data;
-    if(data instanceof ArrayBuffer||data&&typeof data.byteLength==='number'){
+    if(data instanceof ArrayBuffer||
+       Object.prototype.toString.call(data)==='[object ArrayBuffer]'){
      bufferedBytes-=next.size;
-     try{decode(new Uint8Array(data));}catch(e){status('invalid packet');}
+     try{decode(new Uint8Array(data));}catch(e){fail('protocol error');}
+     continue;
+    }
+    // WebSockets normally use ArrayBuffer, but some polyfills deliver a
+    // typed view. new Uint8Array(DataView) produces an EMPTY view; reading
+    // its actual backing bytes avoids silently losing an encrypted seed.
+    if(root.ArrayBuffer&&root.ArrayBuffer.isView&&root.ArrayBuffer.isView(data)){
+     bufferedBytes-=next.size;
+     try{decode(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));}
+     catch(e){fail('protocol error');}
      continue;
     }
     if(root.FileReader&&data&&typeof data.size==='number'){
      readingBlob=true;
-     var reader=new root.FileReader();
+     // Creating a FileReader itself can fail under Safari memory pressure.
+     // Do not leave a dropped packet on a socket which still claims pairing.
+     var reader;
+     try{reader=new root.FileReader();}
+     catch(e){fail('network error');return;}
      activeReader=reader;
      reader.onload=function(){
+      var result=reader.result;
       finishBlobRead(reader);
       if(!closed){
        bufferedBytes-=next.size;
-       try{decode(new Uint8Array(reader.result));}catch(e){status('invalid packet');}
+       // Safari must return exactly the requested bytes. Null, a string or
+       // a truncated buffer can otherwise decode as an empty MQTT stream.
+       // Retire the connection so Remote requests a fresh Display seed.
+       if(Object.prototype.toString.call(result)!=='[object ArrayBuffer]'||
+          result.byteLength!==next.size){fail('network error');return;}
+       try{decode(new Uint8Array(result));}catch(e){fail('protocol error');}
        drainIncoming();
       }
      };
@@ -195,7 +219,10 @@
      catch(e){finishBlobRead(reader);fail('network error');return;}
      return;
     }
-    bufferedBytes-=next.size;
+    // Unknown binary shape (or Blob without a working FileReader) must not
+    // disappear while the transport continues reporting itself connected.
+    fail('protocol error');
+    return;
    }
   }
   socket.onmessage=function(message){
@@ -203,7 +230,7 @@
    var data=message.data;
    var size=data&&typeof data.byteLength==='number'?data.byteLength:
     root.FileReader&&data&&typeof data.size==='number'?data.size:-1;
-   if(!isFinite(size)||size<0)return;
+   if(!isFinite(size)||size<0){fail('protocol error');return;}
    if(size>maximum+1024){fail('protocol error');return;}
    if(bufferedBytes+size>maxBuffered||incoming.length>=maxQueuedPackets){fail('network overload');return;}
    incoming.push({data:data,size:size});bufferedBytes+=size;
@@ -223,15 +250,19 @@
    publish:function(encrypted){
     if(!connected||closed||typeof encrypted!=='string'||encrypted.length>maximum||
       !/^[A-Za-z0-9_-]+$/.test(encrypted))return false;
-    send(packet(0x30,join([string(topic),utf8(encrypted)])));return true;
+    try{send(packet(0x30,join([string(topic),utf8(encrypted)])));return true;}
+    catch(e){fail('network error');return false;}
    },
    connected:function(){return connected&&!closed;},
    close:function(){
     if(closed)return;
     closed=true;connected=false;
     clearWatchdogs();
-    if(socket.readyState===1)send(new Uint8Array([0xE0,0]));
-    socket.close();status('closed');
+    if(socket.readyState===1){
+     try{send(new Uint8Array([0xE0,0]));}catch(e){}
+    }
+    try{socket.close();}catch(e){}
+    status('closed');
    }
   };
  }
