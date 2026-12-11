@@ -148,7 +148,10 @@
     drag=null;lastTap=0;render();
   }
   function setVisible(next){
-    if(!next&&drag)finishDrag(null,true);
+    if(!next){
+      if(drag)finishDrag(null,true);
+      lastTap=0;lastId=-1; // Hiding and reopening must not turn two separate taps into deletion.
+    }
     visible=!!next;layer.style.display=visible?'block':'none';
     node('zendoToggle').textContent='Zendo Stones: '+(visible?'hide':'show');
   }
@@ -186,7 +189,12 @@
   window.addEventListener('touchcancel',function(e){
     if(drag&&drag.touchId!==null)finishDrag(e,true);
   },false);
-  window.addEventListener('resize',render,false);
+  function onViewportChange(){
+    if(drag)finishDrag(null,true); // Rotating an iPad invalidates drag pixel coordinates.
+    render();
+  }
+  window.addEventListener('resize',onViewportChange,false);
+  window.addEventListener('orientationchange',onViewportChange,false);
   window.addEventListener('blur',function(){if(drag)finishDrag(null,true);},false);
   window.addEventListener('pagehide',function(){if(drag)finishDrag(null,true);},false);
   if(document.addEventListener)document.addEventListener('visibilitychange',function(){
