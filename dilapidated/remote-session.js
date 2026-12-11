@@ -50,6 +50,40 @@
    if(retry!==null){root.clearTimeout(retry);retry=null;}
    if(announcer!==null){root.clearInterval(announcer);announcer=null;}
   }
+  // Bound individual cryptographic operations, not just queued message
+  // counts. A single Safari Web Crypto promise can remain suspended forever,
+  // leaving a paired Controller unable to send edits without hitting the cap.
+  var pendingCrypto=[];
+  function cancelPendingCrypto(){
+   var pending=pendingCrypto.slice();
+   for(var i=0;i<pending.length;i++)pending[i]();
+  }
+  function cryptoWithDeadline(start,generation){
+   return new Promise(function(resolve,reject){
+    var timer=null,finished=false;
+    function finish(ok,value){
+     if(finished)return;
+     finished=true;
+     if(timer!==null){root.clearTimeout(timer);timer=null;}
+     var index=pendingCrypto.indexOf(cancel);
+     if(index!==-1)pendingCrypto.splice(index,1);
+     if(ok)resolve(value);else reject(value);
+    }
+    function cancel(){finish(true,null);}
+    pendingCrypto.push(cancel);
+    timer=root.setTimeout(function(){
+     // A timed-out edit/seed cannot be discarded safely while retaining
+     // the same peer. Force a new handshake and authoritative Display seed.
+     if(!closed&&generation===transportGeneration)
+      retireTransport('cryptography timeout');
+     finish(true,null);
+    },15000);
+    try{
+     Promise.resolve(start()).then(function(value){finish(true,value);},
+      function(error){finish(false,error);});
+    }catch(error){finish(false,error);}
+   });
+  }
   function scheduleRetry(){
    if(closed||retry!==null)return;
    var delay=Math.min(30000,1000*Math.pow(2,Math.min(retryCount,5)));
@@ -76,10 +110,11 @@
    sending=sending.then(function(){
     if(closed||!ready||generation!==transportGeneration||
        target!==transport||!target.connected())return false;
-    return wire.seal(secret,message).then(function(encoded){
-     return !closed&&ready&&generation===transportGeneration&&
+    return cryptoWithDeadline(function(){return wire.seal(secret,message);},generation)
+     .then(function(encoded){
+      return !!encoded&&!closed&&ready&&generation===transportGeneration&&
        target===transport&&target.connected()?target.publish(encoded):false;
-    });
+     });
    }).catch(function(){
     if(!closed&&generation===transportGeneration)emit('encryption error');
     return false;
@@ -158,6 +193,7 @@
    // Invalidate every pending encrypted read/write immediately. In particular,
    // do not make the replacement socket wait for suspended Safari Web Crypto.
    transportGeneration++;
+   cancelPendingCrypto();
    sending=Promise.resolve();receiving=Promise.resolve();
    queuedDecrypts=0;queuedCipherBytes=0;
    queuedSeals=0;queuedPlainBytes=0;
@@ -178,7 +214,8 @@
    queuedDecrypts++;queuedCipherBytes+=bytes;
    receiving=receiving.then(function(){
     if(closed||!secret||generation!==transportGeneration)return;
-    return wire.open(secret,value).then(function(message){
+    return cryptoWithDeadline(function(){return wire.open(secret,value);},generation)
+     .then(function(message){
      // A decrypt started before a dropped socket may complete after its
      // replacement pairs. Never resurrect stale authority or apply a board.
      if(!closed&&generation===transportGeneration)accept(message);
@@ -218,13 +255,27 @@
   }
   function disconnect(){
    if(closed)return Promise.resolve();
-   // Best effort: send before marking closed so peers can report departure.
-   return sendSignal('bye',{role:role}).then(function(){close();},function(){close();});
+   // Explicit departure must never be held hostage by a queued or stalled
+   // Safari encrypt. Give authenticated bye a short opportunity to publish,
+   // then close and release the local board/controls regardless.
+   return new Promise(function(resolve){
+    var finished=false,watchdog=null;
+    function finish(){
+     if(finished)return;
+     finished=true;
+     if(watchdog!==null){root.clearTimeout(watchdog);watchdog=null;}
+     close();resolve();
+    }
+    watchdog=root.setTimeout(finish,1500);
+    try{sendSignal('bye',{role:role}).then(finish,finish);}
+    catch(error){finish();}
+   });
   }
   function close(){
    if(closed)return;
    closed=true;ready=false;peer=false;peerId=null;clearTimer();
    transportGeneration++; // Ignore decryptions completing after explicit close.
+   cancelPendingCrypto();
    sending=Promise.resolve();receiving=Promise.resolve();
    queuedDecrypts=0;queuedCipherBytes=0;
    queuedSeals=0;queuedPlainBytes=0;

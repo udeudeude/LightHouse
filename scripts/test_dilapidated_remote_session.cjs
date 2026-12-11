@@ -391,6 +391,106 @@ async function main(){
   assert.equal(intervals.size,0);
  }
 
- console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, bounded Web Crypto queues, reconnect and cleanup passed.');
+
+ // An individual stalled Web Crypto operation must trigger a recovery even
+ // without 24 more messages arriving to trip queue backpressure.
+ for(const direction of ['encrypt','decrypt']){
+  const beforeSeal=root.DilapidatedRemoteWire.seal;
+  const beforeOpen=root.DilapidatedRemoteWire.open;
+  let releaseStalled=null,delivered=[];
+  const session=sessionModule.create('ABC234','controller',{
+   onStatus:s=>statuses.push(direction+': '+s),
+   onApp:(kind,payload)=>delivered.push([kind,payload])
+  });
+  await session.ready;
+  const old=sockets.at(-1);
+  old.start();await pump();
+  old.receive({sender:'timeout-display',sequence:1,kind:'presence',
+   payload:{role:'display'}});
+  await pump();
+  assert.equal(session.connected(),true);
+  root.DilapidatedRemoteWire.seal=(secret,message)=>{
+   if(direction==='encrypt'&&message.kind==='app'&&
+      message.payload.kind==='stalled')
+    return new Promise(resolve=>{releaseStalled=()=>resolve(JSON.stringify(message));});
+   return beforeSeal(secret,message);
+  };
+  root.DilapidatedRemoteWire.open=(secret,encoded)=>{
+   const message=JSON.parse(encoded);
+   if(direction==='decrypt'&&message.kind==='app'&&
+      message.payload.kind==='stalled')
+    return new Promise(resolve=>{releaseStalled=()=>resolve(message);});
+   return beforeOpen(secret,encoded);
+  };
+  let oldSend=null;
+  if(direction==='encrypt')oldSend=session.sendApp('stalled',{title:'OLD'});
+  else old.receive({sender:'timeout-display',sequence:2,kind:'app',
+   payload:{kind:'stalled',payload:{title:'OLD'}}});
+  await pump();
+  assert.equal(typeof releaseStalled,'function','cryptography was suspended');
+  assert.equal(timeouts.size,1,'one deadline must guard the suspended crypto');
+  const deadline=Array.from(timeouts.values())[0];
+  timeouts.clear();deadline();await pump();
+  if(oldSend)assert.equal(await oldSend,false,'timed-out edit was rejected');
+  assert.equal(session.status(),'cryptography timeout',
+   'user must receive a specific recoverable status');
+  assert.equal(session.connected(),false,'expired crypto revokes old authority');
+  assert.equal(old.connected(),false,'expired crypto retires old relay socket');
+  assert.equal(timeouts.size,1,'timeout schedules a retry, not a timer leak');
+  const retry=Array.from(timeouts.values())[0];timeouts.clear();retry();
+  const replacement=sockets.at(-1);replacement.start();await pump();
+  replacement.receive({sender:'fresh-display',sequence:1,kind:'presence',
+   payload:{role:'display'}});
+  await pump();
+  assert.equal(session.connected(),true,'new peer can pair after a crypto timeout');
+  replacement.receive({sender:'fresh-display',sequence:2,kind:'app',
+   payload:{kind:'seed',payload:{title:'FRESH'}}});
+  await pump();
+  assert.deepEqual(delivered.map(x=>x[1].title),['FRESH']);
+  releaseStalled();await pump();
+  assert.deepEqual(delivered.map(x=>x[1].title),['FRESH'],
+   'late crypto completion must never deliver an old state');
+  assert.equal(replacement.sent.some(x=>x.kind==='app'&&
+   x.payload.kind==='stalled'),false,'old encrypted edit cannot reach replacement');
+  root.DilapidatedRemoteWire.seal=beforeSeal;
+  root.DilapidatedRemoteWire.open=beforeOpen;
+  await session.disconnect();await pump();
+  assert.equal(timeouts.size,0,'no cryptography timers after normal disconnect');
+  assert.equal(intervals.size,0);
+ }
+
+ // An explicit user disconnect must complete even when encryption of BYE
+ // hangs, releasing controls and all watchdogs rather than leaving a session
+ // indefinitely active behind a Web Crypto promise.
+ {
+  const original=root.DilapidatedRemoteWire.seal;
+  let releaseBye=null;
+  const session=sessionModule.create('ABC234','controller',{onStatus:s=>statuses.push(s)});
+  await session.ready;
+  const old=sockets.at(-1);
+  old.start();await pump();
+  root.DilapidatedRemoteWire.seal=(secret,message)=>{
+   if(message.kind==='bye')
+    return new Promise(resolve=>{releaseBye=()=>resolve(JSON.stringify(message));});
+   return original(secret,message);
+  };
+  const leaving=session.disconnect();
+  await pump();
+  assert.equal(typeof releaseBye,'function','fixture has delayed bye encryption');
+  assert.equal(timeouts.size,2,'crypto deadline and shorter disconnect watchdog');
+  const deadline=Array.from(timeouts.values()).at(-1);
+  deadline();await leaving;await pump();
+  assert.equal(session.status(),'closed');
+  assert.equal(session.connected(),false);
+  assert.equal(old.connected(),false);
+  assert.equal(timeouts.size,0,'close must cancel the stalled crypto timer');
+  assert.equal(intervals.size,0);
+  releaseBye();await pump();
+  assert.equal(old.sent.some(m=>m.kind==='bye'),false,
+   'no late encrypted bye may publish after explicit close');
+  root.DilapidatedRemoteWire.seal=original;
+ }
+
+ console.log('Dilapidated Remote session: pairing, encrypted envelopes, replay resistance, bounded and timed Web Crypto, reconnect and cleanup passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

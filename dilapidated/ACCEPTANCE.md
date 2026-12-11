@@ -1,3 +1,13 @@
+## Remote encryption liveness and disconnect (physical acceptance pending)
+
+1. On the actual target older iPad Safari, record device/system/Safari versions, diagnostics, exact published revision and exported board. Pair Dilapidated Table Display with a modern Lighthouse Controller; verify the Controller receives an authoritative seed before it may edit.
+2. While streaming runtime toy frames, interrupt Wi-Fi and background/foreground Safari. After connectivity returns, verify the old peer is not considered paired, editing remains locked until a fresh seed, no stale encrypted edit arrives after reconnection, and board Undo/export remain coherent. Repeat three times with mixed move and rotation edits.
+3. In a controlled testing harness, stall **one Web Crypto encrypt** while leaving the socket connected and producing *no other traffic*. After 15 seconds of active JavaScript execution, expect `cryptography timeout`, closed transport, re-pairing and a new authoritative Display seed. Repeat with a stalled decrypt. Ensure no old data appears after the stalled promise eventually resolves. Backgrounded Safari may suspend timers, so this deadline is measured only while JavaScript executes.
+4. With a stalled BYE encryption or a pending queue behind another stalled encryption, explicitly disconnect. The session must report closed, release input locks and cancel local timers within about 1.5 seconds of active JavaScript time; no BYE may publish after closure. This scenario needs a controlled stall fixture, not just ordinary manual interaction. Record actual elapsed time, emitted status, error logs and any Safari reload.
+5. Repeat a ten-minute test with real toy load and diagnostics. Compare backups, shapes, group structure and illumination. Headless Chromium/WebKit and simulated promise tests cannot certify physical older-iPad behavior.
+
+---
+
 ## Safari Remote crypto-backpressure and malformed-packet recovery (hardware acceptance pending)
 
 1. On an actual target older iPad Safari, record the device model, operating system/Safari version, physical pixels-per-millimeter calibration, saved board export, published `revision.txt` and diagnostic report. Pair **Dilapidated Table Display** with a modern Lighthouse **Controller** over a network with stable latency.
