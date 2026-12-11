@@ -22,11 +22,12 @@
    clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
    transportGeneration=0,
    highestBySender=Object.create(null),retryCount=0,phase='deriving',
-   queuedDecrypts=0,queuedCipherBytes=0;
+   queuedDecrypts=0,queuedCipherBytes=0,queuedSeals=0,queuedPlainBytes=0;
   // Relay buffering alone does not limit Web Crypto's asynchronous work.
-  // Older Safari may suspend decryption while incoming WebSocket packets
-  // continue to arrive. Bound both queued frame count and encrypted bytes.
-  var maxQueuedDecrypts=24,maxQueuedCipherBytes=2*1024*1024;
+  // Older Safari may suspend encryption/decryption while Remote events
+  // continue to arrive. Bound queue length and bytes in both directions.
+  var maxQueuedDecrypts=24,maxQueuedCipherBytes=2*1024*1024,
+      maxQueuedSeals=24,maxQueuedPlainBytes=2*1024*1024;
   function emit(status){
    phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
   }
@@ -46,6 +47,16 @@
    // network failure and must never publish an obsolete board update on a
    // replacement connection before the fresh authoritative Display seed.
    var message={sender:clientId,sequence:++sequence,kind:kind,payload:payload};
+   var size;
+   try{size=JSON.stringify(message).length;}
+   catch(e){return Promise.resolve(false);}
+   if(queuedSeals>=maxQueuedSeals||queuedPlainBytes+size>maxQueuedPlainBytes){
+    // An abandoned Safari encrypt must not accumulate unbounded board edits.
+    // Re-pair and re-seed rather than silently skip an authoritative update.
+    retireTransport('network overload');
+    return Promise.resolve(false);
+   }
+   queuedSeals++;queuedPlainBytes+=size;
    var target=transport,generation=transportGeneration;
    sending=sending.then(function(){
     if(closed||!ready||generation!==transportGeneration||
@@ -57,6 +68,11 @@
    }).catch(function(){
     if(!closed&&generation===transportGeneration)emit('encryption error');
     return false;
+   }).then(function(result){
+    if(generation===transportGeneration){
+     queuedSeals--;queuedPlainBytes-=size;
+    }
+    return result;
    });
    return sending;
   }
@@ -129,6 +145,7 @@
    transportGeneration++;
    sending=Promise.resolve();receiving=Promise.resolve();
    queuedDecrypts=0;queuedCipherBytes=0;
+   queuedSeals=0;queuedPlainBytes=0;
    clearTimer();emit(reason);
    if(transport){var old=transport;transport=null;old.close();}
    scheduleRetry();
@@ -195,6 +212,7 @@
    transportGeneration++; // Ignore decryptions completing after explicit close.
    sending=Promise.resolve();receiving=Promise.resolve();
    queuedDecrypts=0;queuedCipherBytes=0;
+   queuedSeals=0;queuedPlainBytes=0;
    if(transport){var last=transport;transport=null;last.close();}
    emit('closed');
   }
