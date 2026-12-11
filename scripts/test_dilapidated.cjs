@@ -4045,7 +4045,7 @@ assert.ok(Math.abs(positionFromCookie.xMm-24.5)<1e-8);
 assert.ok(Math.abs(positionFromCookie.yMm-36.75)<1e-8);
 assert.equal(rebootCalibration('lighthouse_calibration=6.125',3.75),3.75,
   'a local explicit calibration takes precedence over a modern cookie');
-assert.equal(ui.modernCalibration.onclick instanceof Function,true,
+assert.equal(typeof ui.modernCalibration.onclick,'function',
   'modern calibration can be imported explicitly into an existing installation');
 assert.equal(window.DilapidatedRemoteBoard.applyProposal(positionSeed,'seed'),true);
 const beforeOptIn=sharedPosition();
