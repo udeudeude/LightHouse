@@ -28,6 +28,21 @@
   // continue to arrive. Bound queue length and bytes in both directions.
   var maxQueuedDecrypts=24,maxQueuedCipherBytes=2*1024*1024,
       maxQueuedSeals=24,maxQueuedPlainBytes=2*1024*1024;
+  function utf8ByteLength(value){
+   // Count the actual Web Crypto input bytes without allocating a second
+   // megabyte-scale Uint8Array just for measuring queue pressure.
+   var total=0,code,next,i;
+   for(i=0;i<value.length;i++){
+    code=value.charCodeAt(i);
+    if(code<128)total++;
+    else if(code<2048)total+=2;
+    else if(code>=0xD800&&code<=0xDBFF&&i+1<value.length&&
+      (next=value.charCodeAt(i+1))>=0xDC00&&next<=0xDFFF){
+     total+=4;i++;
+    }else total+=3;
+   }
+   return total;
+  }
   function emit(status){
    phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
   }
@@ -48,7 +63,7 @@
    // replacement connection before the fresh authoritative Display seed.
    var message={sender:clientId,sequence:++sequence,kind:kind,payload:payload};
    var size;
-   try{size=JSON.stringify(message).length;}
+   try{size=utf8ByteLength(JSON.stringify(message));}
    catch(e){return Promise.resolve(false);}
    if(queuedSeals>=maxQueuedSeals||queuedPlainBytes+size>maxQueuedPlainBytes){
     // An abandoned Safari encrypt must not accumulate unbounded board edits.
