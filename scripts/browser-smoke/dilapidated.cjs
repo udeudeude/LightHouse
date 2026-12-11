@@ -2248,40 +2248,6 @@ async function run(name,engine,origin){
     if(Object.values(potatoPixels).some(value=>!value))
       throw Error('Chromium/WebKit Hot Potato Canvas regression: '+
         JSON.stringify(potatoPixels));
-    // Real Canvas verification of the Random Event Zone, not only a toy flag.
-    // Deterministic random positions keep the ring away from test pyramids.
-    const eventPixels=await page.evaluate(()=>{
-      const board=window.DilapidatedRemoteBoard;
-      const canvas=document.getElementById('c');
-      const context=canvas.getContext('2d');
-      const button=document.getElementById('eventZone');
-      const previousRandom=Math.random;
-      const ppm=board.dimensions().pixelsPerMm;
-      const pixel=(x,y)=>context.getImageData(Math.round(x),Math.round(y),1,1).data[0];
-      let clicked=false;
-      const baseline=JSON.stringify(board.exportState());
-      try {
-        Math.random=()=>0;
-        const darkBefore=pixel(24*ppm,12*ppm);
-        button.click();clicked=true;
-        const frame=board.localRuntimeState();
-        const radius=frame.eventZoneRadiusMm;
-        const center=frame.eventZoneCenter;
-        const brightRing=pixel((center.xMm+radius)*ppm,center.yMm*ppm);
-        const untouched=baseline===JSON.stringify(board.exportState());
-        const timed=frame.eventZoneProgress>=.995&&frame.eventZoneProgress<=1&&frame.eventZoneDismiss===0;
-        return {active:frame.activeToys.includes('eventZone'),
-          darkBefore:darkBefore<12,ringVisible:brightRing>90,
-          physicallyBounded:radius>=6&&radius<=30&&
-            center.xMm>=radius&&center.yMm>=radius,
-          timed,untouched};
-      }finally {
-        Math.random=previousRandom;
-      }
-    });
-    if(Object.values(eventPixels).some(value=>!value))
-      throw Error('Chromium/WebKit Random Event Zone Canvas regression: '+
-        JSON.stringify(eventPixels));
     // Verify actual Canvas stroke pixels in Chromium and Safari WebKit.
     const constellationPixels=await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
@@ -2354,6 +2320,103 @@ async function run(name,engine,origin){
     if(Object.values(ricochetPixels).some(value=>!value))
       throw Error('Chromium/WebKit Corner Ricochet real-pixel regression: '+
         JSON.stringify(ricochetPixels));
+
+    // Real Canvas pixels and browser events, independent of Node's canvas mock.
+    const gunPaint=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const fixture={format:'lighthouse-board',version:4,
+        title:'Side Guns paint',underlay:'none',tableData:{},
+        elements:[],structures:[]};
+      board.setRemotePaired(false);
+      if(!board.applyProposal(fixture,'seed'))return {seeded:false};
+      const ctx=document.getElementById('c').getContext('2d');
+      const pixel=()=>ctx.getImageData(18,18,1,1).data[0];
+      const dark=pixel();
+      document.getElementById('sideGuns').click();
+      const lit=pixel();
+      const before=board.sideGunState();
+      const target=document.getElementById('gun0');
+      target.dispatchEvent(new MouseEvent('mousedown',
+        {clientX:38,clientY:38,bubbles:true}));
+      window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+      const fired=board.sideGunState();
+      const ball=pixel();
+      document.getElementById('stopGuns').click();
+      const darkAgain=pixel();
+      // Test guns before Event Zone can paint across the gun center.
+      // Verify actual black-to-white-to-black Canvas pixels.
+      return {seeded:true,dark:dark<15,lit:lit>40,
+        ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
+        oneShot:fired.shots.length===1,ball:ball>175,
+        restored:darkAgain<15,
+        noUnexpectedElements:board.exportState().elements.length===0,
+        gunLayerHidden:document.getElementById('gunLayer').style.display==='none'};
+    });
+    if(Object.values(gunPaint).some(value=>!value))
+      throw Error('Chromium/WebKit Side Guns pixel and pointer regression: '+
+        JSON.stringify(gunPaint));
+    await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const target={format:'lighthouse-board',version:4,
+        title:'Side Guns impact',underlay:'none',tableData:{},
+        elements:[{id:'hit-me',size:'small',pose:'upright',
+          headingDegrees:0,illumination:'full',position:{xMm:20,yMm:20}}],
+        structures:[]};
+      board.applyProposal(target,'seed');
+      document.getElementById('sideGuns').click();
+      document.getElementById('gun0').dispatchEvent(
+        new MouseEvent('mousedown',{clientX:38,clientY:38,bubbles:true}));
+      window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+    });
+    await page.waitForTimeout(650);
+    const gunHit=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const removed=board.exportState().elements.length===0;
+      document.getElementById('undo').click();
+      const restored=board.exportState().elements.length===1;
+      document.getElementById('stopGuns').click();
+      return {removed,restored,
+        stopped:board.sideGunState().shots.length===0};
+    });
+    if(Object.values(gunHit).some(value=>!value))
+      throw Error('Chromium/WebKit Side Guns physical deletion/Undo regression: '+
+        JSON.stringify(gunHit));
+    // Keep this lingering 12-second overlay last: its white ring can
+    // cross Side Guns' (18,18) pixel after physical calibration.
+    // Real Canvas verification of the Random Event Zone, not only a toy flag.
+    // Deterministic random positions keep the ring away from test pyramids.
+    const eventPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const context=canvas.getContext('2d');
+      const button=document.getElementById('eventZone');
+      const previousRandom=Math.random;
+      const ppm=board.dimensions().pixelsPerMm;
+      const pixel=(x,y)=>context.getImageData(Math.round(x),Math.round(y),1,1).data[0];
+      let clicked=false;
+      const baseline=JSON.stringify(board.exportState());
+      try {
+        Math.random=()=>0;
+        const darkBefore=pixel(24*ppm,12*ppm);
+        button.click();clicked=true;
+        const frame=board.localRuntimeState();
+        const radius=frame.eventZoneRadiusMm;
+        const center=frame.eventZoneCenter;
+        const brightRing=pixel((center.xMm+radius)*ppm,center.yMm*ppm);
+        const untouched=baseline===JSON.stringify(board.exportState());
+        const timed=frame.eventZoneProgress>=.995&&frame.eventZoneProgress<=1&&frame.eventZoneDismiss===0;
+        return {active:frame.activeToys.includes('eventZone'),
+          darkBefore:darkBefore<12,ringVisible:brightRing>90,
+          physicallyBounded:radius>=6&&radius<=30&&
+            center.xMm>=radius&&center.yMm>=radius,
+          timed,untouched};
+      }finally {
+        Math.random=previousRandom;
+      }
+    });
+    if(Object.values(eventPixels).some(value=>!value))
+      throw Error('Chromium/WebKit Random Event Zone Canvas regression: '+
+        JSON.stringify(eventPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
