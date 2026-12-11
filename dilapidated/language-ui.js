@@ -23,7 +23,10 @@
  }
  wrap.appendChild(picker);
  var search=doc.getElementById('lhMenuSearch');
- if(search&&search.parentNode)menu.insertBefore(wrap,search.parentNode);
+ // The nav index is intentionally compact on a 768-pixel iPad. Keep
+ // language selection in Display, not permanently pinned over the board.
+ var displaySection=doc.getElementById('lhMenuSection-display');
+ if(displaySection)displaySection.insertBefore(wrap,displaySection.children[1]||null);
  else menu.appendChild(wrap);
  function translate(key,code){
   var table=translations[code];
