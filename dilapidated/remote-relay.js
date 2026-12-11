@@ -70,10 +70,10 @@
    while(i<bytes.length){
     var header=bytes[i++],length=0,multiplier=1,digit,count=0;
     do{
-     if(i>=bytes.length||count++>=4)return;
+     if(i>=bytes.length||count++>=4){fail('protocol error');return;}
      digit=bytes[i++];length+=(digit&127)*multiplier;multiplier*=128;
     }while(digit&128);
-    if(length>maximum||i+length>bytes.length){status('protocol error');return;}
+    if(length>maximum||i+length>bytes.length){fail('protocol error');return;}
     var start=i,end=i+length,type=header>>4;
     if(type===2){
      if(length!==2||bytes[start+1]!==0){fail('broker rejected connection');return;}
