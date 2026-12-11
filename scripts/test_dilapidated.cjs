@@ -4059,6 +4059,19 @@ const afterOptIn=sharedPosition();
 assert.ok(Math.abs(beforeOptIn.xMm-afterOptIn.xMm)<1e-8);
 assert.ok(Math.abs(beforeOptIn.yMm-afterOptIn.yMm)<1e-8,
   'copying physical calibration preserves exported millimeter coordinates');
+// A paired Display must never accept a local calibration edit while
+// Controller authority keeps Table input locked.
+document.cookie='lighthouse_calibration=7.5';
+const lockedPpm=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm;
+const lockedLocal=saved['dilapidated-display-ppm-v1'];
+window.DilapidatedRemoteBoard.setRemotePaired(true,'display',false);
+click('modernCalibration');
+assert.equal(window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,lockedPpm,
+  'Remote input lock must reject explicit calibration transfer');
+assert.equal(saved['dilapidated-display-ppm-v1'],lockedLocal,
+  'Remote lock must not persist a new physical calibration');
+assert.match(ui.calibrationStatus.textContent,/Remote board editing is locked/);
+window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(rebootCalibration('lighthouse_calibration=1000',null),132/25.4,
   'implausible cookie calibration must be rejected');
 assert.equal(rebootCalibration('lighthouse_calibration=%GG',null),132/25.4,
