@@ -1,3 +1,12 @@
+## Older Safari diagnostics and ten-minute Canvas exercise (not yet performed)
+
+1. On each actual target iPad, record the model, system and Safari versions, screen orientation, whether Safari is standalone/Home-screen or a tab, and the published `revision.txt` before testing. Open `/LightHouse/dilapidated/`. Compare the visible **white square outline and solid white triangle** against the page description. Record **Canvas pixel readback: pass/FAIL/unavailable**, and Web Crypto and local-storage statuses. Readback passing on desktop Chromium/WebKit is not equivalent to an older physical Safari pass.
+2. Select **10 minutes**, start the Canvas exercise, and keep Safari foregrounded for ten full *visible* minutes. Copy the report; record frame count, visible time, mean frames per second, 95th-percentile frame gap, worst gap, gaps over 50/150 milliseconds, 95th-percentile paint time, runtime errors and heap when available. Note Safari reloads, black frames, screen dimming and heat. A missing heap field is expected on many Safari versions, not a pass.
+3. Start another exercise and background Safari for at least 60 seconds, then return. It should say **paused**, resume without counting the hidden interval as a giant frame stall, and still require the selected duration of *visible* time. Use Stop halfway through and verify frames cease. Repeat after rotating the device and after returning from another Safari tab. Record whether state survives or Safari reloads.
+4. Compare the lightweight board's own Diagnostics output and physical pyramid response before and after the soak. Test moving/rotating/tipping a pyramid while running the real toys. The laboratory measures *synthetic* Canvas throughput, not actual board frame rate, input latency, board correctness or cross-device Remote interoperability. Export the board before testing; diagnostics must not read or replace saved-board or pairing data.
+
+---
+
 ## Modern/Lightweight Remote: projectiles and Side Guns (not yet performed)
 
 1. Pair a modern Lighthouse Controller with Dilapidated Table Display on two physical devices. Record exact published revisions, Safari/system versions and ruler calibration. Fire modern Side Guns from each corner: compare directions, five-round magazines, 0.8 mm shots and 800 ms impact rings. The Display must not delete shapes independently from *runtime* packets; authoritative board updates should still delete hit pieces once.
