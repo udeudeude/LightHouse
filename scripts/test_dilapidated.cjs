@@ -13,7 +13,7 @@ const languageModule=fs.readFileSync('dilapidated/language-ui.js','utf8');
 assert.ok(html.includes('src="language-ui.js"'),
   'Historical board must load the translation navigation script');
 new vm.Script(languageModule,{filename:'dilapidated/language-ui.js'});
-assert.equal(/\\b(?:let|const|class)\\s+|=>/.test(languageModule),false,
+assert.equal(/\b(?:let|const|class)\s+|=>/.test(languageModule),false,
   'Historical language picker must not use modern JavaScript syntax');
 for(const locale of ['en','es','ja','de','fr','nl','pt','zh','it','tok'])
   assert.ok(languageModule.includes('"'+locale+'":'),
