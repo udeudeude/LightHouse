@@ -21,7 +21,28 @@
   var closed=false,peer=false,peerId=null,ready=false,transport=null,secret=null,retry=null,announcer=null,
    clientId=randomToken(),sequence=0,receiving=Promise.resolve(),sending=Promise.resolve(),
    transportGeneration=0,
-   highestBySender=Object.create(null),retryCount=0,phase='deriving';
+   highestBySender=Object.create(null),retryCount=0,phase='deriving',
+   queuedDecrypts=0,queuedCipherBytes=0,queuedSeals=0,queuedPlainBytes=0;
+  // Relay buffering alone does not limit Web Crypto's asynchronous work.
+  // Older Safari may suspend encryption/decryption while Remote events
+  // continue to arrive. Bound queue length and bytes in both directions.
+  var maxQueuedDecrypts=24,maxQueuedCipherBytes=2*1024*1024,
+      maxQueuedSeals=24,maxQueuedPlainBytes=2*1024*1024;
+  function utf8ByteLength(value){
+   // Count the actual Web Crypto input bytes without allocating a second
+   // megabyte-scale Uint8Array just for measuring queue pressure.
+   var total=0,code,next,i;
+   for(i=0;i<value.length;i++){
+    code=value.charCodeAt(i);
+    if(code<128)total++;
+    else if(code<2048)total+=2;
+    else if(code>=0xD800&&code<=0xDBFF&&i+1<value.length&&
+      (next=value.charCodeAt(i+1))>=0xDC00&&next<=0xDFFF){
+     total+=4;i++;
+    }else total+=3;
+   }
+   return total;
+  }
   function emit(status){
    phase=status;if(callbacks.onStatus)callbacks.onStatus(status);
   }
@@ -41,6 +62,16 @@
    // network failure and must never publish an obsolete board update on a
    // replacement connection before the fresh authoritative Display seed.
    var message={sender:clientId,sequence:++sequence,kind:kind,payload:payload};
+   var size;
+   try{size=utf8ByteLength(JSON.stringify(message));}
+   catch(e){return Promise.resolve(false);}
+   if(queuedSeals>=maxQueuedSeals||queuedPlainBytes+size>maxQueuedPlainBytes){
+    // An abandoned Safari encrypt must not accumulate unbounded board edits.
+    // Re-pair and re-seed rather than silently skip an authoritative update.
+    retireTransport('network overload');
+    return Promise.resolve(false);
+   }
+   queuedSeals++;queuedPlainBytes+=size;
    var target=transport,generation=transportGeneration;
    sending=sending.then(function(){
     if(closed||!ready||generation!==transportGeneration||
@@ -52,6 +83,11 @@
    }).catch(function(){
     if(!closed&&generation===transportGeneration)emit('encryption error');
     return false;
+   }).then(function(result){
+    if(generation===transportGeneration){
+     queuedSeals--;queuedPlainBytes-=size;
+    }
+    return result;
    });
    return sending;
   }
@@ -116,7 +152,30 @@
     if(callbacks.onMulti)callbacks.onMulti();
    }
   }
+  function retireTransport(reason){
+   if(closed)return;
+   ready=false;peer=false;peerId=null;
+   // Invalidate every pending encrypted read/write immediately. In particular,
+   // do not make the replacement socket wait for suspended Safari Web Crypto.
+   transportGeneration++;
+   sending=Promise.resolve();receiving=Promise.resolve();
+   queuedDecrypts=0;queuedCipherBytes=0;
+   queuedSeals=0;queuedPlainBytes=0;
+   clearTimer();emit(reason);
+   if(transport){var old=transport;transport=null;old.close();}
+   scheduleRetry();
+  }
   function receive(value,generation){
+   if(closed||generation!==transportGeneration)return;
+   var bytes=typeof value==='string'?value.length:0;
+   if(!bytes||queuedDecrypts>=maxQueuedDecrypts||
+      queuedCipherBytes+bytes>maxQueuedCipherBytes){
+    // Do not silently discard an authoritative seed or board edit: force a
+    // fresh peer handshake and seed instead of accepting a partial stream.
+    retireTransport('network overload');
+    return;
+   }
+   queuedDecrypts++;queuedCipherBytes+=bytes;
    receiving=receiving.then(function(){
     if(closed||!secret||generation!==transportGeneration)return;
     return wire.open(secret,value).then(function(message){
@@ -124,7 +183,12 @@
      // replacement pairs. Never resurrect stale authority or apply a board.
      if(!closed&&generation===transportGeneration)accept(message);
     });
-   }).catch(function(){/* Invalid authenticated payload is discarded. */});
+   }).catch(function(){/* Invalid authenticated payload is discarded. */})
+   .then(function(){
+    if(generation===transportGeneration){
+     queuedDecrypts--;queuedCipherBytes-=bytes;
+    }
+   });
   }
   function connect(){
    if(closed||!secret||transport)return;
@@ -139,18 +203,8 @@
       }else if(status==='disconnected'||status==='network error'||
        status==='broker rejected connection'||status==='subscription rejected'||
        status==='network overload'||status==='protocol error'){
-       // Relay limits are fatal: retaining a paired peer after the socket
-       // closes would leave Remote stuck without reconnection or reseeding.
-       ready=false;peer=false;peerId=null;
-       // Invalidate pending seal/decrypt completions immediately, not just
-       // when the retry timer eventually opens a replacement connection.
-       transportGeneration++;
-       // A suspended Safari Web Crypto operation may never settle. Fresh
-       // traffic must not wait behind an abandoned send/decrypt promise.
-       sending=Promise.resolve();receiving=Promise.resolve();
-       clearTimer();emit(status);
-       if(transport){var old=transport;transport=null;old.close();}
-       scheduleRetry();
+       // Both relay and crypto-backlog failures need a clean peer handshake.
+       retireTransport(status);
       }else if(!ready)emit(status);
      },
      onMessage:function(value){receive(value,generation);}
@@ -170,6 +224,10 @@
   function close(){
    if(closed)return;
    closed=true;ready=false;peer=false;peerId=null;clearTimer();
+   transportGeneration++; // Ignore decryptions completing after explicit close.
+   sending=Promise.resolve();receiving=Promise.resolve();
+   queuedDecrypts=0;queuedCipherBytes=0;
+   queuedSeals=0;queuedPlainBytes=0;
    if(transport){var last=transport;transport=null;last.close();}
    emit('closed');
   }
