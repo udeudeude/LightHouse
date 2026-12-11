@@ -55,13 +55,13 @@
    if(link){restoreOriginal(link);link.textContent=translate(sections[id],code);link.setAttribute('lang',code);}
    if(heading){restoreOriginal(heading);heading.textContent=translate(sections[id],code);heading.setAttribute('lang',code);}
   }
-  // Dynamic buttons are kept in English because gesture and state logic
-  // reads or rewrites their textContent. Provide localized accessible names
-  // while retaining the live English state annotation.
+  // Dynamic buttons keep their live English state because gesture logic
+  // reads or rewrites textContent. A static translated aria-label would
+  // become stale as toys turn on/off, so use tooltip names instead.
   for(id in dynamic)if(Object.prototype.hasOwnProperty.call(dynamic,id)){
    var live=doc.getElementById(id);if(!live)continue;
-   if(code==='en')live.removeAttribute('aria-label');
-   else live.setAttribute('aria-label',translate(dynamic[id],code)+' ('+live.textContent+')');
+   if(code==='en')live.removeAttribute('title');
+   else live.setAttribute('title',translate(dynamic[id],code));
   }
   if(save){try{root.localStorage.setItem(preference,code);}catch(ignore){}}
   // Re-evaluate a visible search after its language changes. This uses
