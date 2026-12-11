@@ -1,3 +1,13 @@
+## Remote hidden-pyramid visual privacy (hardware acceptance pending)
+
+1. On an actual older Safari tablet running Dilapidated Lighthouse **Table Display**, pair with a modern Lighthouse **Controller**. Record both published revisions, Safari version, device models, calibration and board export before any testing. Add one upright pyramid well away from underlay markings and from the screen edge. Leave Remote input locked.
+2. With pyramids visible, apply a golden Remote Ripple (level 1 and level 2) to that pyramid; it should be visible. Then hide Table Display pyramids using the Controller's **Show shapes** setting. Confirm the Ripple ring is completely absent at the old location, including when a new Ripple command is sent while hidden. The Controller can still retain its marker state. Show shapes again and check the current Ripple returns.
+3. Start **Light Lottery** and select a winner while the modern Controller hides Table Display pyramids. Neither the short winning expansion ring nor an earlier persistent Ripple may reveal any pyramid coordinate. Send repeated runtime winner frames while hidden. Showing shapes again should permit current valid visuals. Repeat during a two-device reconnect and fresh Remote seed.
+4. Mark a piece, then delete it using an authoritative Controller board edit. The Display must discard the deleted piece's Ripple. Reimport a new piece using the same identifier and verify the old Ripple does not return. Undo should not resurrect marker state on the new piece. Check visible versus hidden Canvas pixels, not just menu labels.
+5. Test again with Ghost Paths, Constellation Draw and Side Guns running; verify that hiding shapes suppresses any **piece-location-dependent** overlay while independent board-wide Turn Timer and Red Sweep continue. Export before and after visual-only operations and compare element, structure and saved-board data. Report any artifacts, errors or Safari reloads; passing desktop Chromium/WebKit automation is not older hardware certification.
+
+---
+
 ## Older Safari diagnostics and ten-minute Canvas exercise (not yet performed)
 
 1. On each actual target iPad, record the model, system and Safari versions, screen orientation, whether Safari is standalone/Home-screen or a tab, and the published `revision.txt` before testing. Open `/LightHouse/dilapidated/`. Compare the visible **white square outline and solid white triangle** against the page description. Record **Canvas pixel readback: pass/FAIL/unavailable**, and Web Crypto and local-storage statuses. Readback passing on desktop Chromium/WebKit is not equivalent to an older physical Safari pass.

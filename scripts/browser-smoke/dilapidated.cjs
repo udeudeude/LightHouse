@@ -975,6 +975,64 @@ async function run(name,engine,origin){
     if(Object.values(realRemoteControls).some(value=>!value))
       throw Error('Real-board Remote commands or paired gesture lock failed: '+
         JSON.stringify(realRemoteControls));
+    // Real Chromium/WebKit pixel regression: even an authenticated Controller
+    // continuing to emit Ripples/Lottery cannot reveal a hidden pyramid.
+    const concealedMarkers=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+      const previous=board.exportState(),ppm=board.dimensions().pixelsPerMm;
+      const center={x:Math.round(canvas.width*.68),
+        y:Math.round(canvas.height*.63)};
+      const id='privacy-browser-piece';
+      const fixture={format:'lighthouse-board',version:4,title:'Privacy pixels',
+        underlay:'none',elements:[{id,kind:'pyramid',pose:'upright',
+          size:'small',illumination:'full',headingDegrees:0,
+          position:{xMm:center.x/ppm,yMm:center.y/ppm}}],structures:[]};
+      if(!board.applyProposal(fixture,'seed'))return {seeded:false};
+      const seededState=JSON.stringify(board.exportState());
+      board.setRemotePaired(true,'display',false);
+      const sample=r=>{
+        let peak=0;
+        for(let d=-2;d<=2;d++){
+          const x=Math.round(center.x+r+d);
+          peak=Math.max(peak,ctx.getImageData(x,center.y,1,1).data[0]);
+        }
+        return peak;
+      };
+      const base=14.2875*ppm/2,ringAge=.2;
+      const rippleRadius=base+13;
+      board.applyControlCommand({command:'setRipple',elementId:id,level:2});
+      const visibleRipple=sample(rippleRadius);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:false});
+      const hiddenRipple=sample(rippleRadius);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:true});
+      const shownRipple=sample(rippleRadius);
+      board.applyControlCommand({command:'setRipple',elementId:id,level:0});
+      const ringRadius=base+19+(ringAge*2136/840)*45;
+      board.applyRuntime({activeToys:['lightLottery'],
+        lotteryChoiceId:id,lotteryWinnerAge:ringAge});
+      const visibleRing=sample(ringRadius);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:false});
+      const hiddenRing=sample(ringRadius);
+      // Even a fresh winning frame must remain concealed.
+      board.applyRuntime({activeToys:['lightLottery'],
+        lotteryChoiceId:id,lotteryWinnerAge:ringAge});
+      const updatedHiddenRing=sample(ringRadius);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:true});
+      const shownRing=sample(ringRadius);
+      const unchanged=JSON.stringify(board.exportState())===seededState;
+      board.setRemotePaired(false);
+      board.applyProposal(previous,'seed');
+      return {seeded:true,visibleRipple:visibleRipple>35,
+        hiddenRipple:hiddenRipple<12,shownRipple:shownRipple>35,
+        visibleRing:visibleRing>25,hiddenRing:hiddenRing<12,
+        updatedHiddenRing:updatedHiddenRing<12,shownRing:shownRing>25,
+        savedBoardUntouched:unchanged,
+        restored:JSON.stringify(board.exportState())===JSON.stringify(previous)};
+    });
+    if(Object.values(concealedMarkers).some(value=>!value))
+      throw Error('Chromium/WebKit Remote hidden-piece pixel privacy: '+
+        JSON.stringify(concealedMarkers));
     // Real engine integration: an authoritative seed during a drag must
     // invalidate the old pointer, and locked Remote input must include Snap.
     const staleGestureBoundary=await page.evaluate(()=>{
