@@ -640,6 +640,38 @@ async function run(name,engine,origin){
     zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(Math.abs(zendo.stones[2].xFraction-oldFraction)>.001)
       throw Error('Zendo drag was not undoable with the board');
+    // Dispatch genuine DOM touch events with two identifiers. This exercises
+    // the browser event wiring in both Chromium and desktop WebKit; it is not
+    // evidence that an actual older iPad's touchscreen has been tested.
+    const zendoTouchCancel=await page.evaluate(()=>{
+      const stone=document.querySelectorAll('.zendo-stone')[2];
+      const before=JSON.stringify(window.DilapidatedZendo.snapshot());
+      const disk=localStorage.getItem('dilapidated-lighthouse-v1');
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(name,target,touches,changed)=>{
+        const evt=new Event(name,{bubbles:true,cancelable:true});
+        Object.defineProperty(evt,'touches',{value:touches});
+        Object.defineProperty(evt,'changedTouches',{value:changed||touches});
+        target.dispatchEvent(evt);
+      };
+      send('touchstart',stone,[finger(19,120,160)]);
+      send('touchmove',window,[finger(19,235,245)]);
+      const moved=JSON.stringify(window.DilapidatedZendo.snapshot())!==before;
+      send('touchend',window,[finger(19,235,245)],[finger(20,280,300)]);
+      const unrelatedIgnored=JSON.stringify(window.DilapidatedZendo.snapshot())!==before;
+      send('touchstart',window,[finger(19,235,245),finger(20,280,300)]);
+      send('touchend',window,[],[finger(19,235,245)]);
+      const rolledBack=JSON.stringify(window.DilapidatedZendo.snapshot())===before;
+      stone.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:120,clientY:160}));
+      window.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:235,clientY:245}));
+      window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,clientX:235,clientY:245}));
+      const noGhostMouse=JSON.stringify(window.DilapidatedZendo.snapshot())===before;
+      const noSave=localStorage.getItem('dilapidated-lighthouse-v1')===disk;
+      return {moved,unrelatedIgnored,rolledBack,noGhostMouse,noSave};
+    });
+    if(Object.values(zendoTouchCancel).some(value=>!value))
+      throw Error('Zendo touch identity, second-finger rollback or ghost mouse regression: '+
+        JSON.stringify(zendoTouchCancel));
     await page.reload({waitUntil:'load'});
     zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(zendo.stones.length!==3)throw Error('Zendo stones did not survive reload');
