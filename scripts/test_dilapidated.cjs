@@ -3997,7 +3997,7 @@ assert.equal(radiusWasDrawn(hiddenWinnerUpdate,ringRadius),false,
 const restoredWinner=capturePrivateRadii(()=>privateBridge.applyControlCommand({
   command:'setDisplayShapesVisible',visible:true}));
 assert.ok(radiusWasDrawn(restoredWinner,ringRadius));
-assert.deepEqual(privateBridge.exportState().elements.map(e=>e.id),[privateId],
+assert.equal(privateBridge.exportState().elements.map(e=>e.id).join(','),privateId,
   'visual controls and projected winner cannot change the saved board');
 assert.equal(privateBridge.applyRuntime({activeToys:[]}),true);
 // Removing a piece must invalidate any stale marker, even if a subsequent
