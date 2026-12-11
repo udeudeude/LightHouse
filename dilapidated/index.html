@@ -206,9 +206,11 @@ canvas{border:1px solid #777;max-width:100%}label{display:inline-block;margin:8p
   renderReport();
   window.prompt('Copy this diagnostic report (no board or pairing data):',out.textContent);
  };
- if(document.addEventListener)document.addEventListener('visibilitychange',function(){
-  if(hidden())suspend();else resume();
- },false);
+ function visibilityChanged(){if(hidden())suspend();else resume();}
+ if(document.addEventListener){
+  document.addEventListener('visibilitychange',visibilityChanged,false);
+  document.addEventListener('webkitvisibilitychange',visibilityChanged,false);
+ }
  if(window.addEventListener){
   window.addEventListener('pagehide',suspend,false);
   window.addEventListener('pageshow',resume,false);
