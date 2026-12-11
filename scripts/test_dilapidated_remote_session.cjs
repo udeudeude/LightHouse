@@ -332,7 +332,7 @@ async function main(){
 
  // Slow Web Crypto ENCRYPTION is equally dangerous: a controller may enqueue
  // many state proposals while the first seal remains unresolved.
- for(const overloadKind of ['message count','plain bytes']){
+ for(const overloadKind of ['message count','plain bytes','multibyte UTF-8']){
   const beforeSeal=root.DilapidatedRemoteWire.seal;
   let releaseSealBacklog=null;
   const guarded=sessionModule.create('ABC234','controller',{
@@ -355,9 +355,14 @@ async function main(){
   const oldSends=[];
   if(overloadKind==='message count'){
    for(let i=0;i<24;i++)oldSends.push(guarded.sendApp('runtime',{frame:i}));
-  }else{
+  }else if(overloadKind==='plain bytes'){
    for(let i=0;i<2;i++)oldSends.push(guarded.sendApp('runtime',
     {padding:'y'.repeat(1100000)}));
+  }else{
+   // 750,000 CJK characters occupy 2.25 MiB in Web Crypto's UTF-8
+   // input but fewer than 2 MiB JavaScript code units.
+   oldSends.push(guarded.sendApp('runtime',
+    {padding:'界'.repeat(750000)}));
   }
   assert.equal(guarded.connected(),false,overloadKind+' must revoke old socket');
   assert.equal(guarded.status(),'network overload');
