@@ -238,6 +238,7 @@ click('saveNamed');
 assert.ok(saved['dilapidated-named-boards-v1'].includes('Snapshot A'));
 click('size');
 prompts.push('Snapshot A');
+ui.namedPicker.value=''; // Exercise the legacy prompt fallback deliberately.
 click('loadNamed');
 assert.equal(exported().elements[0].kind,'wedge');
 assert.equal(exported().elements[0].size,'small');
@@ -262,6 +263,7 @@ assert.equal(saved[namedKey],peerNamedDirectory,
 assert.match(ui.namedStatus.textContent,/Another tab changed/);
 saved[namedKey]=validNamedDirectory;
 prompts.push('Snapshot A');
+ui.namedPicker.value='';
 click('deleteNamed');
 assert.equal(saved[namedKey],peerNamedDirectory,
   'a deletion confirmation must not erase another tab\'s named boards');
@@ -349,6 +351,7 @@ assert.match(ui.namedStatus.textContent,/invalid entries/);
 // A corrupt individual board must not damage the current one or the index.
 saved[namedKey]=JSON.stringify({'Damaged snapshot':'{"shapes":['});
 prompts.push('Damaged snapshot');
+ui.namedPicker.value='';
 click('loadNamed');
 assert.equal(JSON.stringify(board()),namedBaseline);
 assert.match(ui.namedStatus.textContent,/Could not open/);
