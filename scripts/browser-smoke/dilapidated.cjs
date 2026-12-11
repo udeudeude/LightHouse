@@ -989,6 +989,7 @@ async function run(name,engine,origin){
           size:'small',illumination:'full',headingDegrees:0,
           position:{xMm:center.x/ppm,yMm:center.y/ppm}}],structures:[]};
       if(!board.applyProposal(fixture,'seed'))return {seeded:false};
+      const seededState=JSON.stringify(board.exportState());
       board.setRemotePaired(true,'display',false);
       const sample=r=>{
         let peak=0;
@@ -1019,8 +1020,7 @@ async function run(name,engine,origin){
       const updatedHiddenRing=sample(ringRadius);
       board.applyControlCommand({command:'setDisplayShapesVisible',visible:true});
       const shownRing=sample(ringRadius);
-      const unchanged=JSON.stringify(board.exportState())===
-        JSON.stringify(fixture);
+      const unchanged=JSON.stringify(board.exportState())===seededState;
       board.setRemotePaired(false);
       board.applyProposal(previous,'seed');
       return {seeded:true,visibleRipple:visibleRipple>35,
