@@ -12,9 +12,14 @@ const diagnosticsHtml=fs.readFileSync(path.join(path.dirname(file),'index.html')
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
+const menuAsset=fs.readFileSync(path.join(path.dirname(file),'menu-navigation.js'),'utf8');
 const remoteAssets=Object.fromEntries(['remote-wire.js','remote-relay.js','remote-session.js','remote-ui.js'].map(name=>[
   '/'+name,fs.readFileSync(path.join(path.dirname(file),name),'utf8')]));
 const server=http.createServer((req,res)=>{
+  if(req.url==='/menu-navigation.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(menuAsset);return;
+  }
   if(req.url==='/dice-bubble.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(diceAsset);return;
@@ -131,6 +136,29 @@ async function run(name,engine,origin){
     if(narrow[0].right>narrow[1].left+1||narrow[1].right>narrow[2].left+1)
       throw Error('Responsive toolbar controls overlap');
     await page.locator('#menu').click();
+    // Real-browser navigation: one tap reaches commands formerly buried in
+    // a long, unstructured menu; filtering never changes the board.
+    const sections=await page.locator('#lhMenuNavigation .lhMenuLinks button').allTextContents();
+    if(sections.join('|')!=='File|Edit|Boards|Display|Remote|Toys')
+      throw Error('Menu section index missing or in wrong order: '+sections.join('|'));
+    if((await page.locator('#panel').getAttribute('data-lh-nav'))!=='ready')
+      throw Error('Compact menu was not initialized');
+    await page.locator('#lhJump-toys').click();
+    const toyJump=await page.evaluate(()=>({
+      scroll:document.getElementById('panel').scrollTop,
+      bottom:document.getElementById('lhMenuSection-toys').getBoundingClientRect().top,
+      viewport:document.getElementById('panel').getBoundingClientRect().bottom
+    }));
+    if(toyJump.scroll<10||toyJump.bottom>=toyJump.viewport)
+      throw Error('Toys shortcut did not navigate to its section: '+JSON.stringify(toyJump));
+    await page.locator('#lhMenuSearch').fill('Dice Bubble');
+    if(!(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#add').isVisible()))
+      throw Error('Menu search did not isolate the requested toy command');
+    await page.locator('#lhMenuSearch').fill('');
+    if(!(await page.locator('#add').isVisible()))
+      throw Error('Clearing menu search failed to restore all controls');
+    await page.locator('#lhJump-file').click();
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
     const remoteSmoke=await page.evaluate(()=>{
