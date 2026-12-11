@@ -1,3 +1,14 @@
+## December 11, 2026: #187 merged; Remote Ripple controls wire parity (feature branch)
+
+- [x] **Merged [#187](https://github.com/udeudeude/LightHouse/pull/187)** at [74bd9a1e](https://github.com/udeudeude/LightHouse/commit/74bd9a1eba1d27b7e6c7ad3828728db43110a9ee). Exact-head [JavaScript/Flutter](https://github.com/udeudeude/LightHouse/actions/runs/48754343216), [HTML/Chromium/WebKit](https://github.com/udeudeude/LightHouse/actions/runs/48754343225), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48754343276) and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48754343644) checks all passed. Independent post-merge Pages publishing still requires exact-revision verification.
+- [x] **Corrected a cross-edition control mismatch in this branch.** Modern `RemoteRippleLevel.normal` serializes as **2**, while dim is **1** (`lib/application/remote_control_state.dart`). The Dilapidated Controller's on-screen **Normal** and **Dim** buttons previously sent the opposite values even though its receiver rendered those values correctly. Corrected the sender and added a per-piece **Remove selected ripple** (level **0**) without deleting other pyramids' ripples.
+- [x] Added deterministic UI-to-wire regressions for normal/dim/remove, seed-locked state, and per-piece removal in the Display fixture. Existing polygon/brightness tests remain in `scripts/test_dilapidated.cjs`.
+- [ ] **Integration:** exact-head JavaScript/Flutter, historical HTML, Chromium/WebKit, Android and iOS checks; merge only when all pass, then verify public production board/assets and published revision.
+- [ ] **Physical acceptance:** pair modern Controller with lightweight Display and reverse roles if supported; mark two actual pyramids, compare normal/dim strength and footprint, remove one while the other continues, and test locked controls before seed. Record older iPad model, browser version, ruler calibration and both published revisions. Desktop WebKit is not an older-iPad test.
+- [ ] **List 1 remains unfinished:** physical geometry/calibration, gestures, persistence failures, underlay and menu parity, advanced Remote role changes/direct peer transport, and ten-minute older-Safari performance. Do not create List 2 or pause hourly work yet.
+
+---
+
 ## December 11, 2026: #186 integrated; Remote Controller stale-state protection (feature branch)
 
 - [x] **Merged [#186](https://github.com/udeudeude/LightHouse/pull/186)** as [070343ee](https://github.com/udeudeude/LightHouse/commit/070343eede65967602e7edae261308427f073c28), after its exact-head [CI](https://github.com/udeudeude/LightHouse/actions/runs/48745382018), [Chromium/WebKit](https://github.com/udeudeude/LightHouse/actions/runs/48745381695), [Android](https://github.com/udeudeude/LightHouse/actions/runs/48745381715) and [iOS](https://github.com/udeudeude/LightHouse/actions/runs/48745381716) checks passed.
