@@ -206,41 +206,92 @@ t.listeners.visibilitychange();
 assert.equal(t.intervals.size,0,'Closing a paused bubble must not restart it');
 assert.equal(t.nodes.diceRoll.disabled,false);
 
-// Touch identity is stable: a second finger, cancelled touch or blurred
-// page cannot hand the bubble to an unrelated finger or leave a ghost drag.
+// Touch gestures are transactions: moving is provisional until the owner
+// releases, while second fingers, cancellations, rotation and pagehide roll
+// back both visual and persisted coordinates.
 t.click('diceToggle');
+const initialDicePosition=t.saved();
+const originLeft=t.nodes.diceBubble.style.left;
+const originTop=t.nodes.diceBubble.style.top;
+const originNotifications=t.notifications;
 const first={identifier:41,clientX:20,clientY:30};
 t.nodes.diceHeader.events.touchstart({touches:[first],preventDefault(){}});
 t.listeners.touchmove({touches:[{identifier:41,clientX:65,clientY:80}],
  preventDefault(){}});
-const stableLeft=t.nodes.diceBubble.style.left;
-const stableTop=t.nodes.diceBubble.style.top;
+assert.notEqual(t.nodes.diceBubble.style.left,originLeft,
+ 'Active drag must still move the bubble visually');
 t.listeners.touchstart({touches:[first,{identifier:42,clientX:180,clientY:120}]});
 t.listeners.touchmove({touches:[{identifier:42,clientX:270,clientY:220}],
  preventDefault(){}});
-assert.equal(t.nodes.diceBubble.style.left,stableLeft,
- 'A second finger must cancel, not take over, a touch drag');
-assert.equal(t.nodes.diceBubble.style.top,stableTop);
+assert.equal(t.nodes.diceBubble.style.left,originLeft,
+ 'Another finger must roll back the position, not commit the half-drag');
+assert.equal(t.nodes.diceBubble.style.top,originTop);
+assert.deepEqual(t.saved(),initialDicePosition,'Cancelled drag must not persist');
+assert.equal(t.notifications,originNotifications,
+ 'Cancelled drag must not publish a Remote runtime update');
+t.listeners.touchend({touches:[],changedTouches:[first]});
+// Safari synthesizes a mouse down after touch. It must not start a new drag.
+t.nodes.diceHeader.onmousedown({clientX:20,clientY:20,preventDefault(){}});
 t.listeners.mousemove({clientX:300,clientY:300});
-assert.equal(t.nodes.diceBubble.style.left,stableLeft,
- 'Synthetic mouse movement cannot revive a cancelled touch drag');
-t.listeners.touchend({touches:[]});
+t.listeners.mouseup();
+assert.equal(t.nodes.diceBubble.style.left,originLeft,
+ 'Compatibility mouse events must not move a touch-dragged bubble');
+assert.deepEqual(t.saved(),initialDicePosition);
 t.nodes.diceHeader.events.touchstart({touches:[
  {identifier:56,clientX:30,clientY:30}],preventDefault(){}});
 t.listeners.touchmove({touches:[
  {identifier:56,clientX:45,clientY:50}],preventDefault(){}});
 t.listeners.touchcancel({});
-const afterCancel=t.nodes.diceBubble.style.left;
 t.listeners.touchmove({touches:[{identifier:56,clientX:300,clientY:150}],
  preventDefault(){}});
-assert.equal(t.nodes.diceBubble.style.left,afterCancel,
- 'Touchcancel must terminate a drag immediately');
+assert.equal(t.nodes.diceBubble.style.left,originLeft,
+ 'Touchcancel must restore the original position');
+assert.deepEqual(t.saved(),initialDicePosition);
+// An unrelated touch ending must not complete the owner's move.
+const owner={identifier:57,clientX:30,clientY:30};
+t.nodes.diceHeader.events.touchstart({touches:[owner],preventDefault(){}});
+t.listeners.touchmove({touches:[{identifier:57,clientX:60,clientY:60}],
+ preventDefault(){}});
+const provisionalLeft=t.nodes.diceBubble.style.left;
+t.listeners.touchend({touches:[owner],changedTouches:[
+ {identifier:99,clientX:120,clientY:120}]});
+assert.equal(t.nodes.diceBubble.style.left,provisionalLeft,
+ 'A foreign touchend cannot release the owner');
+assert.deepEqual(t.saved(),initialDicePosition);
+t.listeners.touchend({touches:[],changedTouches:[
+ {identifier:57,clientX:60,clientY:60}]});
+assert.notDeepEqual(t.saved(),initialDicePosition,
+ 'An owner touchend must commit a legitimate drag');
+assert.ok(t.notifications>originNotifications,
+ 'A committed drag publishes the new position');
+const committed=t.saved(),committedLeft=t.nodes.diceBubble.style.left;
 t.nodes.diceHeader.onmousedown({clientX:20,clientY:20,preventDefault(){}});
+t.listeners.mousemove({clientX:300,clientY:300});
+t.listeners.mouseup();
+assert.deepEqual(t.saved(),committed,
+ 'Post-touch compatibility mouse gestures must not create a second edit');
+const rotationTouch={identifier:58,clientX:20,clientY:30};
+t.nodes.diceHeader.events.touchstart({touches:[rotationTouch],preventDefault(){}});
+t.listeners.touchmove({touches:[
+ {identifier:58,clientX:57,clientY:72}],preventDefault(){}});
+t.listeners['window:orientationchange']();
+assert.equal(t.nodes.diceBubble.style.left,committedLeft,
+ 'Orientation changes must cancel stale pixel coordinates');
+assert.deepEqual(t.saved(),committed);
+const hideTouch={identifier:59,clientX:20,clientY:30};
+t.nodes.diceHeader.events.touchstart({touches:[hideTouch],preventDefault(){}});
+t.listeners.touchmove({touches:[
+ {identifier:59,clientX:57,clientY:72}],preventDefault(){}});
+t.listeners['window:pagehide']();
+assert.deepEqual(t.saved(),committed,'Pagehide must cancel a provisional drag');
+t.listeners['window:pageshow']();
+const blurTouch={identifier:60,clientX:20,clientY:30};
+t.nodes.diceHeader.events.touchstart({touches:[blurTouch],preventDefault(){}});
+t.listeners.touchmove({touches:[
+ {identifier:60,clientX:57,clientY:72}],preventDefault(){}});
 t.listeners['window:blur']();
-t.listeners.mousemove({clientX:270,clientY:260});
-assert.equal(t.nodes.diceBubble.style.left,afterCancel,
- 'Window blur must retire a stale mouse drag');
+assert.deepEqual(t.saved(),committed,'Blur must roll back an interrupted drag');
 assert.equal(Object.keys(store).filter(k=>k==='dilapidated-lighthouse-v1').length,0,
  'Dice gesture and suspension handling cannot change the pyramid board');
-console.log('Dice Bubble: visibility/pagehide-safe rolls, multi-touch identity and stale-gesture cancellation passed.');
+console.log('Dice Bubble: interrupted drags roll back, legitimate touches commit, and Safari ghost mice are ignored.');
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging, storage failure and isolation passed.');

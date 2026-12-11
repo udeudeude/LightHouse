@@ -20,7 +20,7 @@
   var byKind = {};
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
   var kinds=['standard'], results=[0], xFraction=.12, yFraction=.12, visible=false;
-  var timer=null, drag=null, rollTicks=0, rollSuspended=false;
+  var timer=null, drag=null, rollTicks=0, rollSuspended=false, lastTouch=0;
   var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
   function notifyRuntime(){
     var ui=window.DilapidatedRemoteUI;
@@ -136,6 +136,7 @@
     root.style.top=Math.round(h*yFraction)+'px';
   }
   function setVisible(value){
+    if(!value)finishDrag(true);
     visible=!!value;
     root.style.display=visible?'block':'none';
     toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
@@ -179,7 +180,7 @@
   // its back-forward cache. Preserve the already rolled face and finish the
   // remaining visible animation ticks only after the page returns.
   function suspendTransientInput(){
-    stopDrag();
+    finishDrag(true);
     if(timer!==null){
       clearInterval(timer);
       timer=null;
@@ -190,9 +191,12 @@
   function resumeTransientInput(){
     if(rollSuspended&&visible&&!document.hidden)startRollTicks();
   }
+  function now(){return (new Date()).getTime();}
   function startDrag(px,py,touchId){
+    if(drag)return;
     stopRoll();
     drag={x:px,y:py,left:root.offsetLeft,top:root.offsetTop,
+      fx:xFraction,fy:yFraction,
       touchId:touchId===undefined?null:touchId};
   }
   function dragTo(px,py){
@@ -206,19 +210,36 @@
     xFraction=w?x/w:0;
     yFraction=h?y/h:0;
   }
-  function stopDrag(){if(drag){drag=null;save();}}
+  // A cancelled two-finger, interrupted or backgrounded move is not an edit.
+  // In particular, never persist the last transient coordinates of a drag
+  // that a foreign touch has interrupted.
+  function finishDrag(cancel){
+    if(!drag)return;
+    var previous=drag;
+    drag=null;
+    if(previous.touchId!==null)lastTouch=now();
+    if(cancel){
+      xFraction=previous.fx;
+      yFraction=previous.fy;
+      place();
+    }else save();
+  }
   var header=el('diceHeader');
   header.onmousedown=function(e){
     if(e.target && e.target.id==='diceClose')return;
-    startDrag(e.clientX,e.clientY);if(e.preventDefault)e.preventDefault();
+    // WebKit can send a compatibility mousedown after touchend.
+    if(now()-lastTouch<650)return;
+    startDrag(e.clientX,e.clientY);
+    if(e.preventDefault)e.preventDefault();
   };
   document.addEventListener('mousemove',function(e){
     if(drag&&drag.touchId===null)dragTo(e.clientX,e.clientY);
   },false);
   document.addEventListener('mouseup',function(){
-    if(drag&&drag.touchId===null)stopDrag();
+    if(drag&&drag.touchId===null)finishDrag(false);
   },false);
   header.addEventListener('touchstart',function(e){
+    lastTouch=now();
     if(e.target && e.target.id==='diceClose')return;
     if(e.touches.length===1){
       var touch=e.touches[0];
@@ -226,33 +247,51 @@
       if(e.preventDefault)e.preventDefault();
     }
   },false);
-  // A second finger ends the drag instead of transferring it to another
-  // finger and unexpectedly moving the bubble on a historical touch device.
+  // Another finger, even outside the bubble, aborts the whole gesture.
   document.addEventListener('touchstart',function(e){
-    if(drag&&drag.touchId!==null&&e.touches.length!==1)stopDrag();
+    if(drag&&drag.touchId!==null&&
+       (!e.touches||e.touches.length!==1||
+        e.touches[0].identifier!==drag.touchId))finishDrag(true);
   },false);
   document.addEventListener('touchmove',function(e){
     if(!drag||drag.touchId===null)return;
-    if(e.touches.length!==1||e.touches[0].identifier!==drag.touchId){
-      stopDrag();return;
+    if(!e.touches||e.touches.length!==1||
+       e.touches[0].identifier!==drag.touchId){
+      finishDrag(true);return;
     }
     dragTo(e.touches[0].clientX,e.touches[0].clientY);
     if(e.preventDefault)e.preventDefault();
   },false);
   document.addEventListener('touchend',function(e){
     if(!drag||drag.touchId===null)return;
-    if(e.touches.length!==1||e.touches[0].identifier!==drag.touchId)
-      stopDrag();
+    // A foreign touch ending must not commit the owner's in-flight move.
+    var ended=false,changes=e.changedTouches||[];
+    for(var i=0;i<changes.length;i++)
+      if(changes[i].identifier===drag.touchId)ended=true;
+    if(ended){
+      finishDrag(!!(e.touches&&e.touches.length));
+    }else if(!e.touches||e.touches.length!==1||
+             e.touches[0].identifier!==drag.touchId){
+      finishDrag(true);
+    }
   },false);
-  document.addEventListener('touchcancel',stopDrag,false);
+  document.addEventListener('touchcancel',function(e){
+    if(drag&&drag.touchId!==null)finishDrag(true);
+  },false);
   document.addEventListener('visibilitychange',function(){
     if(document.hidden)suspendTransientInput();
     else resumeTransientInput();
   },false);
+  function viewportChange(){
+    if(drag)finishDrag(true);
+    if(visible)place();
+  }
   if(window.addEventListener){
     window.addEventListener('pagehide',suspendTransientInput,false);
     window.addEventListener('pageshow',resumeTransientInput,false);
-    window.addEventListener('blur',stopDrag,false);
+    window.addEventListener('blur',function(){finishDrag(true);},false);
+    window.addEventListener('resize',viewportChange,false);
+    window.addEventListener('orientationchange',viewportChange,false);
   }
   el('diceRoll').onclick=roll;
   el('diceClose').onclick=function(){setVisible(false);};
@@ -276,7 +315,6 @@
   root.style.display=visible?'block':'none';
   toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
   render();if(visible)place();
-  if(window.addEventListener)window.addEventListener('resize',function(){if(visible)place();},false);
   window.DilapidatedDiceBubble={localRuntimeState:localRuntimeState,
     validateRemote:validateRemote,applyRemote:applyRemote,clearRemote:clearRemote};
 })();
