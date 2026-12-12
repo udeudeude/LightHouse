@@ -963,6 +963,12 @@ function applyRemoteRuntime(payload){
       burstProgress<0||burstProgress>1||burstCenter===null))return false;
   burstKey=JSON.stringify([burstCenter,burstProgress]);
  }
+ // Modern's Random Event Zone is transient, not an activeToys member.
+ // Accept the painted frame when its physical center is present.
+ if(payload.eventZoneCenter!==undefined){
+  if(payload.eventZoneCenter!==null)eventZone=true;
+  else eventZone=false;
+ }
   if(eventZone){
    var zc=payload.eventZoneCenter,zr=payload.eventZoneRadiusMm,
     zp=payload.eventZoneProgress,zd=payload.eventZoneDismiss;
@@ -1067,11 +1073,17 @@ function applyRemoteRuntime(payload){
  // Reject invalid or oversized trail frames before mutating any visual.
 // Modern peers that lack the compact field retain their ordinary runtime.
 var ghostTrails=Object.create(null),ghostKey=null,ghostEntries,ghostSeen=Object.create(null);
+// Full Lighthouse uses ghostTrailActive and an ID-to-PhysicalPoint-list map;
+// earlier lightweight peers send compact arrays. Both must remain readable.
+if(payload.ghostTrailActive!==undefined){
+ if(typeof payload.ghostTrailActive!=='boolean')return false;
+ ghost=payload.ghostTrailActive;
+}
 if(ghost&&payload.ghostTrails===undefined)ghost=false;
 if(ghost){
  ghostEntries=payload.ghostTrails;
- if(Object.prototype.toString.call(ghostEntries)!=='[object Array]'||
-    ghostEntries.length>16)return false;
+ if(Object.prototype.toString.call(ghostEntries)==='[object Array]'){
+ if(ghostEntries.length>16)return false;
  for(var gi=0;gi<ghostEntries.length;gi++){
   var trail=ghostEntries[gi],coords=[],entryPoints,gj,xy;
   if(!trail||Object.prototype.toString.call(trail)!=='[object Object]'||
@@ -1091,6 +1103,29 @@ if(ghost){
   ghostTrails[trail.id]=coords;
  }
  ghostKey=JSON.stringify(ghostEntries);
+ }else if(ghostEntries&&Object.prototype.toString.call(ghostEntries)==='[object Object]'){
+  var ghostIds=Object.keys(ghostEntries),candidateTrails=[],gk,points,point,wirePoints;
+  if(ghostIds.length>300)return false;
+  for(gi=0;gi<ghostIds.length;gi++){
+   gk=ghostIds[gi];points=ghostEntries[gk];wirePoints=[];
+   if(!gk||gk.length>128||Object.prototype.toString.call(points)!=='[object Array]'||
+      points.length>84)return false;
+   for(gj=0;gj<points.length;gj++){
+    point=points[gj];
+    if(!point||Object.prototype.toString.call(point)!=='[object Object]'||
+       typeof point.xMm!=='number'||!isFinite(point.xMm)||Math.abs(point.xMm)>10000||
+       typeof point.yMm!=='number'||!isFinite(point.yMm)||Math.abs(point.yMm)>10000)return false;
+    if(gj>=points.length-42)wirePoints.push({xMm:point.xMm,yMm:point.yMm});
+   }
+   // Keep the most informative sixteen recent traces, bounded for old Safari.
+   if(toyPiece(gk)&&points.length>=2)
+    candidateTrails.push({id:gk,length:points.length,points:wirePoints});
+  }
+  candidateTrails.sort(function(a,b){return b.length-a.length;});
+  for(gi=0;gi<candidateTrails.length&&gi<16;gi++)
+   ghostTrails[candidateTrails[gi].id]=candidateTrails[gi].points;
+  ghostKey=JSON.stringify(ghostTrails);
+ }else return false;
 }
  // Validate the modern projectile schema before changing any visuals.
  // The receiver never simulates projectile hits or deletes board elements.
@@ -1154,6 +1189,14 @@ if(ghost){
   if(sideGuns)sideGunKey=JSON.stringify([sideGunAngles,sideGunAmmo]);
  }else sideGuns=false;
 var previous=remoteRuntime;
+ // Source-matched triangle and square phases run from the sender's toyClock,
+ // not the instant a Display first saw its first packet after reconnect.
+ var remoteClock=null;
+ if((triangleBounce||squareChase)&&payload.toyClock!==undefined){
+  remoteClock=payload.toyClock;
+  if(typeof remoteClock!=='number'||!isFinite(remoteClock)||
+     remoteClock<0||remoteClock>315360000)return false;
+ }
  var squareSeed=squareChase&&previous&&previous.squareChaseActive?previous.squareChaseSeed:0;
  if(squareChase&&payload.squareChaseSeed!==undefined){
   squareSeed=payload.squareChaseSeed;
@@ -1165,6 +1208,7 @@ var previous=remoteRuntime;
     previous.lotteryActive===lottery&&previous.hotPotatoActive===potato&&
     previous.hotPotatoChoiceId===potatoChoice&&previous.hotPotatoPreviousId===potatoPrevious&&previous.diceKey===diceKey&&
     previous.modernOpacityKey===modernOpacityKey&&previous.burstKey===burstKey&&
+    previous.toyClock===remoteClock&&
     previous.roundedTriangleTips===roundedRemote&&
     previous.breathingActive===breathing&&previous.nestCycleActive===nestCycle&&
     previous.radarActive===radar&&previous.radarWireAngle===radarAngle&&
@@ -1188,6 +1232,7 @@ var previous=remoteRuntime;
   diceActive:dice,diceFaces:diceState,diceKey:diceKey,
   modernOpacities:modernOpacities,modernOpacityKey:modernOpacityKey,
   burstCenter:burstCenter,burstProgress:burstProgress,burstKey:burstKey,
+  toyClock:remoteClock,clockAt:toyNow(),
   roundedTriangleTips:roundedRemote,
   breathingActive:breathing,nestCycleActive:nestCycle,
   breathingAt:breathing?(previous&&previous.breathingActive?previous.breathingAt:toyNow()):0,
@@ -1240,6 +1285,7 @@ function remoteRuntimeState(){
   roundedTriangleTips:remoteRuntime.roundedTriangleTips,
   effectOpacities:remoteRuntime.modernOpacities,
   burstCenter:remoteRuntime.burstCenter,burstProgress:remoteRuntime.burstProgress,
+  toyClock:remoteRuntime.toyClock,
   breathingActive:remoteRuntime.breathingActive,
   nestCycleActive:remoteRuntime.nestCycleActive,
   radarActive:remoteRuntime.radarActive,radarAngleDegrees:remoteRuntime.radarWireAngle,
@@ -2372,8 +2418,15 @@ var heartbeatOddId=toyHeartbeatAt?toyHeartbeatOddId:
  remoteRuntime&&remoteRuntime.heartbeatActive?remoteRuntime.heartbeatOddId:null;
 var triangleAt=toyTriangleAt||(remoteRuntime&&remoteRuntime.triangleBounceActive?remoteRuntime.triangleAt:0);
 var squareAt=toySquareAt||(remoteRuntime&&remoteRuntime.squareChaseActive?remoteRuntime.squareAt:0);
-var trianglePhase=triangleAt?triangleBouncePhase(now,triangleAt):null;
-var squarePhase=squareAt?squareChasePhase(now,squareAt):null;
+var senderClock=remoteRuntime&&remoteRuntime.toyClock!==null?
+ remoteRuntime.toyClock+(now-remoteRuntime.clockAt)/1000:null;
+var trianglePhase=toyTriangleAt?triangleBouncePhase(now,toyTriangleAt):
+ remoteRuntime&&remoteRuntime.triangleBounceActive&&senderClock!==null?
+ .5-.5*Math.cos(senderClock*Math.PI*.9):
+ triangleAt?triangleBouncePhase(now,triangleAt):null;
+var squarePhase=toySquareAt?squareChasePhase(now,toySquareAt):
+ remoteRuntime&&remoteRuntime.squareChaseActive&&senderClock!==null?
+ (senderClock*.24)%1:squareAt?squareChasePhase(now,squareAt):null;
 var squareSeed=toySquareAt?toySquareSeed:remoteRuntime&&remoteRuntime.squareChaseActive?remoteRuntime.squareChaseSeed:0;
 var nestWanted=nestCycleAt?2-(Math.floor((now-nestCycleAt)/580)%3):-1;
 var nestCounts=Object.create(null);
