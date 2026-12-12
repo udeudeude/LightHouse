@@ -53,7 +53,7 @@ for(const [kind,details] of Object.entries(shapes)){
 // than printing their current faces onto flat rounded rectangles.
 const cubeMarks={
   standard:null,
-  lightning:['⚡','⚛','◐','➜','▲▲','♻'],
+  lightning:null, // Source SVG contours, not font-dependent approximations.
   pyramid:null,
   treehouse:['AIM','DIG','HOP','SWAP','TIP','WILD'],
   color:['♠','♥','♦','♣','★','⚛'],
@@ -69,6 +69,10 @@ for(const [kind,labels] of Object.entries(cubeMarks)){
       kind+' must draw a perspective solid and bubble, not a text tile');
     if(labels)assert.ok(marks.labels.some(m=>m.value===labels[face]),
       kind+' must render face '+face+' with its source mark');
+    if(kind==='lightning'){
+      assert.ok(marks.fills>=3,'Source Lightning SVG contour must be painted');
+      assert.equal(marks.labels.length,0,'Lightning silhouettes must not rely on Unicode fonts');
+    }
     if(kind==='standard')assert.equal(marks.arcs.length-2,face+1,
       'The selected face must use true 1-6 pips, not flat numerals');
     if(kind==='pyramid')assert.ok(marks.fills>=3,
