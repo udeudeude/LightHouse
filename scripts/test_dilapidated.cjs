@@ -1024,6 +1024,27 @@ assert.equal(toyIntervals.size,0);
 ui.timerSeconds.value='10';
 ui.timerSeconds.onchange();
 click('turnTimer');
+// Modern timer uses a physical 4.5 mm inset (at least 19 logical
+// pixels), a 12% inactive rectangle and a 72% luminous active path.
+const originalTimerRect=canvasContext.strokeRect,originalTimerStroke=canvasContext.stroke,
+ timerRectangles=[],timerBrightStrokes=[];
+canvasContext.strokeRect=function(x,y,w,h){
+ if(this.strokeStyle==='rgba(255,255,255,.12)')
+  timerRectangles.push({x,y,w,h,width:this.lineWidth});
+ return originalTimerRect.apply(this,arguments);
+};
+canvasContext.stroke=function(){
+ if(this.strokeStyle==='rgba(255,255,255,.72)')
+  timerBrightStrokes.push(this.lineWidth);
+ return originalTimerStroke.apply(this,arguments);
+};
+try{events['window:resize']();}
+finally{canvasContext.strokeRect=originalTimerRect;canvasContext.stroke=originalTimerStroke;}
+const expectedTimerInset=Math.max(19,window.DilapidatedRemoteBoard.dimensions().pixelsPerMm*4.5);
+assert.equal(timerRectangles.length,1);
+assert.ok(Math.abs(timerRectangles[0].x-expectedTimerInset)<1e-8);
+assert.equal(timerRectangles[0].width,2);
+assert.deepEqual(timerBrightStrokes,[3]);
 const initialTimerFrame=localRuntimeBoard.localRuntimeState();
 assert.deepEqual(Array.from(initialTimerFrame.activeToys),['turnTimer']);
 assert.ok(initialTimerFrame.turnTimerProgress>.99&&initialTimerFrame.turnTimerProgress<=1);
@@ -4088,8 +4109,29 @@ advanceToys(6000);
 eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.equal(eventFrame.eventZoneProgress,0);
 assert.equal(eventFrame.eventZoneDismiss,0);
-advanceToys(325);
+// Inspect the four actual dismissal rays against the modern painter's
+// radius fractions and drift, not merely the timer's state flags.
+const priorZoneMove=canvasContext.moveTo,priorZoneLine=canvasContext.lineTo,
+ zoneDismissRays=[];
+canvasContext.moveTo=function(x,y){this._zoneFrom=[x,y];return priorZoneMove.apply(this,arguments);};
+canvasContext.lineTo=function(x,y){
+ if(this.strokeStyle==='rgba(255,255,255,0.325)'&&this.lineWidth===1.5)
+  zoneDismissRays.push({start:this._zoneFrom.slice(),end:[x,y]});
+ return priorZoneLine.apply(this,arguments);
+};
+try{advanceToys(325);}finally{
+ canvasContext.moveTo=priorZoneMove;canvasContext.lineTo=priorZoneLine;
+}
 eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.equal(zoneDismissRays.length,4);
+const zonePixelScale=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,
+ zoneRadius=eventFrame.eventZoneRadiusMm*zonePixelScale*(1-.5*.18),
+ zoneX=eventFrame.eventZoneCenter.xMm*zonePixelScale,
+ zoneY=eventFrame.eventZoneCenter.yMm*zonePixelScale;
+assert.ok(Math.abs(zoneDismissRays[0].start[0]-
+ (zoneX+Math.cos(.225)*zoneRadius*.725))<1e-6);
+assert.ok(Math.abs(zoneDismissRays[0].end[1]-
+ (zoneY+Math.sin(.225)*zoneRadius*1.075))<1e-6);
 assert.ok(Math.abs(eventFrame.eventZoneDismiss-.5)<1e-8,
  'Event Zone contracts during the modern 650 ms dismissal');
 advanceToys(325);
