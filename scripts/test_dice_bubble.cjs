@@ -396,28 +396,28 @@ assert.equal(t.nodes.diceFaces.children[0].textContent,'2');
 t.remote.loadBoardState(portable);
 assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),afterRoll,
   'importing the prior board restores all its rolled faces');
-const secondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:portableFirst,
+const portableSecondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:portableFirst,
   secondDice:JSON.parse(JSON.stringify(portableSecond))};
-t=mount(false,secondOnly);
+t=mount(false,portableSecondOnly);
 assert.equal(t.nodes.diceFaces.children[0].textContent,'20',
   'portableSecond-only modern mode opens its portableSecond dice snapshot');
 t.nodes.diceChoice.value='fate';t.click('diceAdd');
-assert.equal(secondOnly.diceBubbleCount,3);
-assert.deepEqual(secondOnly.dice,portableFirst,
+assert.equal(portableSecondOnly.diceBubbleCount,3);
+assert.deepEqual(portableSecondOnly.dice,portableFirst,
   'portableSecond-only editing must leave the portableFirst die untouched');
-assert.deepEqual(secondOnly.secondDice.selectedIds,['d20#1','fate#1']);
+assert.deepEqual(portableSecondOnly.secondDice.selectedIds,['d20#1','fate#1']);
 t.setReadOnly(true);
-const beforeLocked=JSON.stringify(secondOnly),lockedWrites=t.boardWrites;
+const beforeLocked=JSON.stringify(portableSecondOnly),lockedWrites=t.boardWrites;
 t.click('diceRoll');t.click('diceAdd');t.click('diceToggle');
-assert.equal(JSON.stringify(secondOnly),beforeLocked,
+assert.equal(JSON.stringify(portableSecondOnly),beforeLocked,
   'locked Remote Display must not alter authoritative dice');
 assert.equal(t.boardWrites,lockedWrites);
 assert.equal(t.nodes.diceBubble.style.display,'block');
 t.setReadOnly(false);
 t.click('diceClose');
-assert.equal(secondOnly.diceBubbleCount,0,
+assert.equal(portableSecondOnly.diceBubbleCount,0,
   'closing portableSecond-only bubble removes its active toy, preserving snapshots');
-assert.deepEqual(secondOnly.dice,portableFirst);
+assert.deepEqual(portableSecondOnly.dice,portableFirst);
 t=mount(false,{diceBubbleCount:0,dice:portableFirst,activeToys:[]});
 assert.equal(t.nodes.diceBubble.style.display,'none');
 assert.deepEqual(t.remote.modernSnapshot().selectedIds,['standard#1','standard#2'],
