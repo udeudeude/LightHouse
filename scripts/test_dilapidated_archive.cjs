@@ -23,6 +23,8 @@ function launch(initial,options={}){
  }});
  const canvas={width:0,height:0,getContext(){return graphics;},addEventListener(){}};
  const document={
+  // Runtime needle controls attach mouse listeners to document.
+  addEventListener(){},
   body:{appendChild(){},removeChild(){}},
   createElement(){return {style:{},click(){}};},
   getElementById(id){
