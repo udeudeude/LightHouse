@@ -366,7 +366,7 @@ async function run(name,engine,origin){
         });
         const groups=[...document.querySelectorAll('#remoteDiceFaces .remote-dice-group')];
         return {applied,groups:groups.map(node=>[...node.children].map(c=>c.textContent)),
-          polyCanvases:groups.length?groups[0].querySelectorAll('canvas').length:0,
+          polyCanvases:groups.map(node=>node.querySelectorAll('canvas').length),
           visible:document.getElementById('remoteDiceBubble').style.display==='block',
           unchanged:JSON.stringify(adapter.exportState())===before};
       }finally{
@@ -374,7 +374,7 @@ async function run(name,engine,origin){
         adapter.clearRemoteRuntime();
       }
     });
-    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||wireDice.polyCanvases!==1||
+    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||wireDice.polyCanvases.join('|')!=='2|1'||
        wireDice.groups.length!==2||
        wireDice.groups[0].join('|')!=='6|20'||
        wireDice.groups[1].join('|')!=='♥')
@@ -922,6 +922,50 @@ async function run(name,engine,origin){
     await page.locator('#diceToggle').click();
     if(!(await page.locator('#diceBubble').isVisible()))
       throw Error('Dice Bubble failed to open');
+    // The six non-polyhedral modern dice use projected cube faces too.
+    // Exercise actual Canvas pixels, local DOM and read-only Remote projection
+    // in both Chromium and WebKit, including colored/black-bodied dice.
+    const cubeArt=await page.evaluate(()=>{
+      const art=window.DilapidatedDiceArt;
+      const kinds=['standard','lightning','pyramid','treehouse','color','fate'];
+      const samples=[];
+      for(const kind of kinds){
+        const c=document.createElement('canvas');c.width=65;c.height=65;
+        let drawn=0,changed=0,chromatic=0;
+        for(let face=0;face<6;face++){
+          if(!art.paint(c,kind,face,0))return {error:'unpaintable '+kind};
+          const pixels=c.getContext('2d').getImageData(0,0,65,65).data;
+          let coverage=0,checksum=0,chromaticFace=0;
+          for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i+3]>175){
+              coverage++;
+              checksum+=((i/4)%127+1)*(pixels[i]+pixels[i+1]+pixels[i+2]+3);
+              if(Math.max(pixels[i],pixels[i+1],pixels[i+2])-
+                Math.min(pixels[i],pixels[i+1],pixels[i+2])>35)chromaticFace++;
+            }
+          }
+          if(coverage>130)drawn++;
+          if(face===0)samples.push({kind,checksum});
+          else if(checksum!==samples[samples.length-1].checksum)changed++;
+          chromatic+=chromaticFace;
+        }
+        if(drawn!==6||changed<3||kind==='color'&&chromatic<8)
+          return {error:'missing 3D source faces '+kind,drawn,changed,chromatic};
+      }
+      const local=document.querySelector('#diceFaces .dice-face canvas');
+      const board=window.DilapidatedRemoteBoard;
+      const before=JSON.stringify(board.exportState());
+      const projected=window.DilapidatedDiceBubble.applyRemote({
+        kinds:['standard','lightning','color'],results:[5,0,1]});
+      const canvases=document.querySelectorAll('#remoteDiceFaces .dice-face canvas');
+      const unchanged=JSON.stringify(board.exportState())===before;
+      window.DilapidatedDiceBubble.clearRemote();
+      return {local:!!local,projected,remoteCount:canvases.length,unchanged};
+    });
+    if(!cubeArt.local||!cubeArt.projected||cubeArt.remoteCount!==3||
+       !cubeArt.unchanged||cubeArt.error)
+      throw Error('Six D6 source cube artwork or read-only Remote projection failed: '+
+        JSON.stringify(cubeArt));
     await page.locator('#diceChoice').selectOption('d20');
     await page.locator('#diceAdd').click();
     await page.locator('#diceChoice').selectOption('fate');

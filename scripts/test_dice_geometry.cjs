@@ -15,10 +15,10 @@ const art=scope.window.DilapidatedDiceArt;
 const shapes={d4:[4,4,3],d8:[6,8,3],d10:[12,10,4],
   dPercentile:[12,10,4],d12:[20,12,5],d20:[12,20,3]};
 function fakeCanvas(){
-  const marks={polygons:0,labels:[],fills:0,strokes:0};
+  const marks={polygons:0,labels:[],fills:0,strokes:0,arcs:[]};
   const ctx={
     beginPath(){},moveTo(){},lineTo(){},closePath(){},
-    arc(){},clearRect(){},fill(){marks.fills++;},stroke(){marks.strokes++;},
+    arc(x,y,r){marks.arcs.push({x,y,r});},clearRect(){},fill(){marks.fills++;},stroke(){marks.strokes++;},
     fillText(value,x,y){marks.labels.push({value,x,y});},
     measureText(value){return {width:String(value).length*8};}
   };
@@ -48,6 +48,49 @@ for(const [kind,details] of Object.entries(shapes)){
       assert.ok(spin.marks.fills>1);
     }
   }
+}
+// Modern also projects six custom D6 kinds on actual cube meshes rather
+// than printing their current faces onto flat rounded rectangles.
+const cubeMarks={
+  standard:null,
+  lightning:null, // Source SVG contours, not font-dependent approximations.
+  pyramid:null,
+  treehouse:['AIM','DIG','HOP','SWAP','TIP','WILD'],
+  color:['♠','♥','♦','♣','★','⚛'],
+  fate:null
+};
+for(const [kind,labels] of Object.entries(cubeMarks)){
+  assert.deepEqual(JSON.parse(JSON.stringify(art.describe(kind))),
+    {vertices:8,faces:6,sides:4},'Modern '+kind+' uses a cube mesh');
+  for(let face=0;face<6;face++){
+    const {canvas,marks}=fakeCanvas();
+    assert.equal(art.paint(canvas,kind,face,0),true,kind+' face '+face);
+    assert.ok(marks.fills>=2&&marks.strokes>=3,
+      kind+' must draw a perspective solid and bubble, not a text tile');
+    if(labels)assert.ok(marks.labels.some(m=>m.value===labels[face]),
+      kind+' must render face '+face+' with its source mark');
+    if(kind==='lightning'){
+      assert.ok(marks.fills>=3,'Source Lightning SVG contour must be painted');
+      assert.equal(marks.labels.length,0,'Lightning silhouettes must not rely on Unicode fonts');
+    }
+    if(kind==='standard')assert.equal(marks.arcs.length-2,face+1,
+      'The selected face must use true 1-6 pips, not flat numerals');
+    if(kind==='pyramid'){
+      assert.equal(marks.arcs.length-2,[1,2,3,3,4,5][face],
+        'Modern Pyramid Love faces need their precise size-associated pip counts');
+      assert.ok(marks.strokes>3,'Pyramid silhouettes must be outlined, not filled');
+    }
+    if(kind==='fate')assert.equal(marks.labels.length,0,
+      'Fate plus/minus/blank faces use painted strokes, not glyphs');
+    assert.ok(marks.labels.every(m=>
+      Number.isFinite(m.x)&&Number.isFinite(m.y)&&
+      m.x>=0&&m.x<=65&&m.y>=0&&m.y<=65),
+      'Custom markings must stay inside the bubble');
+  }
+  const spin=fakeCanvas();
+  assert.equal(art.paint(spin.canvas,kind,5,4,0),true,
+    kind+' must rotate between two committed faces');
+  assert.ok(spin.marks.fills>=2);
 }
 // Modern rolls ease from the previous committed face toward the new face,
 // rather than broadcasting eight unrelated random face values.
