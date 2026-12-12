@@ -26,7 +26,7 @@
 
 ## List 1 item 6: user-facing menu work (pending)
 
-Branch `feature/dilapidated-single-section-menu` upgrades the existing six-category navigation to show one category at a time on a small screen, retaining an optional **All** tab and cross-category search. Category choice persists per device, and optional-script failure exposes the original complete menu. JavaScript and Chromium/WebKit assertions will check touch geometry, search across hidden sections, clear-to-selected behavior, saved preference and core workflows. It remains **pending review, merge, publication and visual acceptance**, and it does not finish item 6 while underlay appearance, display calibration and responsive acceptance remain open. Count remains 3/10 List 1 and 9 material software gaps pending independently verified closure.
+Branch `feature/dilapidated-single-section-menu` upgrades navigation to the eight modern Lighthouse menu categories, each shown independently on small screens, retaining an optional **All** tab and cross-category search. Category choice persists per device, and optional-script failure exposes the original complete menu. JavaScript and Chromium/WebKit assertions will check touch geometry, search across hidden sections, clear-to-selected behavior, saved preference and core workflows. It remains **pending review, merge, publication and visual acceptance**, and it does not finish item 6 while underlay appearance, display calibration and responsive acceptance remain open. Count remains 3/10 List 1 and 9 material software gaps pending independently verified closure.
 
 ## Latest verified repository checkpoint (December 11, 2026)
 
