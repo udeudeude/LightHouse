@@ -677,6 +677,68 @@ async function run(name,engine,origin){
        Math.abs(proposalProof.undoneBy)>.001||!proposalProof.unchanged)
       throw Error('Remote board proposal/Undo/invalid-payload rollback failed: '+
         JSON.stringify(proposalProof));
+    // Exercise the real board Canvas touch listeners in Chromium and WebKit,
+    // including touch identity, combined transforms, Undo and interruption.
+    const directTouchProof=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const original=board.exportState();
+      const canvas=document.getElementById('c');
+      const rect=canvas.getBoundingClientRect();
+      const scale=board.dimensions().pixelsPerMm;
+      const center={xMm:canvas.width/(2*scale),yMm:canvas.height/(2*scale)};
+      const isolated=JSON.parse(JSON.stringify(original));
+      isolated.elements=[{
+        id:'gesture-probe',size:'large',pose:'upright',position:center,
+        headingDegrees:0,illumination:'full',kind:'pyramid',wedgeFlatFace:'triangle'
+      }];
+      isolated.structures=[];isolated.underlay='none';isolated.tableData={};
+      if(!board.applyProposal(isolated))return {error:'seed rejected'};
+      const before=board.exportState().elements[0];
+      const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+      const finger=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
+      const send=(type,touches,changed)=>{
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changed||touches});
+        canvas.dispatchEvent(event);
+      };
+      const p=finger(41,cx-8,cy-8),q=finger(42,cx+24,cy-8);
+      const movedP=finger(41,cx+10,cy+18),movedQ=finger(42,cx+10,cy+55);
+      send('touchstart',[p]);
+      send('touchstart',[p,q]);
+      // Deliberately reverse Safari's touch array order.
+      send('touchmove',[movedQ,movedP]);
+      send('touchend',[],[movedP,movedQ]);
+      const after=board.exportState().elements[0];
+      document.getElementById('undo').click();
+      const undone=board.exportState().elements[0];
+      const rotated=Math.abs(after.headingDegrees-before.headingDegrees)>40;
+      const moved=Math.abs(after.position.xMm-before.position.xMm)>1||
+        Math.abs(after.position.yMm-before.position.yMm)>1;
+      const undoRestored=Math.abs(undone.headingDegrees-before.headingDegrees)<.01&&
+        Math.abs(undone.position.xMm-before.position.xMm)<.01&&
+        Math.abs(undone.position.yMm-before.position.yMm)<.01;
+      // A third finger cancels the whole pending two-finger operation.
+      send('touchstart',[p]);
+      send('touchstart',[p,q]);
+      send('touchmove',[movedP,movedQ]);
+      send('touchstart',[movedP,movedQ,finger(43,cx+60,cy+40)]);
+      send('touchend',[],[movedP,movedQ]);
+      const cancelled=board.exportState().elements[0];
+      const thirdFingerRolledBack=
+        Math.abs(cancelled.headingDegrees-before.headingDegrees)<.01&&
+        Math.abs(cancelled.position.xMm-before.position.xMm)<.01&&
+        Math.abs(cancelled.position.yMm-before.position.yMm)<.01;
+      const restored=board.applyProposal(original);
+      return {rotated,moved,undoRestored,thirdFingerRolledBack,restored,
+        angle:after.headingDegrees,deltaX:after.position.xMm-before.position.xMm,
+        deltaY:after.position.yMm-before.position.yMm};
+    });
+    if(!directTouchProof.rotated||!directTouchProof.moved||
+       !directTouchProof.undoRestored||!directTouchProof.thirdFingerRolledBack||
+       !directTouchProof.restored)
+      throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
+        JSON.stringify(directTouchProof));
     // Real Canvas pixel verification in both Chromium and Safari WebKit:
     // a hollow upright piece must reveal prior illumination through its
     // center, rather than blacking out a previously painted solid pyramid.
