@@ -3428,13 +3428,16 @@ async function run(name,engine,origin){
           command:'setDisplayShapesVisible',visible:true})&&sample()>baseline+18;
         // The modern Controller sends a map of PhysicalPoint objects and
         // uses ghostTrailActive, without a ghostPaths activeToys entry.
+        const modernAnchor=board.exportState().elements[0].position;
         const modernTrails=board.applyRuntime({activeToys:[],
           ghostTrailActive:true,ghostTrails:{'ghost-peer':[
-            {xMm:-20,yMm:0},{xMm:-3,yMm:0}]}});
+            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
+            {xMm:modernAnchor.xMm-3,yMm:modernAnchor.yMm}]}});
         const modernBright=sample()>baseline+18;
         const modernInvalid=!board.applyRuntime({activeToys:[],
           ghostTrailActive:true,ghostTrails:{'ghost-peer':[
-            {xMm:-20,yMm:0},{xMm:Infinity,yMm:0}]}});
+            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
+            {xMm:Infinity,yMm:modernAnchor.yMm}]}});
         const modernPreserved=sample()>baseline+18;
         const stopped=board.applyRuntime({activeToys:[],
           ghostTrailActive:false,ghostTrails:{}})&&sample()<baseline+8;
