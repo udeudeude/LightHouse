@@ -462,6 +462,13 @@ async function run(name,engine,origin){
       throw Error('Broken named-board directory was not reported');
     if(await page.evaluate(()=>localStorage.getItem('dilapidated-named-boards-v1'))!==damagedNamed)
       throw Error('Opening named boards overwrote corrupted directory');
+    // Damaged originals must be preserved as real files, even when invalid JSON.
+    const rawReady=page.waitForEvent('download',{timeout:10000});
+    await page.locator('#downloadNamedRaw').click();
+    const rawDownload=await rawReady;
+    if(rawDownload.suggestedFilename()!=='dilapidated-saved-boards-raw.txt'||
+       fs.readFileSync(await rawDownload.path(),'utf8')!==damagedNamed)
+      throw Error('Raw library download was not a faithful recovery copy');
     const copiedRaw=new Promise(resolve=>page.once('dialog',async dialog=>{
       const value=dialog.defaultValue();await dialog.dismiss();resolve(value);
     }));
@@ -475,6 +482,12 @@ async function run(name,engine,origin){
     }));
     if(archiveState.live!=='{}'||archiveState.archived!==damagedNamed)
       throw Error('Named-board reset did not preserve damaged raw archive');
+    const archivedReady=page.waitForEvent('download',{timeout:10000});
+    await page.locator('#downloadArchivedNamedRaw').click();
+    const archivedDownload=await archivedReady;
+    if(archivedDownload.suggestedFilename()!=='dilapidated-damaged-library-raw.txt'||
+       fs.readFileSync(await archivedDownload.path(),'utf8')!==damagedNamed)
+      throw Error('Archived damaged library download lost original bytes');
     page.once('dialog',dialog=>dialog.accept('Browser recovery board'));
     await page.locator('#saveNamed').click();
     const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));

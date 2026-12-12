@@ -16,7 +16,7 @@ function board(title){
 }
 function launch(initial,options={}){
  const saved=Object.assign(Object.create(null),initial||{});
- const ui=Object.create(null),prompts=[],confirms=[],copies=[];
+ const ui=Object.create(null),prompts=[],confirms=[],copies=[],rawCopies=[];
  let incoming=null;
  const graphics=new Proxy({}, {get(target,prop){
   return target[prop]||function(){return {width:0};};
@@ -52,6 +52,7 @@ function launch(initial,options={}){
    prompts.push(message);
    if(message.indexOf('Paste a Dilapidated saved-board archive')===0)return incoming;
    if(message.indexOf('Copy saved-board archive JSON:')===0){copies.push(data);return null;}
+   if(message.indexOf('Copy raw ')===0||message.indexOf('Copy damaged autosave text:')===0){rawCopies.push(data);return null;}
    return null;
   },
   confirm(message){
@@ -62,7 +63,7 @@ function launch(initial,options={}){
   alert(message){throw Error('Unexpected alert: '+message);}
  };
  vm.runInNewContext(script,context,{filename:'dilapidated/board.html'});
- return {saved,ui,prompts,confirms,copies,
+ return {saved,ui,prompts,confirms,copies,rawCopies,
   paste(raw){incoming=raw;this.click('importNamedArchive');},
   click(id){assert.equal(typeof ui[id].onclick,'function',id+' clickable');ui[id].onclick();},
   file(raw,name='portable.json'){
@@ -174,4 +175,21 @@ app.click('archiveDamagedNamed');
 assert.equal(app.saved[key],firstRaw,'a valid directory must never be reset');
 assert.equal(app.saved[damagedKey],undefined);
 
-console.log('Dilapidated portable saved-board archive acceptance passed');
+// Raw recovery text must preserve malformed JSON byte-for-byte rather than
+// passing it through serialization or changing local storage.
+const originalBad='{"truncated":';
+const archivedBad='{"past":';
+app=launch({[key]:originalBad,[damagedKey]:archivedBad});
+app.click('downloadNamedRaw');
+app.click('downloadArchivedNamedRaw');
+assert.deepEqual(app.rawCopies,[originalBad,archivedBad]);
+assert.equal(app.saved[key],originalBad);
+assert.equal(app.saved[damagedKey],archivedBad);
+assert.match(app.ui.namedStatus.textContent,/recovery text/);
+const damagedAutosave='{"shapes":[{"broken":';
+app=launch({[primary]:damagedAutosave});
+app.click('downloadDamaged');
+assert.equal(app.rawCopies[0],damagedAutosave);
+assert.equal(app.saved[primary],damagedAutosave);
+assert.match(app.ui.recoveryReason.textContent,/original remains stored/);
+console.log('Dilapidated archive and raw damaged-data backup acceptance passed');
