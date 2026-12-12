@@ -3165,9 +3165,9 @@ function needleMoveClient(clientX,clientY){
 }
 function needleHoldTick(){
  if(!needleKind||!needleDragging||!needleEdge||document.hidden)return;
- var now=toyNow();if(now-needleReached<350)return;
- var elapsed=Math.min(1,Math.max(0,(now-needleLastHold)/1000));
+ var now=toyNow(),elapsed=Math.min(1,Math.max(0,(now-needleLastHold)/1000));
  needleLastHold=now;
+ if(now-needleReached<350)return;
  needleSetSeconds(needleSeconds()*Math.pow(2,(needleEdge<0?1:-1)*elapsed/1.7));
 }
 function needleBegin(clientX,clientY){
