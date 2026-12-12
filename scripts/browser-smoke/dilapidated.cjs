@@ -205,6 +205,15 @@ async function run(name,engine,origin){
       !(await page.locator('#lhOpenZendoRules').isVisible())||
       (await page.locator('#diceToggle').isVisible()))
       throw Error('Zendo must have its own accessible stones and rule controls');
+    // An actual one-tap menu command must bring up secret rule cards, not
+    // merely list a button. Restore the clean state for later toy tests.
+    await page.locator('#lhOpenZendoRules').click();
+    if(!(await page.locator('#zendoRulesPanel').isVisible())||
+      (await page.locator('#panel').isVisible()))
+      throw Error('Zendo rule shortcut failed to open private rule controls');
+    await page.locator('#zendoRulesClose').click();
+    await page.locator('#zendoToggle').evaluate(el=>el.click());
+    await page.locator('#menu').click();
     await page.locator('#lhJump-instructions').click();
     if(!(await page.locator('#helpToggle').isVisible())||
       (await page.locator('#zendoToggle').isVisible()))
