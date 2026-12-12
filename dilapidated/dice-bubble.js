@@ -223,6 +223,7 @@
       node.style.boxShadow='none';
       if(node.setAttribute)node.setAttribute('aria-label',byKind[kind][1]+': '+format(kind,face));
       node.appendChild(canvas);
+      node._polyPainted=true;
     }catch(e){
       // Text display is always usable even without a Canvas 2D context.
     }
@@ -233,7 +234,7 @@
     node.textContent=format(kind,face);
     node.title=byKind[kind][1];
     decoratePolyhedron(node,kind,face,0);
-    if(kind==='color'){
+    if(kind==='color'&&!node._polyPainted){
       var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
       node.style.backgroundColor='#f2f2f2';node.style.color=colors[face];
     }
@@ -284,7 +285,7 @@
       node.title=byKind[kind][1];
       decoratePolyhedron(node,kind,face,spinFrom?rollTicks:0,
         spinFrom?spinFrom[i]:undefined);
-      if(kind==='color'){
+      if(kind==='color'&&!node._polyPainted){
         var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
         // Modern Pyramid Love has colored marks on a light die, not colored faces.
         node.style.backgroundColor='#f2f2f2';
