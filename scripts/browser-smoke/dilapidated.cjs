@@ -933,6 +933,9 @@ async function run(name,engine,origin){
         mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
       throw Error('Restoring Zendo difficulty failed to select a compatible rule');
     await page.locator('#zendoRulesClose').click();
+    // The category menu covers the narrow board viewport. It must be
+    // closed before genuine pointer interaction with the underlying canvas.
+    await page.locator('#close').click();
     // Real-browser double-tap: Zendo 2.0 creates Medium pyramids, then
     // cycles pyramid -> wedge -> block rather than Small -> Medium -> Large.
     const zendoNewPiece=await page.evaluate(()=>{
