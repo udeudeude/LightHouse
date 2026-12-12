@@ -102,7 +102,18 @@ assert.equal(t.nodes.diceFaces.children.length,3,'Cannot add a fourth die');
 t.click('diceRoll');
 assert.equal(t.intervals.size,1,'Animation runs on one timer');
 assert.equal(t.saved().results.length,3,'Roll results persisted before animation');
-t.ticks(8);
+const committedRoll=JSON.stringify(t.saved());
+const emittedRoll=t.notifications;
+t.ticks(4);
+assert.equal(JSON.stringify(t.saved()),committedRoll,
+ 'In-flight spinning must never replace the committed faces');
+assert.equal(t.notifications,emittedRoll,
+ 'Visual frames must not broadcast random Remote results');
+t.ticks(4);
+assert.equal(JSON.stringify(t.saved()),committedRoll,
+ 'Completing the roll must not create a second board revision');
+assert.equal(t.notifications,emittedRoll,
+ 'Only the actual roll is transmitted, not its final animation frame');
 assert.equal(t.intervals.size,0,'Finished roll must release timer');
 assert.equal(t.nodes.diceRoll.disabled,false);
 let data=t.saved();
