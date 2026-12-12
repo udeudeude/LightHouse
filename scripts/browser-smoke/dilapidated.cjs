@@ -997,7 +997,15 @@ async function run(name,engine,origin){
         x=>x.textContent).join('|');
       const pixelStyle=getComputedStyle(
         document.querySelector('#diceFacesSecond .dice-face'));
-      const visual=pixelStyle.width!=='0px'&&pixelStyle.backgroundColor!=='rgba(0, 0, 0, 0)';
+      const secondFace=document.querySelector('#diceFacesSecond .dice-face');
+      const secondCanvas=secondFace.querySelector('canvas');
+      let painted=false;
+      if(secondCanvas){
+        const pixels=secondCanvas.getContext('2d').getImageData(0,0,secondCanvas.width,secondCanvas.height).data;
+        for(let i=3;i<pixels.length;i+=4){if(pixels[i]>80){painted=true;break;}}
+      }
+      const visual=pixelStyle.width!=='0px'&&
+        (secondCanvas?painted:pixelStyle.backgroundColor!=='rgba(0, 0, 0, 0)');
       document.getElementById('diceRollSecond').click();
       await new Promise(resolve=>setTimeout(resolve,850));
       const afterRoll=board.exportState().tableData;
