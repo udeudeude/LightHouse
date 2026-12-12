@@ -3572,9 +3572,23 @@ async function run(name,engine,origin){
         const lit=ctx.getImageData(x,y,1,1).data[0];
         button.click();on=false;
         const dark=ctx.getImageData(x,y,1,1).data[0];
+        // A modern Controller sends only constellationElementIds, and does
+        // not include the one-shot toy in activeToys.
+        board.setRemotePaired(true,'display');
+        const modernDraw=board.applyRuntime({activeToys:[],
+          constellationElementIds:chosen});
+        const modernLit=ctx.getImageData(x,y,1,1).data[0]>65;
+        const modernReject=!board.applyRuntime({activeToys:[],
+          constellationElementIds:[chosen[0],'unknown-constellation']});
+        const modernPreserve=ctx.getImageData(x,y,1,1).data[0]>65;
+        const modernClear=board.applyRuntime({activeToys:[],
+          constellationElementIds:[]});
+        const modernErased=ctx.getImageData(x,y,1,1).data[0]<15;
+        board.setRemotePaired(false);
         return {seeded:true,selected:true,
           active:frame.activeToys.includes('constellationDraw'),
-          actualStroke:lit>65,erased:dark<15,
+          actualStroke:lit>65,erased:dark<15,modernDraw,modernLit,
+          modernReject,modernPreserve,modernClear,modernErased,
           noSaveMutation:baseline===JSON.stringify(board.exportState())};
       }finally{
         Math.random=previousRandom;
