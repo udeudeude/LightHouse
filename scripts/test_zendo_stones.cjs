@@ -322,9 +322,17 @@ assert.equal(edgeStone.style.left,'12px',
   'dragging an imported edge position must move immediately, without a 21px dead zone');
 events.mousemove(makeEvent(-100,800));
 events.mouseup(makeEvent(-100,800));
-assert.ok(Math.abs(api.snapshot().stones[0].xFraction-21/400)<.001);
-assert.ok(Math.abs(api.snapshot().stones[0].yFraction-579/600)<.001);
+assert.equal(api.snapshot().stones[0].xFraction,0,
+  'out-and-back drag must preserve imported raw edge fractions');
+assert.equal(api.snapshot().stones[0].yFraction,1);
 assert.equal(element('zendoSurface').children[0].style.left,'0px');
 assert.equal(element('zendoSurface').children[0].style.top,'558px');
-assert.equal(changes.length,edgeSaves+1,'bounded gesture saves once');
+assert.equal(changes.length,edgeSaves,'returning to same visible point is a no-op');
+clock+=1000;
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(43,575));
+events.mouseup(makeEvent(43,575));
+assert.ok(Math.abs(api.snapshot().stones[0].xFraction-43/400)<.001);
+assert.ok(Math.abs(api.snapshot().stones[0].yFraction-575/600)<.001);
+assert.equal(changes.length,edgeSaves+1,'real displacement publishes once');
 console.log('Zendo stones: ES5, colors, movement, edge geometry, cancellation, persistence and import passed.');
