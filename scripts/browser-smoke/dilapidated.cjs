@@ -3111,11 +3111,13 @@ async function run(name,engine,origin){
     const rectGridPixels=await page.evaluate(()=>{
       const ppm=document.getElementById('ppm');
       ppm.value='4';ppm.dispatchEvent(new Event('change',{bubbles:true}));
-      document.getElementById('checkerUnderlays').click();
       const board=window.DilapidatedRemoteBoard;
       board.applyProposal({format:'lighthouse-board',version:4,
         title:'Browser grid pixel comparison',underlay:'grid3x3',
-        tableData:{},elements:[],structures:[]},'seed');
+        tableData:{checkerUnderlays:true},elements:[],structures:[]},'seed');
+      document.getElementById('resetView').click();
+      if(!board.exportState().tableData.checkerUnderlays)
+        document.getElementById('checkerUnderlays').click();
       // The 3x3 board has 108-pixel cells centered at (207,448):
       // outer border x=45; inner x=153,261; right border x=369.
       const canvas=document.getElementById('c');
