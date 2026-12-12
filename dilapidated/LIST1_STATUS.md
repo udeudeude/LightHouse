@@ -23,6 +23,11 @@
 | 9. Older Safari diagnostics, memory/performance | **Tools implemented, hardware gate open.** [#181](https://github.com/udeudeude/LightHouse/pull/181) added diagnostics. Cryptography timeouts/backpressure, suspended timers and bounded loops are software-tested. #196 and #197 have merged their Safari Remote FileReader recovery and frame-integrity tests. A real older-Safari **ten-minute soak**, recovery, memory and battery observations are not recorded. |
 | 10. Automated tests, deployed verification, documentation | **Ongoing.** Node/Flutter, historical HTML, Chromium/WebKit, Android and iOS checks run on PR heads. Main Pages publishing checks are separate. Neither headless WebKit nor successful mobile builds certify an old iPad. See [ACCEPTANCE.md](ACCEPTANCE.md) for repeatable physical procedures. |
 
+
+## List 1 item 6: user-facing menu work (pending)
+
+Branch `feature/dilapidated-single-section-menu` upgrades the existing six-category navigation to show one category at a time on a small screen, retaining an optional **All** tab and cross-category search. Category choice persists per device, and optional-script failure exposes the original complete menu. JavaScript and Chromium/WebKit assertions will check touch geometry, search across hidden sections, clear-to-selected behavior, saved preference and core workflows. It remains **pending review, merge, publication and visual acceptance**, and it does not finish item 6 while underlay appearance, display calibration and responsive acceptance remain open. Count remains 3/10 List 1 and 9 material software gaps pending independently verified closure.
+
 ## Latest verified repository checkpoint (December 11, 2026)
 
 - Main now contains merged [#202 nearest-underlay snapping](https://github.com/udeudeude/LightHouse/pull/202) at [`2d90f15c`](https://github.com/udeudeude/LightHouse/commit/2d90f15c593130f23801666c25e06de8fe8614e2). All exact PR-head Node/Flutter, Chromium/WebKit, Android and iOS checks passed; [main Pages publishing run 48896573877](https://github.com/udeudeude/LightHouse/actions/runs/48896573877) **succeeded** with the public revision probe.
