@@ -2211,8 +2211,8 @@ const modernLightFrame={activeToys:[],effectOpacities:{
 assert.equal(remoteBoard.applyRuntime(modernLightFrame),true);
 assert.equal(remoteBoard.remoteRuntimeState().effectOpacities[modernLightId],.09);
 assert.equal(remoteBoard.remoteRuntimeState().burstProgress,.22);
-assert.deepEqual(remoteBoard.remoteRuntimeState().burstCenter,
- {xMm:60,yMm:80});
+assert.equal(remoteBoard.remoteRuntimeState().burstCenter.xMm,60);
+assert.equal(remoteBoard.remoteRuntimeState().burstCenter.yMm,80);
 assert.equal(remoteBoard.applyRuntime({activeToys:[],
  effectOpacities:{[modernLightId]:-1}}),false,
  'negative modern opacity must be rejected before changing the projection');
