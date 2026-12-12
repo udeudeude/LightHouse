@@ -1662,12 +1662,26 @@ if(preserveToyRuntime){
    wasPresent=Object.prototype.hasOwnProperty.call(tableData,'activeToys');
    if(next.length||wasPresent)tableData.activeToys=next;
   }
+  // Dice rolls are runtime UI state in modern Lighthouse, not part of a
+  // pyramid edit's Undo history. Keep the current portable dice snapshot
+  // while Undo/Redo rewinds physical pieces and Zendo actions.
+  if(previousToyTable&&Object.prototype.hasOwnProperty.call(previousToyTable,'dice'))
+   tableData.dice=previousToyTable.dice;
+  if(previousToyTable&&Object.prototype.hasOwnProperty.call(previousToyTable,'secondDice'))
+   tableData.secondDice=previousToyTable.secondDice;
+  if(previousToyTable&&Object.prototype.hasOwnProperty.call(previousToyTable,'diceBubbleCount'))
+   tableData.diceBubbleCount=previousToyTable.diceBubbleCount;
   if(previousToyTable&&typeof previousToyTable.turnTimerDurationSeconds==='number')
    tableData.turnTimerDurationSeconds=previousToyTable.turnTimerDurationSeconds;
   if(previousToyTable&&typeof previousToyTable.redSweepPeriodSeconds==='number')
    tableData.redSweepPeriodSeconds=previousToyTable.redSweepPeriodSeconds;
  }else restoreBoardToyRuntime();
  restoreGuns();
+ // This module loads after the inline board on startup, and receives explicit
+ // notifications for every later file, saved-board and Remote replacement.
+ if(!preserveToyRuntime&&window.DilapidatedDiceBubble&&
+    window.DilapidatedDiceBubble.loadBoardState)
+  window.DilapidatedDiceBubble.loadBoardState(tableData);
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
  // closes the previous board's double-tap window. Otherwise one new tap
  // can resize/delete an unrelated piece at the same screen position.
@@ -2573,7 +2587,9 @@ bind('fullscreenGuide',function(){displayGuide('In Safari tap Share, then Add to
 bind('add',function(){add({x:0,y:0});});bind('clear',function(){if(confirm('Clear board?')){if(start||pan)cancelGesture();resetToys();
  // Clearing an already-new board must not create a phantom Undo step.
  if(s.length||title!=='Untitled Table'||Object.keys(tableData).length||checkerUnderlays||unrenderedUnderlay)checkpoint();
- s=[];sel=-1;last=0;tableData={};title='Untitled Table';checkerUnderlays=false;unrenderedUnderlay='';}});bind('renameBoard',function(){var next=prompt('Board title:',title);if(next&&next.length<=120&&next!==title){checkpoint();title=next;}});bind('size',function(){edit(function(a){a.size=(a.size+1)%3;});});bind('kind',function(){edit(function(a){a.kind=a.kind==='pyramid'?'wedge':a.kind==='wedge'?'block':'pyramid';});});bind('face',function(){edit(function(a){a.face=a.face==='triangle'?'rectangle':'triangle';});});bind('checkerUnderlays',function(){checkpoint();checkerUnderlays=!checkerUnderlays;});bind('light',function(){// Modern Lighthouse changes illumination only for upright pieces.
+ s=[];sel=-1;last=0;tableData={};title='Untitled Table';checkerUnderlays=false;unrenderedUnderlay='';
+ if(window.DilapidatedDiceBubble&&window.DilapidatedDiceBubble.loadBoardState)
+  window.DilapidatedDiceBubble.loadBoardState({diceBubbleCount:0});}});bind('renameBoard',function(){var next=prompt('Board title:',title);if(next&&next.length<=120&&next!==title){checkpoint();title=next;}});bind('size',function(){edit(function(a){a.size=(a.size+1)%3;});});bind('kind',function(){edit(function(a){a.kind=a.kind==='pyramid'?'wedge':a.kind==='wedge'?'block':'pyramid';});});bind('face',function(){edit(function(a){a.face=a.face==='triangle'?'rectangle':'triangle';});});bind('checkerUnderlays',function(){checkpoint();checkerUnderlays=!checkerUnderlays;});bind('light',function(){// Modern Lighthouse changes illumination only for upright pieces.
  if(sel>=0&&!s[sel].flat)edit(function(a){a.outline=!a.outline;});
 });bind('flat',function(){edit(function(a){a.flat=!a.flat;});});bind('gestureMode',function(){tipMode=!tipMode;E('gestureMode').innerHTML=tipMode?'One-finger: tip / stand':'One-finger: move';});bind('left',function(){edit(function(a){a.angle-=45;},true);});bind('right',function(){edit(function(a){a.angle+=45;},true);});bind('collision',function(){collision=!collision;E('collision').innerHTML=collision?'Pushing: on':'Pushing: off';});bind('snap',function(){checkpoint();snap=!snap;});bind('rotateMode',function(){rotateMode=(rotateMode+1)%3;E('rotateMode').innerHTML=rotateMode===0?'Two-finger: pan':rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';try{localStorage.setItem('dilapidated-gesture-mode-v1',String(rotateMode));}catch(e){}});try{var storedGestureMode=Number(localStorage.getItem('dilapidated-gesture-mode-v1'));if(storedGestureMode===1||storedGestureMode===2){rotateMode=storedGestureMode;E('rotateMode').innerHTML=rotateMode===1?'Two-finger: rotate':'Two-finger: move + rotate';}}catch(e){}E('rotationSnap').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;var value=Number(this.value);if(value===0||value===15||value===30||value===45||value===90){rotationSnap=value;try{localStorage.setItem('dilapidated-rotation-snap-v1',String(rotationSnap));}catch(e){}}this.value=String(rotationSnap);};try{var savedRotation=Number(localStorage.getItem('dilapidated-rotation-snap-v1'));if(savedRotation===15||savedRotation===30||savedRotation===45||savedRotation===90)rotationSnap=savedRotation;}catch(e){}E('rotationSnap').value=String(rotationSnap);// Manual structures must not turn solid pyramids, wedges or duplicate sizes
 // into impossible nests. Whole existing groups move together when regrouped.
@@ -3321,6 +3337,39 @@ var startupText=null;try{startupText=localStorage.getItem(key);if(startupText!==
  ghostTrailState:function(){return{active:ghostPathsActive,trails:ghostPathsCopy()};},
  cornerRicochetState:cornerRicochetState,
  sideGunState:sideGunState,
+ // A locked Table Display may still roll *local visual* dice and publish
+ // those transient faces to its Controller, as on the previously released
+ // board. patchDiceState independently forbids authoritative board changes.
+ // A Controller must wait for the Display seed before editing any dice.
+ diceWritable:function(){return remoteDisplayRole||!remoteEditingLocked();},
+ // Dice Bubble snapshots are saved in modern portable tableData, not in
+ // a separate device-only preference that disappears on another tablet.
+ patchDiceState:function(dice,visible){
+  if(remoteDisplayRole||remoteEditingLocked()||!dice||typeof dice!=='object')return false;
+  var count=tableData.diceBubbleCount;
+  if(count!==0&&count!==1&&count!==2&&count!==3)count=0;
+  // Preserve an imported modern second bubble unchanged. The historical
+  // single-bubble editor changes only the first, unless second-only mode
+  // was imported. Never silently discard an inaccessible second snapshot.
+  var secondOnly=count===3;
+  var next=visible?(secondOnly?3:count===2?2:1):
+   (count===2?3:0);
+  var field=secondOnly?'secondDice':'dice',old=tableData[field];
+  var active=Object.prototype.toString.call(tableData.activeToys)==='[object Array]'?
+   tableData.activeToys:[],names=[],i,name;
+  for(i=0;i<active.length;i++){
+   name=active[i];if(typeof name==='string'&&name!=='wireDie'&&names.indexOf(name)<0)names.push(name);
+  }
+  if(next>0)names.push('wireDie');
+  if(JSON.stringify(old)===JSON.stringify(dice)&&
+     tableData.diceBubbleCount===next&&
+     JSON.stringify(active)===JSON.stringify(names))return true;
+  tableData[field]=dice;tableData.diceBubbleCount=next;
+  tableData.activeToys=names;
+  save();
+  if(remoteBoardChange&&!remoteApplying)remoteBoardChange();
+  return true;
+ },
  onRuntimeChange:function(callback){localToyRuntimeChanged=typeof callback==='function'?callback:null;},
  applyProposal:function(document,source){
   if(!document||document.format!=='lighthouse-board')return false;

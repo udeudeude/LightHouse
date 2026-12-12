@@ -19,7 +19,23 @@
   ];
   var byKind = {};
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
-  var kinds=['standard'], results=[0], xFraction=.12, yFraction=.12, visible=false;
+  var kinds=['standard'], results=[0], ids=['standard#1'];
+  var xFraction=.12, yFraction=.12, sizeScale=1, visible=false;
+  var revision=0,rollSerial=0,loadingBoard=false;
+  function board(){return window.DilapidatedRemoteBoard||null;}
+  function writable(){
+    var b=board();return !b||typeof b.diceWritable!=='function'||b.diceWritable();
+  }
+  function nextId(kind){
+    var n=1,id;do{id=kind+'#'+n++;}while(ids.indexOf(id)>=0);
+    return id;
+  }
+  function modernSnapshot(){
+    var faces={},i;
+    for(i=0;i<ids.length;i++)faces[ids[i]]=results[i];
+    return {revision:revision,rollSerial:rollSerial,selectedIds:ids.slice(0),
+      faces:faces,xFraction:xFraction,yFraction:yFraction,sizeScale:sizeScale};
+  }
   var timer=null, drag=null, rollTicks=0, rollSuspended=false, lastTouch=0;
   var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
   function notifyRuntime(){
@@ -29,12 +45,17 @@
   function el(id){ return document.getElementById(id); }
   function finiteFraction(n){ return typeof n==='number' && isFinite(n) && n>=0 && n<=1; }
   function save(){
+    if(loadingBoard)return;
+    revision++;
     try {
       localStorage.setItem(key,JSON.stringify({
         version:1,kinds:kinds,results:results,xFraction:xFraction,
         yFraction:yFraction,visible:visible
       }));
     } catch(e) {} // Dice preferences must never break the board.
+    var b=board();
+    if(b&&typeof b.patchDiceState==='function')
+      b.patchDiceState(modernSnapshot(),visible);
     notifyRuntime();
   }
   function restore(){
@@ -49,7 +70,8 @@
         parsed.push(kind);
         values.push(typeof raw==='number' && raw%1===0 && raw>=0 && raw<byKind[kind][2] ? raw : 0);
       }
-      if(parsed.length){ kinds=parsed; results=values; }
+      if(parsed.length){ kinds=parsed; results=values; ids=[];
+        for(var j=0;j<kinds.length;j++)ids.push(nextId(kinds[j])); }
       if(finiteFraction(data.xFraction)) xFraction=data.xFraction;
       if(finiteFraction(data.yFraction)) yFraction=data.yFraction;
       visible=data.visible===true;
@@ -126,6 +148,55 @@
       bubbles.push(second);
     }
     return {bubbles:bubbles};
+  }
+  // Portable board metadata is authoritative when present. Loading is
+  // deliberately silent: a Remote seed, Undo or file import must not rewrite
+  // a different board or echo a stale roll back to its Controller.
+  function loadBoardState(data,initial){
+    if(!data||Object.prototype.toString.call(data)!=='[object Object]')return false;
+    var count=data.diceBubbleCount;
+    if(count!==0&&count!==1&&count!==2&&count!==3){
+      if(initial)return false;
+      count=0;
+    }
+    var field=count===3?'secondDice':'dice',source=data[field],parsed=null,i;
+    if(source){
+      var wrap={diceBubbleCount:1,dice:source},decoded=validateModernRemote(wrap);
+      if(decoded&&decoded.bubbles.length)parsed=decoded.bubbles[0];
+    }
+    loadingBoard=true;
+    try{
+      finishDrag(true);
+      stopRoll();
+      if(parsed){
+        kinds=parsed.kinds.slice(0);results=parsed.results.slice(0);
+        ids=source.selectedIds.slice(0);
+        if(finiteFraction(source.xFraction))xFraction=source.xFraction;
+        if(finiteFraction(source.yFraction))yFraction=source.yFraction;
+        if(typeof source.sizeScale==='number'&&isFinite(source.sizeScale)&&
+           source.sizeScale>=.65&&source.sizeScale<=2.4)sizeScale=source.sizeScale;
+        revision=typeof source.revision==='number'&&isFinite(source.revision)?
+          Math.max(0,Math.floor(source.revision)):0;
+        rollSerial=typeof source.rollSerial==='number'&&isFinite(source.rollSerial)?
+          Math.max(0,Math.floor(source.rollSerial)):0;
+      }else if(!initial){
+        kinds=['standard'];results=[0];ids=['standard#1'];
+        xFraction=.12;yFraction=.12;sizeScale=1;revision=0;rollSerial=0;
+      }
+      visible=count===1||count===2||count===3;
+      root.style.display=visible?'block':'none';
+      toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+      render();if(visible)place();
+      // A board without Dice Bubble must stay empty after a full reload,
+      // even when this device previously had a separate legacy dice tray.
+      // This updates only the old device preference, not the imported board.
+      if(!initial&&count===0){
+        try{localStorage.setItem(key,JSON.stringify({version:1,kinds:kinds,
+          results:results,xFraction:xFraction,yFraction:yFraction,
+          visible:false}));}catch(e){}
+      }
+    }finally{loadingBoard=false;}
+    return true;
   }
   function clearRemote(){
     if(remoteBox)remoteBox.style.display='none';
@@ -205,6 +276,7 @@
     root.style.top=Math.round(h*yFraction)+'px';
   }
   function setVisible(value){
+    if(!writable())return;
     if(!value)finishDrag(true);
     visible=!!value;
     root.style.display=visible?'block':'none';
@@ -212,6 +284,14 @@
     if(visible){render();place();}
     if(!visible)stopRoll();
     save();
+    // Modern's two-bubble mode leaves the second bubble open when the first
+    // closes. The reduced one-panel edition must show that remaining bubble
+    // rather than claiming it is active but displaying nothing.
+    if(!visible){
+      var b=board(),data=null;
+      try{data=b&&b.exportState&&b.exportState().tableData;}catch(e){}
+      if(data&&data.diceBubbleCount===3)loadBoardState(data);
+    }
   }
   function stopRoll(){
     var wasRunning=timer!==null||rollSuspended;
@@ -237,7 +317,9 @@
     },85);
   }
   function roll(){
+    if(!writable())return;
     stopRoll();
+    rollSerial++;
     toss();
     save(); // retain results even if an old tablet suspends animation
     rollTicks=0;
@@ -263,6 +345,7 @@
   function now(){return (new Date()).getTime();}
   function startDrag(px,py,touchId){
     if(drag)return;
+    if(!writable())return;
     stopRoll();
     drag={x:px,y:py,left:root.offsetLeft,top:root.offsetTop,
       fx:xFraction,fy:yFraction,
@@ -365,13 +448,14 @@
   el('diceRoll').onclick=roll;
   el('diceClose').onclick=function(){setVisible(false);};
   el('diceAdd').onclick=function(){
+    if(!writable())return;
     var kind=chooser.value;
     if(kinds.length>=3 || !Object.prototype.hasOwnProperty.call(byKind,kind))return;
-    stopRoll();kinds.push(kind);results.push(0);render();save();
+    stopRoll();ids.push(nextId(kind));kinds.push(kind);results.push(0);render();save();
   };
   el('diceRemove').onclick=function(){
-    if(kinds.length<=1)return;
-    stopRoll();kinds.pop();results.pop();render();save();
+    if(!writable()||kinds.length<=1)return;
+    stopRoll();kinds.pop();results.pop();ids.pop();render();save();
   };
   toggle.onclick=function(){setVisible(!visible);};
   for(var i=0;i<options.length;i++){
@@ -381,9 +465,14 @@
   }
   chooser.value='standard';
   restore();
+  var initialBoard=board();
+  if(initialBoard&&typeof initialBoard.exportState==='function'){
+    try{loadBoardState(initialBoard.exportState().tableData||{},true);}catch(e){}
+  }
   root.style.display=visible?'block':'none';
   toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
   render();if(visible)place();
   window.DilapidatedDiceBubble={localRuntimeState:localRuntimeState,
+    modernSnapshot:modernSnapshot,loadBoardState:loadBoardState,
     validateRemote:validateRemote,validateModernRemote:validateModernRemote,applyRemote:applyRemote,clearRemote:clearRemote};
 })();
