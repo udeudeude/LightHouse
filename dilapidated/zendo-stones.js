@@ -146,6 +146,7 @@
     }
     var s=stones[indexById(id)];
     drag={id:id,el:el,x:p.clientX,y:p.clientY,
+      rawX:s.xFraction,rawY:s.yFraction,
       fx:fitFraction(s.xFraction*window.innerWidth,window.innerWidth),
       fy:fitFraction(s.yFraction*window.innerHeight,window.innerHeight),
       moved:false,touchId:touch?p.identifier:null,startedAt:(new Date()).getTime()};
@@ -182,7 +183,11 @@
         place(d.el,stones[i]);
       }else if(d.moved&&(stones[i].xFraction!==d.fx||stones[i].yFraction!==d.fy))
         publish();
-      else if(!d.moved){
+      else if(d.moved){
+        // Returning to the same *visible* center is a no-op. Preserve the
+        // imported original fractions rather than silently rewriting them.
+        stones[i].xFraction=d.rawX;stones[i].yFraction=d.rawY;
+      }else if(!d.moved){
         var now=(new Date()).getTime();
         if(d.touchId!==null&&now-d.startedAt>=700){
           lastTap=0;lastId=-1;removeSelected(); // Modern long-press deletion.
