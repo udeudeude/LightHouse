@@ -46,9 +46,11 @@
   }
   function el(id){ return document.getElementById(slot===2&&id!=='remoteDiceBubble'&&id!=='remoteDiceFaces'?id+'Second':id); }
   function finiteFraction(n){ return typeof n==='number' && isFinite(n) && n>=0 && n<=1; }
-  function save(){
+  function save(visibilityOnly){
     if(loadingBoard)return;
-    revision++;
+    // Modern _toggleDie changes only diceBubbleCount; merely showing/hiding
+    // a window must not manufacture a new die snapshot revision.
+    if(!visibilityOnly)revision++;
     try {
       localStorage.setItem(key,JSON.stringify({
         version:1,kinds:kinds,results:results,xFraction:xFraction,
@@ -301,7 +303,7 @@
     toggle.textContent='Dice Bubble'+(slot===2?' 2':'')+': '+(visible?'hide':'show');
     if(visible){render();place();}
     if(!visible)stopRoll();
-    save();
+    save(true);
     if(slot===1&&window.DilapidatedSecondDiceBubble)
       window.DilapidatedSecondDiceBubble.reposition();
   }
