@@ -833,7 +833,7 @@ assert.ok(backgammonTrace.rects.filter(x=>x==='rgba(255,255,255,.48)').length>=3
 // either .62 or 0.62; Canvas interprets them identically.
 function filledAtAlpha(trace,alpha){
   return trace.fills.filter(value=>{
-    const match=/^rgba\\(255,255,255,([0-9.]+)\\)$/.exec(value||'');
+    const match=/^rgba\(255,255,255,([0-9.]+)\)$/.exec(value||'');
     return match&&Math.abs(Number(match[1])-alpha)<.001;
   }).length;
 }
