@@ -1290,6 +1290,80 @@ async function run(name,engine,origin){
           Math.abs(value-[0,.5,1,.5,0,.5][i])>.002))
       throw Error('Browser Red Sweep must move down and back without a jump: '+
         JSON.stringify(redSweepMotion));
+    // Real browser reload, storage and Canvas acceptance for portable toy
+    // activation. A loaded table must resume visual effects, not merely keep
+    // a checked menu label or leak clocks from the previously opened board.
+    const toyPersistSeed=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ppm=board.dimensions().pixelsPerMm;
+      const x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const imported={format:'lighthouse-board',version:4,title:'Toy reload fidelity',
+        underlay:'none',tableData:{},structures:[],
+        elements:[{id:'toy-reload-pyramid',size:'medium',kind:'pyramid',
+          pose:'upright',position:{xMm:x/ppm,yMm:y/ppm},
+          headingDegrees:0,illumination:'full'}]};
+      if(!board.applyProposal(imported,'seed'))return false;
+      document.getElementById('breathing').click();
+      const saved=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      return saved.tableData.activeToys.includes('breathing');
+    });
+    if(!toyPersistSeed)throw Error('Breathing did not persist in a real browser autosave');
+    await page.reload({waitUntil:'load'});
+    const resumedBreath=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),g=canvas.getContext('2d');
+      const x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const original=Date.now,epoch=original();
+      let offset=0,levels=[];
+      try{
+        Date.now=()=>epoch+offset;
+        for(let i=0;i<6;i++){
+          offset+=525;
+          await new Promise(resolve=>setTimeout(resolve,130));
+          levels.push(g.getImageData(x,y,1,1).data[0]);
+        }
+      }finally{Date.now=original;}
+      return {
+        active:board.localRuntimeState().activeToys.includes('breathing'),
+        running:document.getElementById('breathing').textContent.includes('on'),
+        animated:Math.max(...levels)-Math.min(...levels)>45,
+        levels
+      };
+    });
+    if(!resumedBreath.active||!resumedBreath.running||!resumedBreath.animated)
+      throw Error('Reload failed to resume real Canvas Breathing: '+
+        JSON.stringify(resumedBreath));
+    const persistedCombo=await page.evaluate(()=>{
+      document.getElementById('redSweep').click();
+      document.getElementById('squareChase').click();
+      return JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'))
+        .tableData.activeToys;
+    });
+    if(!['breathing','redSweep','squareChase'].every(x=>persistedCombo.includes(x)))
+      throw Error('Continuous toy combination missing in saved board: '+
+        JSON.stringify(persistedCombo));
+    await page.reload({waitUntil:'load'});
+    const restoredCombo=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const active=board.localRuntimeState().activeToys;
+      ['breathing','redSweep','squareChase'].forEach(id=>
+        document.getElementById(id).click());
+      return {active,stopped:board.localRuntimeState().activeToys,
+        saved:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'))
+          .tableData.activeToys};
+    });
+    if(!['breathing','redSweep','squareChase'].every(x=>
+        restoredCombo.active.includes(x))||
+      restoredCombo.stopped.length||restoredCombo.saved.some(x=>
+        ['breathing','redSweep','squareChase'].includes(x)))
+      throw Error('Browser toy reload/stop round trip failed: '+
+        JSON.stringify(restoredCombo));
+    await page.reload({waitUntil:'load'});
+    const noGhostToys=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.localRuntimeState().activeToys);
+    if(noGhostToys.length)
+      throw Error('Reload resurrected stopped toys: '+JSON.stringify(noGhostToys));
     // The Zendo/Toys category controls above intentionally navigate away
     // from Edit; restore the full menu for the pre-existing mixed-workflow
     // regression checks below (rotation, file import, and structures).
@@ -1834,12 +1908,15 @@ async function run(name,engine,origin){
     if(Object.values(remoteRuntime).some(value=>!value))
       throw Error('Real-board Remote runtime projection failed: '+
         JSON.stringify(remoteRuntime));
-    // Real-browser local toy clocks must expose transient normalized frames,
-    // without storing them or mutating the authoritative board export.
+    // Real-browser local toy clocks expose transient runtime frames while
+    // persisting only selected continuous modes and duration metadata.
+    // Visual animations must never mutate physical pieces or structures.
     const localToyFrames=await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const button=id=>document.getElementById(id);
-      const before=JSON.stringify(board.exportState());
+      const geometry=doc=>JSON.stringify({elements:doc.elements,
+        structures:doc.structures,underlay:doc.underlay});
+      const before=geometry(board.exportState());
       button('timerSeconds').value='10';
       button('timerSeconds').dispatchEvent(new Event('change',{bubbles:true}));
       button('turnTimer').click();
@@ -1864,7 +1941,9 @@ async function run(name,engine,origin){
         lottery:lottery.activeToys.includes('lightLottery')&&
           lottery.lotteryChoiceId===null&&lottery.lotteryWinnerAge===null,
         lotteryClear:lotteryEnd.activeToys.length===0,
-        boardUntouched:before===JSON.stringify(board.exportState())
+        boardUntouched:before===geometry(board.exportState()),
+        timerDurationSaved:board.exportState().tableData.turnTimerDurationSeconds===10,
+        stoppedSweepMetadata:!((board.exportState().tableData.activeToys||[]).includes('redSweep'))
       };
     });
     if(Object.values(localToyFrames).some(value=>!value))
@@ -2840,7 +2919,10 @@ async function run(name,engine,origin){
           memberIds:['browser-nest-large','browser-nest-medium',
             'browser-nest-small']}]};
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
-      const baseline=JSON.stringify(board.exportState());
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
+      const baseline=physicalSnapshot();
       const originalNow=Date.now;
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,175));
@@ -2878,7 +2960,7 @@ async function run(name,engine,origin){
         const remoteRestored=stopped&&all(rings(),[true,true,true]);
         return {seeded:true,large,medium,small,restored,breathing,
           breathRestored,remoteLarge,remoteSmall,remoteRestored,
-          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+          boardUnchanged:baseline===physicalSnapshot()};
       }finally{
         Date.now=originalNow;
         if(active().includes('breathing'))document.getElementById('breathing').click();
@@ -2902,7 +2984,10 @@ async function run(name,engine,origin){
         underlay:'none',elements:[
           shape('direction-east',x+80),shape('direction-west',x-80)],structures:[]};
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
-      const baseline=JSON.stringify(board.exportState());
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
+      const baseline=physicalSnapshot();
       const originalNow=Date.now;
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,180));
@@ -2940,7 +3025,7 @@ async function run(name,engine,origin){
           pixels().every(v=>v>180);
         return {seeded:true,eastLit,westLit,radarStopped,
           heartTogether,heartApart,heartStopped,remoteRadar,rejected,cleared,
-          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+          boardUnchanged:baseline===physicalSnapshot()};
       }finally{
         Date.now=originalNow;
         board.setRemotePaired(false);
@@ -2971,6 +3056,9 @@ async function run(name,engine,origin){
       const pixel=(px,py)=>g.getImageData(Math.round(px),Math.round(py),1,1).data[0];
       const wait=()=>new Promise(resolve=>setTimeout(resolve,190));
       const active=()=>board.localRuntimeState().activeToys;
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
       const originalNow=Date.now;
       let now=originalNow();
       try{
@@ -2978,7 +3066,7 @@ async function run(name,engine,origin){
         if(!seed([element('triangle', 'pyramid','flat','full',0),
                   element('wedge','wedge','flat','full',30)]))
           return {seeded:false};
-        const baseline=JSON.stringify(board.exportState());
+        const baseline=physicalSnapshot();
         Date.now=()=>now;
         document.getElementById('triangleBounce').click();
         await wait();
@@ -2990,11 +3078,11 @@ async function run(name,engine,origin){
         const darkAgain=pixel(x,y)<60;
         document.getElementById('triangleBounce').click();
         const restored=pixel(x,y)>180;
-        const unchanged=baseline===JSON.stringify(board.exportState());
+        const unchanged=baseline===physicalSnapshot();
         if(!seed([element('hollow','pyramid','upright','wall',0),
                   element('solid','pyramid','upright','full',-30)]))
           return {seeded:false};
-        const squareBaseline=JSON.stringify(board.exportState());
+        const squareBaseline=physicalSnapshot();
         const half=25.4*ppm/2,band=3.175*ppm,radius=half-band/2;
         const sample=()=>{
           const values=[];
@@ -3016,7 +3104,7 @@ async function run(name,engine,origin){
         const chaseMoves=first.some((v,i)=>Math.abs(v-next[i])>100);
         document.getElementById('squareChase').click();
         const stopped=sample().every(v=>v>150);
-        const squareUnchanged=squareBaseline===JSON.stringify(board.exportState());
+        const squareUnchanged=squareBaseline===physicalSnapshot();
         return {seeded:true,dark,wedgeStaysLit,bright,darkAgain,restored,
           unchanged,chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,
           chaseMoves,stopped,squareUnchanged};
