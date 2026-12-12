@@ -304,10 +304,10 @@ events.touchstart(touchEvent([finger(41,160,240),finger(42,190,240)]));
 events.touchmove(touchEvent([finger(42,180,290),finger(41,180,260)]));
 events.touchend(touchEvent([], [finger(41,180,260),finger(42,180,290)]));
 const afterDirect=exported().elements[0];
-assert.ok(Math.abs(afterDirect.angle-beforeDirect.angle)>30,
+assert.ok(Math.abs(afterDirect.headingDegrees-beforeDirect.headingDegrees)>30,
   'default two-finger manipulation rotates the touched pyramid');
-assert.ok(Math.abs(afterDirect.x-beforeDirect.x)>1||
-  Math.abs(afterDirect.y-beforeDirect.y)>1,
+assert.ok(Math.abs(afterDirect.position.xMm-beforeDirect.position.xMm)>1||
+  Math.abs(afterDirect.position.yMm-beforeDirect.position.yMm)>1,
   'default two-finger manipulation translates the touched pyramid');
 click('undo');
 assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(beforeDirect),
