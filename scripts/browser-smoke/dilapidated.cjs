@@ -3114,18 +3114,19 @@ async function run(name,engine,origin){
       const board=window.DilapidatedRemoteBoard;
       board.applyProposal({format:'lighthouse-board',version:4,
         title:'Browser grid pixel comparison',underlay:'grid3x3',
-        tableData:{checkerUnderlays:true},elements:[],structures:[]},'seed');
+        tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
       document.getElementById('resetView').click();
-      if(!board.exportState().tableData.checkerUnderlays)
+      if(board.exportState().tableData.checkerUnderlays)
         document.getElementById('checkerUnderlays').click();
       // The 3x3 board has 108-pixel cells centered at (207,448):
       // outer border x=45; inner x=153,261; right border x=369.
       const canvas=document.getElementById('c');
       const ctx=canvas.getContext('2d');
       const pixel=(x,y)=>ctx.getImageData(x,y,1,1).data[0];
-      const vertical=x=>Math.max(...[-2,-1,0,1,2].map(dx=>pixel(x+dx,396)));
+      const vertical=x=>Math.max(...[-2,-1,0,1,2].map(dx=>pixel(x+dx,340)));
       const outside=vertical(45),inside=vertical(153),right=vertical(369);
       // Top row, middle cell is shaded; left cell is not.
+      document.getElementById('checkerUnderlays').click();
       const shade=pixel(207,340),unshaded=pixel(99,340);
       const saved=board.exportState();
       return {outside,inside,right,shade,unshaded,underlay:saved.underlay};
