@@ -1566,7 +1566,7 @@ function unusedImportId(prefix,index,reserved){
  reserved[id]=true;
  return id;
 }
-function load(t,preserveToyRuntime){var d=JSON.parse(t);if(d&&d.format==='lighthouse-board'){if(d.version!==undefined&&(!isFinite(Number(d.version))||Number(d.version)>4))throw Error('Unsupported newer board version; original board unchanged.');if(Object.prototype.toString.call(d.elements)!=='[object Array]')throw Error('Invalid Lighthouse elements');var sizesByName={small:0,medium:1,large:2},converted=[],ids=Object.create(null),owners=Object.create(null),groupIds=Object.create(null);if(d.elements.length>300)throw Error('Too many elements (maximum 300). Original board unchanged.');
+function load(t,preserveToyRuntime){var previousToyTable=preserveToyRuntime?tableData:null;var d=JSON.parse(t);if(d&&d.format==='lighthouse-board'){if(d.version!==undefined&&(!isFinite(Number(d.version))||Number(d.version)>4))throw Error('Unsupported newer board version; original board unchanged.');if(Object.prototype.toString.call(d.elements)!=='[object Array]')throw Error('Invalid Lighthouse elements');var sizesByName={small:0,medium:1,large:2},converted=[],ids=Object.create(null),owners=Object.create(null),groupIds=Object.create(null);if(d.elements.length>300)throw Error('Too many elements (maximum 300). Original board unchanged.');
 var reservedElementIds=Object.create(null);
 for(var ri=0;ri<d.elements.length;ri++){
  var explicit=d.elements[ri]&&d.elements[ri].id;
@@ -1640,19 +1640,15 @@ if(typeof tableData.sharpTriangleTips==='boolean')sharpTriangleTips=tableData.sh
 else if(typeof tableData.roundedTriangleTips==='boolean')sharpTriangleTips=!tableData.roundedTriangleTips;
 E('sharpTips').textContent='Sharp triangle tips: '+(sharpTriangleTips?'on':'off');
 if(preserveToyRuntime){
-  // Undo and Redo are edits within the same running table. Modern Lighthouse
-  // does not cancel its running timers or Entropy Delete on an ordinary Undo.
-  // Reconcile the stored flags with these live continuous clocks instead of
-  // reviving unrelated older runtime metadata from the history snapshot.
-  persistContinuousToy('redSweep',!!toySweepAt);
-  persistContinuousToy('breathing',!!toyBreathingAt);
-  persistContinuousToy('nestCycle',!!toyNestCycleAt);
-  persistContinuousToy('radar',!!toyRadarAt);
-  persistContinuousToy('heartbeat',!!toyHeartbeatAt);
-  persistContinuousToy('triangleBounce',!!toyTriangleAt);
-  persistContinuousToy('squareChase',!!toySquareAt);
-  tableData.turnTimerDurationSeconds=toyTimerSeconds;
-  tableData.redSweepPeriodSeconds=toySweepSeconds;
+  // Undo/Redo change the pieces, not running toys. Preserve their prior
+  // portable metadata verbatim when present, while never injecting new
+  // keys into a legacy board whose Undo must be exactly reversible.
+  if(previousToyTable&&Object.prototype.toString.call(previousToyTable.activeToys)==='[object Array]')
+   tableData.activeToys=previousToyTable.activeToys.slice(0);
+  if(previousToyTable&&typeof previousToyTable.turnTimerDurationSeconds==='number')
+   tableData.turnTimerDurationSeconds=previousToyTable.turnTimerDurationSeconds;
+  if(previousToyTable&&typeof previousToyTable.redSweepPeriodSeconds==='number')
+   tableData.redSweepPeriodSeconds=previousToyTable.redSweepPeriodSeconds;
  }else restoreBoardToyRuntime();
  restoreGuns();
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
