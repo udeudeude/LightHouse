@@ -211,8 +211,28 @@ async function run(name,engine,origin){
     if(!(await page.locator('#zendoRulesPanel').isVisible())||
       (await page.locator('#panel').isVisible()))
       throw Error('Zendo rule shortcut failed to open private rule controls');
-    await page.locator('#zendoRulesClose').click();
-    await page.locator('#zendoToggle').evaluate(el=>el.click());
+    if(await page.locator('#zendoLayer').isVisible())
+      throw Error('Opening Zendo rules must not enable the stone overlay');
+    // Pairing a formerly local Master as a locked Display must instantly
+    // conceal an already-open secret card, even without a board update.
+    const secretPrivacy=await page.evaluate(()=>{
+      const bridge=window.DilapidatedRemoteBoard,api=window.DilapidatedZendoRules,
+        panel=document.getElementById('zendoRulesPanel');
+      const original=panel.style.display==='block';
+      bridge.setRemotePaired(true,'display',false);
+      const concealed=panel.style.display==='none';
+      api.open();
+      const denied=panel.style.display==='none';
+      bridge.setRemotePaired(false);
+      const staysClosed=panel.style.display==='none';
+      api.open();
+      const restored=panel.style.display==='block';
+      api.close();
+      return {original,concealed,denied,staysClosed,restored};
+    });
+    if(Object.values(secretPrivacy).some(value=>!value))
+      throw Error('Remote authority failed to conceal private Zendo rule: '+
+        JSON.stringify(secretPrivacy));
     await page.locator('#menu').click();
     await page.locator('#lhJump-instructions').click();
     if(!(await page.locator('#helpToggle').isVisible())||
@@ -913,6 +933,53 @@ async function run(name,engine,origin){
         mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
       throw Error('Restoring Zendo difficulty failed to select a compatible rule');
     await page.locator('#zendoRulesClose').click();
+    // The category menu covers the narrow board viewport. It must be
+    // closed before genuine pointer interaction with the underlying canvas.
+    if(await page.locator('#panel').isVisible())
+      await page.locator('#menu').click();
+    // Real-browser double-tap: Zendo 2.0 creates Medium pyramids, then
+    // cycles pyramid -> wedge -> block rather than Small -> Medium -> Large.
+    const zendoNewPiece=await page.evaluate(()=>{
+      // The preceding resize/recovery tests may have left the board origin
+      // off-screen. Exercise the visible piece after a real Center board command.
+      document.getElementById('resetView').click();
+      document.getElementById('add').click();
+      const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      const a=b.shapes[b.shapes.length-1];
+      const x=innerWidth/2+b.ox+a.x*b.ppm;
+      const y=innerHeight/2+b.oy+a.y*b.ppm;
+      // Three Zendo marking stones start near the center of this narrow
+      // viewport. They correctly own pointer events above the canvas;
+      // double-tapping one is NOT a pyramid gesture. Target the visible
+      // exposed area of the medium pyramid instead of a covering stone.
+      let tap=null;
+      const targets=[];
+      for(const [dx,dy] of [[.35,0],[-.35,0],[.35,.35],[-.35,-.35],[0,.35],[0,-.35]]){
+        const px=x+dx*19.84375*b.ppm,py=y+dy*19.84375*b.ppm;
+        const top=px>2&&py>2&&px<innerWidth-2&&py<innerHeight-2?
+          document.elementFromPoint(px,py):null;
+        targets.push(top?top.id||top.className||top.tagName:'outside viewport');
+        if(!tap&&top===document.getElementById('c'))tap={x:px,y:py};
+      }
+      return {size:a.size,kind:a.kind,tap,targets,
+        center:{x,y,ppm:b.ppm},panel:getComputedStyle(document.getElementById('panel')).display,
+        rules:getComputedStyle(document.getElementById('zendoRulesPanel')).display};
+    });
+    if(zendoNewPiece.kind!=='pyramid'||zendoNewPiece.size!==1)
+      throw Error('Zendo 2.0 must create a Medium upright pyramid');
+    if(!zendoNewPiece.tap)
+      throw Error('Zendo 2.0 piece has no exposed canvas target: '+
+        JSON.stringify(zendoNewPiece));
+    await page.mouse.click(zendoNewPiece.tap.x,zendoNewPiece.tap.y,
+      {clickCount:2,delay:65});
+    const zendoWedge=await page.evaluate(()=>{
+      const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      return b.shapes[b.shapes.length-1];
+    });
+    if(zendoWedge.kind!=='wedge'||zendoWedge.size!==1||zendoWedge.flat)
+      throw Error('Zendo 2.0 double tap must convert to Medium upright wedge');
+    await page.locator('#undo').click();
+    await page.locator('#undo').click();
     let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
       throw Error('Three Zendo stone colors were not saved in board snapshot');
@@ -966,6 +1033,23 @@ async function run(name,engine,origin){
     zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(zendo.stones.length!==3)throw Error('Zendo stones did not survive reload');
     await page.locator('#menu').click();
+    await page.locator('#lhJump-zendo').click();
+    await page.locator('#zendoOff').click();
+    const zendoReset=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(zendoReset.zendoVisible!==false||
+       zendoReset.zendoPieceMode!=='classic'||
+       zendoReset.zendoRuleIndex!==-1||
+       zendoReset.zendoRuleVisible!==false||
+       zendoReset.zendoDifficulties.join(',')!=='easy'||
+       zendoReset.zendo.stones.length!==3||
+       zendoReset.activeToys.includes('zendoStones')||
+       await page.locator('#zendoLayer').isVisible())
+      throw Error('Zendo Off failed to reset the mode/rule while preserving stones');
+    await page.locator('#undo').click();
+    if(!(await page.locator('#zendoLayer').isVisible()))
+      throw Error('Zendo Off must undo as a single board command');
+    await page.locator('#lhJump-toys').click();
     await page.locator('#lightLottery').click();
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
@@ -1002,6 +1086,12 @@ async function run(name,engine,origin){
           Math.abs(value-[0,.5,1,.5,0,.5][i])>.002))
       throw Error('Browser Red Sweep must move down and back without a jump: '+
         JSON.stringify(redSweepMotion));
+    // The Zendo/Toys category controls above intentionally navigate away
+    // from Edit; restore the full menu for the pre-existing mixed-workflow
+    // regression checks below (rotation, file import, and structures).
+    if(!(await page.locator('#panel').isVisible()))
+      await page.locator('#menu').click();
+    await page.locator('#lhJump-all').click();
     await page.locator('#rotationSnap').selectOption('30');
     if(await page.evaluate(()=>localStorage.getItem('dilapidated-rotation-snap-v1'))!=='30')
       throw Error('Rotation snapping preference did not persist');

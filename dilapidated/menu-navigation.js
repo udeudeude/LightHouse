@@ -110,6 +110,7 @@
  relocate('checkerUnderlays',2);
  relocate('snap',2);
  relocate('zendoToggle',4);
+ relocate('zendoOff',4);
  relocate('helpToggle',7);
  // The geometry instructions are reference material, not additional toys.
  var toyChildren=[],tc;
@@ -128,12 +129,15 @@
   showRules.type='button';
   showRules.textContent='Show Zendo rule cards';
   showRules.onclick=function(){
-   var layer=doc.getElementById('zendoLayer'),
-       toggle=doc.getElementById('zendoToggle'),
-       trigger=doc.getElementById('zendoRulesToggle');
-   if(layer&&layer.style.display==='none'&&toggle&&toggle.click)toggle.click();
-   if(trigger&&trigger.click)trigger.click();
-   if(close&&close.click)close.click();
+   // Modern rule selection is independent of the Zendo marking-stone toy.
+   // Never turn on the visible stone tray merely to inspect a secret rule.
+   var api=root.DilapidatedZendoRules;
+   if(api&&api.open){api.open();if(close&&close.click)close.click();}
+   else {
+    var trigger=doc.getElementById('zendoRulesToggle');
+    if(trigger&&trigger.click)trigger.click();
+    if(close&&close.click)close.click();
+   }
   };
   sections[4].group.appendChild(showRules);
  }

@@ -110,5 +110,16 @@ api.load({});
 assert.equal(node('zendoDifficulty_easy').checked,true);
 assert.equal(api.eligible().length,92);
 api.setVisible(false);
+assert.equal(node('zendoRulesPanel').style.display,'block',
+ 'Master rule selection remains accessible without a visible stone overlay');
+api.close();
 assert.equal(node('zendoRulesPanel').style.display,'none');
+api.open();
+assert.equal(node('zendoRulesPanel').style.display,'block');
+api.close();
+window.dilapidatedZendoBridge.canManage=()=>false;
+api.open();
+assert.equal(node('zendoRulesPanel').style.display,'none',
+ 'Remote-locked displays must not disclose private Master rules');
+window.dilapidatedZendoBridge.canManage=()=>true;
 console.log('Zendo rules: source deck, difficulty, classic/2.0, secrecy and board metadata passed.');
