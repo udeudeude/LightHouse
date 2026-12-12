@@ -1655,11 +1655,14 @@ function drawRectUnderlay(cx,cy,columns,rows,checker){
  var lastRow=finite?rows:Math.min(250,Math.ceil((c.height-top)/cell)+1);
  var i,j,x,y,x0=finite?left:0,x1=finite?left+columns*cell:c.width;
  var y0=finite?top:0,y1=finite?top+rows*cell:c.height;
+ // Flutter starts infinite checker indices at the first visible negative
+ // boundary, not at the physical board center. Preserve that parity.
+ var checkerOffset=finite?0:Math.ceil(cx/cell)+Math.ceil(cy/cell);
  if(checker){
   // Flutter uses 0x18FFFFFF over a black board (24/255 opacity).
   g.fillStyle='rgba(255,255,255,0.0941176471)';
   for(i=firstColumn;i<lastColumn;i++)for(j=firstRow;j<lastRow;j++){
-   if((i+j)%2===0)continue;
+   if((i+j+checkerOffset)%2===0)continue;
    x=left+i*cell;y=top+j*cell;
    if(x>c.width||y>c.height||x+cell<0||y+cell<0)continue;
    g.fillRect(x,y,cell,cell);
