@@ -759,16 +759,44 @@ async function run(name,engine,origin){
         return Math.abs(piece.position.xMm-origin.position.xMm)<.01&&
           Math.abs(piece.position.yMm-origin.position.yMm)<.01;
       });
+      // When both fingers start outside the pyramid, their midpoint still
+      // identifies the intended piece, matching modern scale-focal targeting.
+      const outerP=finger(61,cx-65,cy),outerQ=finger(62,cx+65,cy);
+      const outerMoveP=finger(61,cx-48,cy+22),
+        outerMoveQ=finger(62,cx+82,cy+22);
+      send('touchstart',[outerP,outerQ]);
+      send('touchmove',[outerMoveP,outerMoveQ]);
+      send('touchend',[],[outerMoveP,outerMoveQ]);
+      const focalAfter=board.exportState().elements;
+      const midpointTargeted=
+        focalAfter[0].position.yMm>before.position.yMm+1&&
+        Math.abs(focalAfter[1].position.yMm-neighborBefore.position.yMm)<.01;
+      document.getElementById('undo').click();
+      // Symmetric two-finger spreading over empty space has a fixed focal
+      // point. It must not slide the entire board toward the first finger.
+      const idleP=finger(71,cx-165,cy-150),idleQ=finger(72,cx-125,cy-150);
+      send('touchstart',[idleP,idleQ]);
+      send('touchmove',[finger(71,cx-180,cy-150),
+        finger(72,cx-110,cy-150)]);
+      send('touchend',[],[idleP,idleQ]);
+      const afterSymmetric=board.exportState().elements;
+      const symmetricPanStable=afterSymmetric.every((piece,i)=>{
+        const origin=i===0?before:neighborBefore;
+        return Math.abs(piece.position.xMm-origin.position.xMm)<.01&&
+          Math.abs(piece.position.yMm-origin.position.yMm)<.01;
+      });
       const restored=board.applyProposal(original);
       return {rotated,moved,untouchedNeighbor,undoRestored,
-        thirdFingerRolledBack,panBoth,panUndo,restored,
+        thirdFingerRolledBack,panBoth,panUndo,midpointTargeted,
+        symmetricPanStable,restored,
         angle:after.headingDegrees,deltaX:after.position.xMm-before.position.xMm,
         deltaY:after.position.yMm-before.position.yMm};
     });
     if(!directTouchProof.rotated||!directTouchProof.moved||
        !directTouchProof.untouchedNeighbor||!directTouchProof.undoRestored||
        !directTouchProof.thirdFingerRolledBack||!directTouchProof.panBoth||
-       !directTouchProof.panUndo||!directTouchProof.restored)
+       !directTouchProof.panUndo||!directTouchProof.midpointTargeted||
+       !directTouchProof.symmetricPanStable||!directTouchProof.restored)
       throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
         JSON.stringify(directTouchProof));
     // Real Canvas pixel verification in both Chromium and Safari WebKit:
