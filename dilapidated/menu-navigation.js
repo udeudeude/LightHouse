@@ -105,7 +105,7 @@
  function toggleClass(element,token,enabled){
   var current=' '+(element.className||'')+' ';
   current=current.replace(new RegExp(' '+token+' ','g'),' ');
-  element.className=current.replace(/^\\s+|\\s+$/g,'')+(enabled?' '+token:'');
+  element.className=current.replace(/^\s+|\s+$/g,'')+(enabled?' '+token:'');
  }
  function toggleHidden(element,hidden){
   toggleClass(element,'lhSearchHidden',hidden);
@@ -119,7 +119,7 @@
  searchStatus.setAttribute('aria-live','polite');
  jump.appendChild(searchStatus);
  function filter(query){
-  query=(query||'').toLowerCase().replace(/^\\s+|\\s+$/g,'');
+  query=(query||'').toLowerCase().replace(/^\s+|\s+$/g,'');
   var searching=!!query,total=0;
   for(var j=0;j<sections.length;j++){
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
