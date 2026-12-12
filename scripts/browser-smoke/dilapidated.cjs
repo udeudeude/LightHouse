@@ -3279,6 +3279,16 @@ async function run(name,engine,origin){
         document.getElementById('triangleBounce').click();
         const restored=pixel(x,y)>180;
         const unchanged=baseline===physicalSnapshot();
+        // Modern Controller transmits the *absolute* toyClock; a newly
+        // connected Display must show the sender's current light band.
+        board.setRemotePaired(true,'display');
+        const remoteTriangleZero=board.applyRuntime({
+          activeToys:['triangleBounce'],toyClock:0})&&pixel(x,y)<60;
+        const remoteTrianglePhase=board.applyRuntime({
+          activeToys:['triangleBounce'],toyClock:.556})&&pixel(x,y)>150;
+        const remoteTriangleOff=board.applyRuntime({
+          activeToys:[]})&&pixel(x,y)>180;
+        board.setRemotePaired(false);
         if(!seed([element('hollow','pyramid','upright','wall',0),
                   element('solid','pyramid','upright','full',-30)]))
           return {seeded:false};
@@ -3305,9 +3315,23 @@ async function run(name,engine,origin){
         document.getElementById('squareChase').click();
         const stopped=sample().every(v=>v>150);
         const squareUnchanged=squareBaseline===physicalSnapshot();
+        board.setRemotePaired(true,'display');
+        const remoteSquareStarted=board.applyRuntime({
+          activeToys:['squareChase'],toyClock:0});
+        const remoteSquareFirst=sample();
+        const remoteSquareUpdated=board.applyRuntime({
+          activeToys:['squareChase'],toyClock:1.2});
+        const remoteSquareNext=sample();
+        const remoteSquareMoves=remoteSquareFirst.some((v,i)=>
+          Math.abs(v-remoteSquareNext[i])>100);
+        const remoteSquareOff=board.applyRuntime({
+          activeToys:[]})&&sample().every(v=>v>150);
+        board.setRemotePaired(false);
         return {seeded:true,dark,wedgeStaysLit,bright,darkAgain,restored,
-          unchanged,chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,
-          chaseMoves,stopped,squareUnchanged};
+          unchanged,remoteTriangleZero,remoteTrianglePhase,remoteTriangleOff,
+          chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,chaseMoves,
+          stopped,squareUnchanged,remoteSquareStarted,remoteSquareUpdated,
+          remoteSquareMoves,remoteSquareOff};
       }finally{
         Date.now=originalNow;
         if(active().includes('triangleBounce'))document.getElementById('triangleBounce').click();
@@ -3426,9 +3450,43 @@ async function run(name,engine,origin){
           command:'setDisplayShapesVisible',visible:false})&&sample()<baseline+8;
         const revealed=board.applyControlCommand({
           command:'setDisplayShapesVisible',visible:true})&&sample()>baseline+18;
-        const stopped=board.applyRuntime({activeToys:[]})&&sample()<baseline+8;
+        // The modern Controller sends a map of PhysicalPoint objects and
+        // uses ghostTrailActive, without a ghostPaths activeToys entry.
+        const modernAnchor=board.exportState().elements[0].position;
+        const modernTrails=board.applyRuntime({activeToys:[],
+          ghostTrailActive:true,ghostTrails:{'ghost-peer':[
+            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
+            {xMm:modernAnchor.xMm-3,yMm:modernAnchor.yMm}]}});
+        const modernBright=sample()>baseline+18;
+        const modernInvalid=!board.applyRuntime({activeToys:[],
+          ghostTrailActive:true,ghostTrails:{'ghost-peer':[
+            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
+            {xMm:Infinity,yMm:modernAnchor.yMm}]}});
+        const modernPreserved=sample()>baseline+18;
+        const stopped=board.applyRuntime({activeToys:[],
+          ghostTrailActive:false,ghostTrails:{}})&&sample()<baseline+8;
+        // A modern one-shot Event Zone is not in activeToys. Its ring
+        // must still be visible and must disappear in the clearing frame.
+        const ringX=Math.round(cx+15*ppm),ringY=Math.round(cy);
+        const ringSample=()=>ctx.getImageData(ringX,ringY,1,1).data[0];
+        const ringBaseline=ringSample();
+        const modernZone=board.applyRuntime({activeToys:[],
+          eventZoneCenter:{xMm:cx/ppm,yMm:cy/ppm},
+          eventZoneRadiusMm:15,eventZoneProgress:.75,eventZoneDismiss:0});
+        const zoneVisible=ringSample()>ringBaseline+18;
+        // Modern paints the same 70% white ring in local and Remote views.
+        // Check real Canvas coverage, not just the presence of a faint ring.
+        const ringPixels=ctx.getImageData(ringX-1,ringY-1,3,3).data;
+        let zoneSourceContrast=false;
+        for(let p=0;p<ringPixels.length;p+=4)
+          if(ringPixels[p]>135)zoneSourceContrast=true;
+        const zoneCleared=board.applyRuntime({activeToys:[],
+          eventZoneCenter:null,eventZoneRadiusMm:null,
+          eventZoneProgress:null,eventZoneDismiss:0})&&
+          ringSample()<ringBaseline+8;
         return {seeded:true,received,bright,invalid,survivesInvalid,
-          hidden,revealed,stopped,
+          hidden,revealed,modernTrails,modernBright,modernInvalid,
+          modernPreserved,stopped,modernZone,zoneVisible,zoneSourceContrast,zoneCleared,
           persistentlyClean:board.exportState().elements.length===1};
       }finally{
         board.setRemotePaired(false);
@@ -3520,9 +3578,23 @@ async function run(name,engine,origin){
         const lit=ctx.getImageData(x,y,1,1).data[0];
         button.click();on=false;
         const dark=ctx.getImageData(x,y,1,1).data[0];
+        // A modern Controller sends only constellationElementIds, and does
+        // not include the one-shot toy in activeToys.
+        board.setRemotePaired(true,'display');
+        const modernDraw=board.applyRuntime({activeToys:[],
+          constellationElementIds:chosen});
+        const modernLit=ctx.getImageData(x,y,1,1).data[0]>65;
+        const modernReject=!board.applyRuntime({activeToys:[],
+          constellationElementIds:[chosen[0],'unknown-constellation']});
+        const modernPreserve=ctx.getImageData(x,y,1,1).data[0]>65;
+        const modernClear=board.applyRuntime({activeToys:[],
+          constellationElementIds:[]});
+        const modernErased=ctx.getImageData(x,y,1,1).data[0]<15;
+        board.setRemotePaired(false);
         return {seeded:true,selected:true,
           active:frame.activeToys.includes('constellationDraw'),
-          actualStroke:lit>65,erased:dark<15,
+          actualStroke:lit>65,erased:dark<15,modernDraw,modernLit,
+          modernReject,modernPreserve,modernClear,modernErased,
           noSaveMutation:baseline===JSON.stringify(board.exportState())};
       }finally{
         Math.random=previousRandom;
