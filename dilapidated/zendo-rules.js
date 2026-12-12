@@ -30,7 +30,9 @@
  function compatible(i){return i>=0&&i<rules.length&&eligible().indexOf(i)>=0;}
  function sync(){
   node('zendoRulesToggle').textContent=open?'Close rule cards':'Rule cards';
-  root.style.display=open&&zendoActive?'block':'none';
+  // Secret-rule editing belongs to the local Master, not a locked Remote Display.
+  var allowed=!bridge||!bridge.canManage||bridge.canManage();
+  root.style.display=open&&allowed?'block':'none';
   node('zendoRuleMode').value=mode;
   for(var i=0;i<kinds.length;i++)node('zendoDifficulty_'+kinds[i]).checked=difficulties.indexOf(kinds[i])>=0;
   var eligibleCount=eligible().length;
@@ -89,8 +91,10 @@
   replaceIncompatible();
   commit({zendoDifficulties:difficulties.slice(),zendoRuleIndex:index,zendoRuleVisible:visible});
  }
- node('zendoRulesToggle').onclick=function(){open=!open;sync();};
- node('zendoRulesClose').onclick=function(){open=false;sync();};
+ function openRules(){if(bridge&&bridge.canManage&&!bridge.canManage())return;open=true;sync();}
+ function closeRules(){open=false;sync();}
+ node('zendoRulesToggle').onclick=function(){if(open)closeRules();else openRules();};
+ node('zendoRulesClose').onclick=closeRules;
  node('zendoRuleNext').onclick=choose;
  node('zendoRuleReveal').onclick=function(){if(compatible(index)){visible=!visible;commit({zendoRuleVisible:visible});}};
  node('zendoRuleMode').onchange=function(){
@@ -99,7 +103,7 @@
   commit({zendoPieceMode:mode,zendoRuleIndex:index,zendoRuleVisible:visible});
  };
  for(var j=0;j<kinds.length;j++)node('zendoDifficulty_'+kinds[j]).onchange=difficultyChanged;
- window.DilapidatedZendoRules={load:load,setVisible:function(v){zendoActive=!!v;if(!v)open=false;sync();},eligible:eligible,rules:rules,choose:choose};
+ window.DilapidatedZendoRules={load:load,setVisible:function(v){zendoActive=!!v;sync();},open:openRules,close:closeRules,eligible:eligible,rules:rules,choose:choose};
  load(bridge&&bridge.metadata?bridge.metadata():{});
  if(bridge&&bridge.visible)window.DilapidatedZendoRules.setVisible(bridge.visible());
 }());
