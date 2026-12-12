@@ -1053,6 +1053,26 @@ async function run(name,engine,origin){
     if(!(await page.locator('#zendoRuleCard').isVisible()))
       throw Error('Revealing the saved rule must restore its independent card');
     await page.locator('#zendoRulesClose').click();
+    const tableRolePrivacy=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const bridge=window.dilapidatedZendoBridge;
+      const card=document.getElementById('zendoRuleCard');
+      const text=document.getElementById('zendoRuleCardText');
+      const visible=()=>getComputedStyle(card).display!=='none';
+      const initiallyVisible=visible()&&text.textContent.length>0;
+      board.setRemotePaired(true,'display',false);
+      const locked=!bridge.canManage()&&!visible()&&text.textContent==='';
+      const commandAccepted=board.applyControlCommand({
+        command:'setDisplayInteractions',enabled:true});
+      const unlockedDisplayPrivate=commandAccepted&&!bridge.canManage()&&
+        !visible()&&text.textContent==='';
+      board.setRemotePaired(false,'display',true);
+      const restored=bridge.canManage()&&visible()&&text.textContent.length>0;
+      return {initiallyVisible,locked,unlockedDisplayPrivate,restored};
+    });
+    if(Object.values(tableRolePrivacy).some(value=>!value))
+      throw Error('Remote Table Display leaked the Master rule or failed to restore after disconnect: '+
+        JSON.stringify(tableRolePrivacy));
     // The category menu covers the narrow board viewport. It must be
     // closed before genuine pointer interaction with the underlying canvas.
     if(await page.locator('#panel').isVisible())
