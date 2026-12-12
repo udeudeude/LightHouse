@@ -310,7 +310,7 @@ function drawConstellation(ids,remote){
  var live=constellationLiveIds(ids),i,p,cx=c.width/2+ox,cy=c.height/2+oy;
  if(live.length<2)return;
  g.save();
- g.strokeStyle=remote?'rgba(255,255,255,.33)':'rgba(255,255,255,.48)';
+ g.strokeStyle='rgba(255,255,255,.48)';
  g.lineWidth=1.2;g.beginPath();
  for(i=0;i<live.length;i++){
   p=toyPiece(live[i]);
