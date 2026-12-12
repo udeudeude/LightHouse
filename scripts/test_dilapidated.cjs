@@ -2241,8 +2241,10 @@ const modernTrailFrame={activeToys:[],ghostTrailActive:true,ghostTrails:{
 assert.equal(remoteBoard.applyRuntime(modernTrailFrame),true);
 assert.equal(remoteBoard.remoteRuntimeState().ghostPathsActive,true);
 assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,3);
-assert.ok(Math.abs(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId][0].xMm+20)<.01,
- 'modern global millimeters must align with lightweight relative-origin Canvas trails');
+assert.ok(Math.abs(
+ remoteBoard.remoteRuntimeState().ghostTrails[modernLightId][0].xMm-
+ remoteBoard.remoteRuntimeState().ghostTrails[modernLightId][2].xMm+20)<.01,
+ 'modern absolute trails must preserve a 20 mm displacement after origin conversion');
 assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:true,
  ghostTrails:{[modernLightId]:[
   {xMm:modernTrailAnchor.xMm,yMm:modernTrailAnchor.yMm},
