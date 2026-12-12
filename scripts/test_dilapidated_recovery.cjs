@@ -28,6 +28,9 @@ function launch(initial, failKey, failReads) {
   const canvas={width:0,height:0,getContext(){return graphics;},
     addEventListener(){}};
   const document={
+    // The needle dialog listens at document level so mouse releases outside
+    // its Canvas end a gesture. The recovery-only DOM mock has no events.
+    addEventListener(){},
     body:{appendChild(){},removeChild(){}},
     createElement(){return {style:{},click(){}};},
     getElementById(id) {
