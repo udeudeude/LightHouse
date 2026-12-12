@@ -213,7 +213,26 @@ async function run(name,engine,origin){
       throw Error('Zendo rule shortcut failed to open private rule controls');
     if(await page.locator('#zendoLayer').isVisible())
       throw Error('Opening Zendo rules must not enable the stone overlay');
-    await page.locator('#zendoRulesClose').click();
+    // Pairing a formerly local Master as a locked Display must instantly
+    // conceal an already-open secret card, even without a board update.
+    const secretPrivacy=await page.evaluate(()=>{
+      const bridge=window.DilapidatedRemoteBoard,api=window.DilapidatedZendoRules,
+        panel=document.getElementById('zendoRulesPanel');
+      const original=panel.style.display==='block';
+      bridge.setRemotePaired(true,'display',false);
+      const concealed=panel.style.display==='none';
+      api.open();
+      const denied=panel.style.display==='none';
+      bridge.setRemotePaired(false);
+      const staysClosed=panel.style.display==='none';
+      api.open();
+      const restored=panel.style.display==='block';
+      api.close();
+      return {original,concealed,denied,staysClosed,restored};
+    });
+    if(Object.values(secretPrivacy).some(value=>!value))
+      throw Error('Remote authority failed to conceal private Zendo rule: '+
+        JSON.stringify(secretPrivacy));
     await page.locator('#menu').click();
     await page.locator('#lhJump-instructions').click();
     if(!(await page.locator('#helpToggle').isVisible())||
