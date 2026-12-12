@@ -1582,7 +1582,7 @@ function drawToyOverlay(){
  var now=toyNow(),remote=remoteRuntime,age;
  // The read-only peer projection is secondary. A local selection remains
  // authoritative for its own board, and both winner rings can be shown.
- if(remote&&remote.lotteryActive)
+ if(remote&&remote.lotteryActive&&!remote.modernOpacities)
   drawLotteryRing(remote.lotteryChoiceId,remote.lotteryWinnerAge,true,!!toyLottery);
  if(toyLottery){
   age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
@@ -2387,7 +2387,7 @@ observeGhostPaths();drawGrid(cx,cy);if(remoteShapesVisible){
  if(ghostPathsActive)drawGhostPaths(cx,cy,ghostPaths);
 }if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
-visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
+visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=modernLights?null:lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
 if(modernLights&&Object.prototype.hasOwnProperty.call(modernLights,a.id))
  g.globalAlpha*=modernLights[a.id];
 // The sweep illuminates only pieces intersected by its horizontal line,
