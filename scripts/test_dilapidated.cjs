@@ -1661,12 +1661,12 @@ const modernTouch=(type,touches,changed=touches)=>events[type]({
   preventDefault(){},touches,changedTouches:changed
 });
 collisionScene({secondX:23,firstOutline:false,secondOutline:false});
-const cx=collisionCenter,cy=canvas.height/2,advance=8*collisionScale;
-const left=modernFinger(81,cx,cy),right=modernFinger(82,cx+10,cy);
+const pushCx=collisionCenter,pushCy=canvas.height/2,pushAdvance=8*collisionScale;
+const left=modernFinger(81,pushCx,pushCy),right=modernFinger(82,pushCx+10,pushCy);
 modernTouch('touchstart',[left]);
 modernTouch('touchstart',[left,right]);
-modernTouch('touchmove',[modernFinger(81,cx+advance,cy),
-  modernFinger(82,cx+10+advance,cy)]);
+modernTouch('touchmove',[modernFinger(81,pushCx+pushAdvance,pushCy),
+  modernFinger(82,pushCx+10+pushAdvance,pushCy)]);
 assert.ok(board().shapes[1].x>23.1,
   'modern two-finger translation pushes during the gesture with legacy switch off');
 modernTouch('touchend',[],[left,right]);
@@ -1680,9 +1680,9 @@ assert.ok(Math.abs(board().shapes[0].x)<.001&&
 // as the piece under the fingers. This must work with the switch still off.
 groupedCollisionScene(1,[1,2]);
 const beforeRigidTouch=JSON.stringify(board());
-const rigidP=modernFinger(85,cx,cy),rigidQ=modernFinger(86,cx+10,cy);
-const rigidMovedP=modernFinger(85,cx+advance,cy),
-  rigidMovedQ=modernFinger(86,cx+10+advance,cy);
+const rigidP=modernFinger(85,pushCx,pushCy),rigidQ=modernFinger(86,pushCx+10,pushCy);
+const rigidMovedP=modernFinger(85,pushCx+pushAdvance,pushCy),
+  rigidMovedQ=modernFinger(86,pushCx+10+pushAdvance,pushCy);
 modernTouch('touchstart',[rigidP]);modernTouch('touchstart',[rigidP,rigidQ]);
 modernTouch('touchmove',[rigidMovedP,rigidMovedQ]);
 assert.ok(board().shapes[1].x>23.1&&
@@ -1695,10 +1695,10 @@ modernTouch('touchend',[],[rigidMovedP,rigidMovedQ]);
 assert.equal(JSON.stringify(board()),beforeRigidTouch,
   'late release after cancellation must not commit any pushed geometry');
 collisionScene({secondX:18,firstOutline:false,secondOutline:false});
-const rotA=modernFinger(83,cx-5,cy),rotB=modernFinger(84,cx+5,cy);
+const rotA=modernFinger(83,pushCx-5,pushCy),rotB=modernFinger(84,pushCx+5,pushCy);
 modernTouch('touchstart',[rotA]);modernTouch('touchstart',[rotA,rotB]);
-modernTouch('touchmove',[modernFinger(83,cx-5,cy+5),
-  modernFinger(84,cx+5,cy-5)]);
+modernTouch('touchmove',[modernFinger(83,pushCx-5,pushCy+5),
+  modernFinger(84,pushCx+5,pushCy-5)]);
 assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
   'rotation-only gesture also resolves contact during movement');
 modernTouch('touchend',[],[rotA,rotB]);
@@ -1707,11 +1707,11 @@ assert.ok(Math.abs(board().shapes[1].x-18)<.001&&
   Math.abs(board().shapes[1].y)<.001,
   'Undo restores collision effects of rotation-only gesture');
 collisionScene({secondX:18,firstOutline:false,secondOutline:false});
-canvas.onmousedown({clientX:cx-1,clientY:cy,shiftKey:true});
-window.onmousemove({clientX:cx+20,clientY:cy+20});
+canvas.onmousedown({clientX:pushCx-1,clientY:pushCy,shiftKey:true});
+window.onmousemove({clientX:pushCx+20,clientY:pushCy+20});
 assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
   'Shift-mouse rotation pushes live, like the modern transform API');
-window.onmouseup({clientX:cx+20,clientY:cy+20});
+window.onmouseup({clientX:pushCx+20,clientY:pushCy+20});
 click('undo');
 assert.ok(Math.abs(board().shapes[1].x-18)<.001&&
   Math.abs(board().shapes[1].y)<.001,
