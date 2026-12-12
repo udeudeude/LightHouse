@@ -2425,8 +2425,11 @@ async function run(name,engine,origin){
         }
         if(seed('petalBattle')){
           const centerRing=scan(cx+13.5*ppm,cy);
-          const tip=scan(cx,cy-(40+31.3/2)*ppm);
-          result.petal=tip>centerRing+15&&centerRing>40;
+          // Antialiasing at the zero-tangent oval apex can hide a
+          // subpixel stroke. Sample the side of the true ellipse where
+          // it intersects a full vertical tangent instead.
+          const ovalSide=scan(cx+16.7*ppm/2,cy-40*ppm);
+          result.petal=ovalSide>75&&centerRing>25&&ovalSide>centerRing+10;
         }
         if(seed('sandships')){
           const centerCity=scan(cx+15*ppm,cy);
