@@ -294,6 +294,24 @@ events.touchend({preventDefault(){},touches:[],
 assert.notEqual(JSON.stringify(board()),before);
 click('undo');
 assert.equal(JSON.stringify(board()),before);
+// Two fingers on a pyramid directly rotate AND translate it in default Move
+// mode. Blank-space two-finger gestures continue to pan the board.
+const finger=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
+const touchEvent=(touches,changedTouches=touches)=>({preventDefault(){},touches,changedTouches});
+const beforeDirect=exported().elements[0];
+events.touchstart(touchEvent([finger(41,160,240)]));
+events.touchstart(touchEvent([finger(41,160,240),finger(42,190,240)]));
+events.touchmove(touchEvent([finger(42,180,290),finger(41,180,260)]));
+events.touchend(touchEvent([], [finger(41,180,260),finger(42,180,290)]));
+const afterDirect=exported().elements[0];
+assert.ok(Math.abs(afterDirect.headingDegrees-beforeDirect.headingDegrees)>30,
+  'default two-finger manipulation rotates the touched pyramid');
+assert.ok(Math.abs(afterDirect.position.xMm-beforeDirect.position.xMm)>1||
+  Math.abs(afterDirect.position.yMm-beforeDirect.position.yMm)>1,
+  'default two-finger manipulation translates the touched pyramid');
+click('undo');
+assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(beforeDirect),
+  'combined move and rotate undo together');
 // Named boards are independent, and restored pieces retain kind and shape.
 advanceToys(500); // Separate this selection from the previous tap for double-tap timing.
 canvas.onmousedown({clientX:160,clientY:240,shiftKey:false});
@@ -1213,6 +1231,7 @@ assert.ok(Math.abs(exported().elements[0].headingDegrees-snapPiece.angle)<1e-8,
 canvas.onmousedown({clientX:px,clientY:py,shiftKey:false});
 window.onmouseup({clientX:px,clientY:py});
 click('rotateMode');
+const rotateOnlyBefore=exported().elements[0].position;
 events.touchstart({preventDefault(){},touches:[
   {clientX:px,clientY:py},{clientX:px+30,clientY:py}],changedTouches:[]});
 events.touchmove({preventDefault(){},touches:[
@@ -1222,6 +1241,10 @@ events.touchend({preventDefault(){},touches:[],
 snapped=exported().elements[0].headingDegrees;
 assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
   'two-finger rotation must snap at gesture completion');
+const rotateOnlyAfter=exported().elements[0].position;
+assert.ok(Math.abs(rotateOnlyAfter.xMm-rotateOnlyBefore.xMm)<.001&&
+  Math.abs(rotateOnlyAfter.yMm-rotateOnlyBefore.yMm)<.001,
+  'rotate-only option cannot silently translate a piece');
 // Modern Lighthouse can translate and rotate a selected piece simultaneously
 // using two fingers. This mode must preserve grouped transforms, snapping and undo.
 ui.grid.value='none';ui.grid.onchange();
@@ -2619,8 +2642,8 @@ events.touchend({preventDefault(){},touches:[],
   changedTouches:[{clientX:remoteAt.x-12,clientY:remoteAt.y}]});
 assert.equal(remotePublications.length,1,'finished two-finger rotation must notify Remote');
 remotePublications.length=0;
-for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';mode++)click('rotateMode');
-assert.equal(ui.rotateMode.innerHTML,'Two-finger: pan');
+for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';mode++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: direct');
 remotePublications.length=0;
 remoteAt=remoteScreenPosition();
 function remoteTwoFinger(x,y){return {preventDefault(){},touches:[
@@ -2727,7 +2750,7 @@ events.touchmove(touchTargets([[lastLeft.x+28,lastLeft.y-8],[lastLeft.x+28,lastL
 events.touchcancel();
 assert.equal(JSON.stringify(board()),beforeCanceledTarget,
  'touchcancel must restore moved and rotated pyramid without an Undo entry');
-for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';t++)click('rotateMode');
 // Safari may background the page without touchcancel or blur. Treat both
 // visibility loss and pagehide as interrupted gestures, never as commits.
 const backgroundGestureBefore=JSON.stringify(board());
@@ -2764,7 +2787,7 @@ events['window:pagehide']();
 assert.equal(JSON.stringify(board()),backgroundGestureBefore,
  'pagehide must roll back unfinished two-finger rotation');
 events['window:pageshow']();
-for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';t++)click('rotateMode');
 console.log('Dilapidated Lighthouse: Safari visibility loss/pagehide roll back unfinished gestures.');
 
 console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
@@ -3607,7 +3630,7 @@ manualFixture([manualPiece('resize-gesture-atomic',0,false)]);
 assert.equal(window.DilapidatedRemoteBoard.controlState().displayInteractionsEnabled,true,
  'resize test requires local board input to be unlocked');
 if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
-for(let attempt=0;attempt<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';attempt++)click('rotateMode');
+for(let attempt=0;attempt<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';attempt++)click('rotateMode');
 const resizeInitial=JSON.stringify(exported().elements);
 const resizeHistory=JSON.stringify(board());
 const resizeAnnouncements=[];
@@ -3820,8 +3843,8 @@ assert.equal(localBeamStrokes[12].width,1.5);
 assert.ok(localBeamStrokes[0].width<localBeamStrokes[12].width);
 
 const radarPositionsBeforePan=JSON.stringify(exported().elements);
-if(ui.rotateMode.innerHTML!=='Two-finger: pan')
- for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
+if(ui.rotateMode.innerHTML!=='Two-finger: direct')
+ for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';i++)click('rotateMode');
 events.touchstart(panTouches(40,40));
 events.touchmove(panTouches(70,45));
 events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:70,clientY:45}]});
