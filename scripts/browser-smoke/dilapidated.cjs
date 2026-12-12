@@ -907,6 +907,67 @@ async function run(name,engine,origin){
     await page.locator('#zendoWhite').click();
     await page.locator('#zendoBlack').click();
     await page.locator('#zendoGreen').click();
+    // Real mouse placement from the actual visible palette, rather than
+    // programmatic stone insertion. A drag must show a marker during motion,
+    // save once on release and put its visible center at the drop point.
+    const greenBounds=await page.locator('#zendoGreen').boundingBox();
+    if(!greenBounds)throw Error('Zendo tray drag button was not laid out');
+    const savedZendoBeforeDrag=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    await page.mouse.move(greenBounds.x+greenBounds.width/2,
+      greenBounds.y+greenBounds.height/2);
+    await page.mouse.down();
+    await page.mouse.move(115,260,{steps:8});
+    const provisionalZendo=await page.evaluate(()=>{
+      const visible=window.DilapidatedZendo.snapshot();
+      const stored=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      return {live:visible.stones.length,saved:stored.stones.length};
+    });
+    if(provisionalZendo.live!==4||provisionalZendo.saved!==3)
+      throw Error('Zendo tray drag did not show one provisional unsaved stone: '+
+        JSON.stringify(provisionalZendo));
+    await page.mouse.up();
+    const placedZendo=await page.evaluate(()=>{
+      const stored=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      const shape=document.querySelectorAll('.zendo-stone')[3];
+      const box=shape.getBoundingClientRect();
+      return {size:stored.stones.length,kind:stored.stones[3].kind,
+        cx:box.left+box.width/2,cy:box.top+box.height/2};
+    });
+    if(placedZendo.size!==4||placedZendo.kind!=='green'||
+       Math.abs(placedZendo.cx-115)>5||Math.abs(placedZendo.cy-260)>5)
+      throw Error('Zendo drag placement did not save or display at release point: '+
+        JSON.stringify(placedZendo));
+    await page.locator('#zendoRemove').click();
+    const cleanedZendo=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(cleanedZendo.stones.length!==3||
+      cleanedZendo.stones.some((stone,i)=>stone.id!==savedZendoBeforeDrag.stones[i].id))
+      throw Error('Zendo drag-created marker could not be removed independently');
+    // Touch interruption is exercised in each browser using actual dispatched
+    // touchstart/move/cancel events, without making a physical-iPad claim.
+    const zendoTrayTouch=await page.evaluate(()=>{
+      const before=JSON.stringify(window.DilapidatedZendo.snapshot());
+      const stored=localStorage.getItem('dilapidated-lighthouse-v1');
+      const button=document.getElementById('zendoWhite');
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(type,target,touches,changed)=>{
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changed||touches});
+        target.dispatchEvent(event);
+      };
+      send('touchstart',button,[finger(45,315,530)]);
+      send('touchmove',window,[finger(45,120,270)]);
+      const provisional=window.DilapidatedZendo.snapshot().stones.length===4;
+      send('touchstart',window,[finger(45,120,270),finger(46,210,330)]);
+      const canceled=JSON.stringify(window.DilapidatedZendo.snapshot())===before;
+      const unchanged=localStorage.getItem('dilapidated-lighthouse-v1')===stored;
+      return {provisional,canceled,unchanged};
+    });
+    if(Object.values(zendoTrayTouch).some(value=>!value))
+      throw Error('Zendo tray touch cancellation failed in actual browser: '+
+        JSON.stringify(zendoTrayTouch));
     await page.locator('#zendoRulesToggle').click();
     await page.locator('#zendoRuleMode').selectOption('zendo20');
     await page.locator('#zendoRuleNext').click();
