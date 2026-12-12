@@ -68,6 +68,15 @@ function remoteControlState(){
 function syncRemoteOverlayInput(){
  if(window.DilapidatedZendo&&window.DilapidatedZendo.setInteractive)
   window.DilapidatedZendo.setInteractive(!remotePaired||remoteInteractionsEnabled);
+ // Remote authority can change without changing the board document.
+ // Conceal an already open Master rule card immediately when the local
+ // device becomes a locked Display; never show it on later unlock.
+ if(window.DilapidatedZendoRules){
+  if(remoteEditingLocked()&&window.DilapidatedZendoRules.close)
+   window.DilapidatedZendoRules.close();
+  else if(window.DilapidatedZendoRules.setVisible)
+   window.DilapidatedZendoRules.setVisible(zendoVisible());
+ }
 }
 function setRemotePaired(value,role,interactive){
  var was=remotePaired,wasInteractive=remoteInteractionsEnabled;
