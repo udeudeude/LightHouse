@@ -97,6 +97,41 @@ async function run(name,engine,origin){
         pose:'upright',position:{xMm:25,yMm:35},headingDegrees:30,
         illumination:'wall'}],structures:[]};
     await page.evaluate(seed=>window.DilapidatedRemoteBoard.applyProposal(seed,'seed'),transferSeed);
+    // Fresh historical-board sessions now use the modern one-finger
+    // cross-edge tip/stand gesture. Exercise real browser pointer input and
+    // an actual Canvas state transition before enabling legacy Move mode.
+    const defaultTip=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const piece=board.exportState().elements[0];
+      const scale=board.dimensions().pixelsPerMm;
+      return {label:document.getElementById('gestureMode').textContent,
+        x:piece.position.xMm*scale,y:piece.position.yMm*scale};
+    });
+    if(defaultTip.label!=='One-finger: tip / stand')
+      throw Error('Modern one-finger tip/stand must be the initial gesture');
+    await page.mouse.move(defaultTip.x,defaultTip.y);
+    await page.mouse.down();
+    await page.mouse.move(defaultTip.x+95,defaultTip.y,{steps:9});
+    await page.mouse.up();
+    const tipPose=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose);
+    if(tipPose!=='flat')throw Error('Default cross-edge gesture failed to tip a pyramid');
+    const tipPixel=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const piece=board.exportState().elements[0];
+      const scale=board.dimensions().pixelsPerMm;
+      const c=document.getElementById('c'),ctx=c.getContext('2d');
+      const pixel=ctx.getImageData(Math.round(piece.position.xMm*scale),
+        Math.round(piece.position.yMm*scale),1,1).data;
+      return pixel[0];
+    });
+    if(tipPixel<180)
+      throw Error('Tipped pyramid geometry did not paint illuminated Canvas pixels: '+tipPixel);
+    await page.locator('#undo').evaluate(el=>el.click());
+    const uprightAgain=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose);
+    if(uprightAgain!=='upright')throw Error('Default tip was not reversible as one Undo');
+    await page.locator('#gestureMode').evaluate(el=>el.click());
+    if(await page.evaluate(()=>localStorage.getItem('dilapidated-onefinger-mode-v1'))!=='move')
+      throw Error('Optional historical one-finger Move preference did not persist');
     await page.locator('#ppm').evaluate(el=>{
       el.value='4.25';el.dispatchEvent(new Event('change',{bubbles:true}));
     });
@@ -772,6 +807,18 @@ async function run(name,engine,origin){
         focalAfter[0].position.yMm>before.position.yMm+1&&
         Math.abs(focalAfter[1].position.yMm-neighborBefore.position.yMm)<.01;
       document.getElementById('undo').click();
+      // Safari usually delivers the first finger before the second. If the
+      // first finger started off the pyramid, the later focal midpoint must
+      // still acquire it, instead of permanently locking in a blank target.
+      send('touchstart',[outerP]);
+      send('touchstart',[outerP,outerQ]);
+      send('touchmove',[outerMoveQ,outerMoveP]);
+      send('touchend',[],[outerMoveP,outerMoveQ]);
+      const sequentialAfter=board.exportState().elements;
+      const sequentialMidpointTargeted=
+        sequentialAfter[0].position.yMm>before.position.yMm+1&&
+        Math.abs(sequentialAfter[1].position.yMm-neighborBefore.position.yMm)<.01;
+      document.getElementById('undo').click();
       // Symmetric two-finger spreading over empty space has a fixed focal
       // point. It must not slide the entire board toward the first finger.
       const idleP=finger(71,cx-165,cy-150),idleQ=finger(72,cx-125,cy-150);
@@ -788,7 +835,7 @@ async function run(name,engine,origin){
       const restored=board.applyProposal(original);
       return {rotated,moved,untouchedNeighbor,undoRestored,
         thirdFingerRolledBack,panBoth,panUndo,midpointTargeted,
-        symmetricPanStable,restored,
+        sequentialMidpointTargeted,symmetricPanStable,restored,
         angle:after.headingDegrees,deltaX:after.position.xMm-before.position.xMm,
         deltaY:after.position.yMm-before.position.yMm};
     });
@@ -796,6 +843,7 @@ async function run(name,engine,origin){
        !directTouchProof.untouchedNeighbor||!directTouchProof.undoRestored||
        !directTouchProof.thirdFingerRolledBack||!directTouchProof.panBoth||
        !directTouchProof.panUndo||!directTouchProof.midpointTargeted||
+       !directTouchProof.sequentialMidpointTargeted||
        !directTouchProof.symmetricPanStable||!directTouchProof.restored)
       throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
         JSON.stringify(directTouchProof));

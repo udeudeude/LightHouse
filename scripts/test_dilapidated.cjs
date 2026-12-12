@@ -110,8 +110,20 @@ const context = {
   alert(message){throw Error('Unexpected alert: '+message);}
 };
 vm.runInNewContext(script,context,{filename:'dilapidated/board.html'});
+function clickOneFingerMove(){
+  assert.equal(typeof ui.gestureMode.onclick,'function');
+  ui.gestureMode.onclick();
+}
 assert.equal(canvas.width,320);
 assert.equal(canvas.height,480);
+// Modern Lighthouse reserves one-finger cross-edge gestures for tipping and
+// standing. The historical one-finger move remains an explicit device-local
+// convenience, not the default or a portable board option.
+assert.equal(ui.gestureMode.innerHTML,'One-finger: tip / stand');
+assert.equal(saved['dilapidated-onefinger-mode-v1'],undefined);
+clickOneFingerMove();
+assert.equal(ui.gestureMode.innerHTML,'One-finger: move');
+assert.equal(saved['dilapidated-onefinger-mode-v1'],'move');
 function click(id){assert.equal(typeof ui[id].onclick,'function',id+' click');ui[id].onclick();}
 function exported(){click('export');return JSON.parse(copies.pop());}
 function board(){return JSON.parse(saved['dilapidated-lighthouse-v1']);}
@@ -312,6 +324,25 @@ assert.ok(Math.abs(afterDirect.position.xMm-beforeDirect.position.xMm)>1||
 click('undo');
 assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(beforeDirect),
   'combined move and rotate undo together');
+// A first touch on empty space must not freeze a blank target when a second
+// touch establishes a focal midpoint directly over the pyramid.
+const sequentialBefore=exported().elements[0];
+const focalX=sequentialBefore.position.xMm*pixelScale;
+const focalY=sequentialBefore.position.yMm*pixelScale;
+events.touchstart(touchEvent([finger(61,focalX-90,focalY)]));
+events.touchstart(touchEvent([finger(61,focalX-90,focalY),
+  finger(62,focalX+90,focalY)]));
+events.touchmove(touchEvent([finger(62,focalX+105,focalY+18),
+  finger(61,focalX-75,focalY+18)]));
+events.touchend(touchEvent([], [finger(61,focalX-75,focalY+18),
+  finger(62,focalX+105,focalY+18)]));
+const sequentialAfter=exported().elements[0];
+assert.ok(sequentialAfter.position.yMm>sequentialBefore.position.yMm+1,
+  'second finger must acquire the pyramid through the focal midpoint');
+click('undo');
+assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(sequentialBefore),
+  'sequential two-finger focal movement must have an atomic Undo');
+
 // Named boards are independent, and restored pieces retain kind and shape.
 advanceToys(500); // Separate this selection from the previous tap for double-tap timing.
 canvas.onmousedown({clientX:160,clientY:240,shiftKey:false});
