@@ -36,10 +36,10 @@ See [`ACCEPTANCE.md`](ACCEPTANCE.md) for detailed physical instructions and [`LI
 
 ## Work order and evidence discipline
 
-1. #197–#204 are merged and published; #205 merged, public revision verification queued. #206 shipped validated archive import/export and passed exact-head checks and the public revision probe. Qualitative visual judgment and H01–H03 remain outstanding.
-2. Verify #206's real WebKit/Chromium file-import behavior, merge/publish when green, then complete M04's holistic file/recovery workflow acceptance before closing it. Continue **M02 geometry** and **M06 toys** without inflating gap counts.
-3. Tackle M03, M04, M07, M09 and M10 with source-level and browser behavioral comparisons, updating each acceptance result. Reprioritize when a stronger material defect is found.
-4. Record **before and after open software-gap counts** in each run. After all software gaps are evidenced closed, create List 2, provide H01–H03 testing steps, and disable autonomous work for review.
+1. #206 has merged, passed exact-head acceptance and publicly deployed as `b7d4f5a1`. M04 file workflow is software-accepted; H02 physical storage remains untested.
+2. #207 adds lossless raw recovery downloads. Merge and publish only after its exact-head checks and real-browser downloaded-byte tests pass; its result does not reopen M04.
+3. Prioritize full modern-versus-lightweight underlay and illumination visual comparison (M02 and M05), gesture and toy fidelity (M03 and M06), Remote peer behavior (M07), remaining localization (M09) and Zendo (M10).
+4. Preserve the stable software gap count, each category's acceptance evidence, and H01–H03 separately; after all independently actionable gaps close, prepare List 2 and stop for physical review.
 
 ## Display parity (#199, shipped)
 
@@ -65,11 +65,11 @@ Modern `BoardPainter._paintRectGrid` draws each shared boundary once; the previo
 
 ## M04 whole-library archive portability (#206 published)
 
-Modern File menu exposes Save a Copy, Open, Rename and import/export, while Dilapidated's named picker already supplies Open, Save Over, Rename, Duplicate and Delete. #206 adds full saved-directory export and JSON/FileReader restoration on old Safari, with every nested board checked before writing, duplicate imports made idempotent, name conflicts preserved as suffixed copies, bounded archive size, confirmation, quota failure and stale-tab protection. Separate Node failure injection and actual Chromium/WebKit file-picking tests are part of this software acceptance. Pending exact-head checks and main deployment. No entire M04 or List 1 item #5 closure is claimed yet.
+Modern File menu exposes Save a Copy, Open, Rename and import/export, while Dilapidated's named picker already supplies Open, Save Over, Rename, Duplicate and Delete. #206 adds full saved-directory export and JSON/FileReader restoration on old Safari, with every nested board checked before writing, duplicate imports made idempotent, name conflicts preserved as suffixed copies, bounded archive size, confirmation, quota failure and stale-tab protection. Separate Node failure injection and actual Chromium/WebKit file-picking tests are part of this software acceptance. Exact-head checks and production exact-revision deployment passed at `b7d4f5a1`; M04 and original List 1 item 5 are accepted on independently testable software evidence, not on historical Safari hardware.
 
 ## M04 acceptance checkpoint for #206
 
-The modern `BoardStore` holds current and backup boards plus a saved-board library, and the File menu offers import/export of individual table JSON. Dilapidated additionally offers complete saved-library archives because the target devices have fragile device-local storage. #206 adds an actual narrow-screen file chooser and validates downloadable archives in Chromium and WebKit. It archives a partially corrupt named directory byte-for-byte and recovers intact boards rather than wiping the entire directory. Acceptance remains open until the pull request's exact head passes Node/browser/mobile checks, is merged, and its exact revision is verified on the public Pages deployment. True older Safari storage failure remains hardware-only H02.
+The modern `BoardStore` holds current and backup boards plus a saved-board library, and the File menu offers import/export of individual table JSON. Dilapidated additionally offers complete saved-library archives because the target devices have fragile device-local storage. #206 adds an actual narrow-screen file chooser and validates downloadable archives in Chromium and WebKit. It archives a partially corrupt named directory byte-for-byte and recovers intact boards rather than wiping the entire directory. Those exact-head Node/browser/mobile checks, merge and public revision verification passed in run 48935578416. True older Safari storage failure remains hardware-only H02.
 
 ## M04 file and recovery closure evidence, December 12, 2026
 
