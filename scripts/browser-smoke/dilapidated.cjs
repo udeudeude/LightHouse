@@ -144,25 +144,50 @@ async function run(name,engine,origin){
     // Real-browser navigation: one tap reaches commands formerly buried in
     // a long, unstructured menu; filtering never changes the board.
     const sections=await page.locator('#lhMenuNavigation .lhMenuLinks button').allTextContents();
-    if(sections.join('|')!=='File|Edit|Boards|Display|Remote|Toys')
+    if(sections.join('|')!=='File|Edit|Boards|Toys|Zendo|Display|Remote|Instructions|All')
       throw Error('Menu section index missing or in wrong order: '+sections.join('|'));
     if((await page.locator('#panel').getAttribute('data-lh-nav'))!=='ready')
       throw Error('Compact menu was not initialized');
     await page.locator('#lhJump-toys').click();
-    const toyJump=await page.evaluate(()=>({
-      scroll:document.getElementById('panel').scrollTop,
-      bottom:document.getElementById('lhMenuSection-toys').getBoundingClientRect().top,
-      viewport:document.getElementById('panel').getBoundingClientRect().bottom
-    }));
-    if(toyJump.scroll<10||toyJump.bottom>=toyJump.viewport)
-      throw Error('Toys shortcut did not navigate to its section: '+JSON.stringify(toyJump));
+    const toyTab=await page.evaluate(()=>{
+      const panel=document.getElementById('panel');
+      const toy=document.getElementById('lhMenuSection-toys');
+      const nav=document.getElementById('lhMenuNavigation');
+      const dice=document.getElementById('diceToggle').getBoundingClientRect();
+      const second=document.getElementById('lightLottery').getBoundingClientRect();
+      return {
+        scroll:panel.scrollTop,
+        toyTop:toy.getBoundingClientRect().top,
+        navBottom:nav.getBoundingClientRect().bottom,
+        panelBottom:panel.getBoundingClientRect().bottom,
+        dice:{left:dice.left,right:dice.right,height:dice.height,bottom:dice.bottom},
+        second:{left:second.left,right:second.right,height:second.height,bottom:second.bottom},
+        selected:document.getElementById('lhJump-toys').getAttribute('aria-pressed')
+      };
+    });
+    if(toyTab.scroll!==0||toyTab.selected!=='true'||
+      toyTab.toyTop<toyTab.navBottom-5||toyTab.toyTop>=toyTab.panelBottom||
+      toyTab.dice.height<44||toyTab.second.height<44||
+      toyTab.dice.left<0||toyTab.second.right>320)
+      throw Error('Toys tab must fit and expose touch-sized controls on narrow screens: '+JSON.stringify(toyTab));
+    if(!(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#add').isVisible()))
+      throw Error('Single-category Toys tab includes unrelated File commands');
     await page.locator('#lhMenuSearch').fill('Dice Bubble');
     if(!(await page.locator('#diceToggle').isVisible())||
       (await page.locator('#add').isVisible()))
-      throw Error('Menu search did not isolate the requested toy command');
+      throw Error('Cross-category search did not isolate the requested toy command');
+    await page.locator('#lhMenuSearch').fill('Save named board');
+    if(!(await page.locator('#saveNamed').isVisible())||
+      (await page.locator('#diceToggle').isVisible()))
+      throw Error('Cross-category search cannot find File commands from Toys');
+    await page.locator('#lhMenuSearch').fill('command that does not exist anywhere');
+    if(!(await page.locator('#lhMenuSearchStatus').textContent()).includes('No commands match'))
+      throw Error('No-result search must explain why the menu is empty');
     await page.locator('#lhMenuSearch').fill('');
-    if(!(await page.locator('#add').isVisible()))
-      throw Error('Clearing menu search failed to restore all controls');
+    if(!(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#add').isVisible()))
+      throw Error('Clearing search failed to restore the chosen Toys tab');
     await page.locator('#lhJump-display').click();
     if(!(await page.locator('#sharpTips').isVisible()))
       throw Error('Display section is missing the sharp triangle control');
@@ -175,6 +200,24 @@ async function run(name,engine,origin){
     await page.locator('#fullscreenGuide').click();
     if(!/Add to Home Screen/.test(await page.locator('#displayGuideStatus').innerText()))
       throw Error('iPad full-screen installation help is missing');
+    await page.locator('#lhJump-zendo').click();
+    if(!(await page.locator('#zendoToggle').isVisible())||
+      !(await page.locator('#lhOpenZendoRules').isVisible())||
+      (await page.locator('#diceToggle').isVisible()))
+      throw Error('Zendo must have its own accessible stones and rule controls');
+    // An actual one-tap menu command must bring up secret rule cards, not
+    // merely list a button. Restore the clean state for later toy tests.
+    await page.locator('#lhOpenZendoRules').click();
+    if(!(await page.locator('#zendoRulesPanel').isVisible())||
+      (await page.locator('#panel').isVisible()))
+      throw Error('Zendo rule shortcut failed to open private rule controls');
+    await page.locator('#zendoRulesClose').click();
+    await page.locator('#zendoToggle').evaluate(el=>el.click());
+    await page.locator('#menu').click();
+    await page.locator('#lhJump-instructions').click();
+    if(!(await page.locator('#helpToggle').isVisible())||
+      (await page.locator('#zendoToggle').isVisible()))
+      throw Error('Instructions must be distinct from the Zendo and Toys menus');
     await page.locator('#lhJump-file').click();
     // File restoration must work on real Chromium and WebKit, including the
     // mobile-width chooser, a conflicting name and a fresh named board.
@@ -256,6 +299,18 @@ async function run(name,engine,origin){
       else localStorage.setItem('dilapidated-named-boards-v1',before);
       document.getElementById('namedRefresh').click();
     },archiveBrowser.before);
+    // The optional All tab restores the legacy complete-menu workflow for
+    // power users. Its local preference persists across subsequent reloads.
+    await page.locator('#lhJump-all').click();
+    if(!(await page.locator('#add').isVisible())||
+      !(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#lhJump-all').getAttribute('aria-pressed'))!=='true')
+      throw Error('All-controls mode does not reveal every menu category');
+    await page.reload({waitUntil:'load'});
+    await page.locator('#menu').click();
+    if(!(await page.locator('#add').isVisible())||
+      !(await page.locator('#diceToggle').isVisible()))
+      throw Error('Saved All-controls preference was not restored after reload');
 
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.

@@ -29,6 +29,14 @@
 #lhMenuSearch{display:block;width:100%;box-sizing:border-box;min-height:44px;background:#292929;color:#fff;border:1px solid #888;border-radius:5px;padding:8px 11px}
 #lhMenuSearch:focus,#lhMenuNavigation button:focus{outline:2px solid #ffdc80;outline-offset:1px}
 #panel .lhMenuSection{padding:2px 0 14px;border-bottom:1px solid #555;margin:0 0 13px}
+/* One complete category at a time, rather than a multi-screen scroll to the
+   last section. When JavaScript is unavailable, all original controls show. */
+#panel[data-lh-nav="ready"] .lhMenuSection{display:none}
+#panel[data-lh-nav="ready"] .lhMenuSection.lhActiveSection,
+#panel[data-lh-nav="ready"] .lhMenuSection.lhSearchResult{display:block}
+#lhMenuSearchStatus{font-size:13px;line-height:1.4;color:#ddd;padding:5px 6px 1px}
+#lhMenuSearchStatus:empty{display:none}
+
 #panel .lhMenuHeading{font-size:18px;line-height:1.4;margin:8px 0 10px;color:#fff}
 #panel .lhMenuSection>button{min-height:44px;max-width:100%;box-sizing:border-box;white-space:normal;border-radius:5px;text-align:left}
 #panel .lhMenuSection label{line-height:1.4}

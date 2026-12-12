@@ -1,5 +1,5 @@
 /* Lightweight, ES5-only navigation for Dilapidated Lighthouse.
- * Organizes existing controls without replacing handlers or hiding commands.
+ * Organizes original controls into accessible categories without replacing handlers.
  * If this optional script cannot run, the original complete menu still works.
  */
 (function(root,doc){
@@ -10,9 +10,11 @@
   ['file','File','Boards and files'],
   ['edit','Edit','Pyramids and structures'],
   ['boards','Boards','Game boards and grids'],
+  ['toys','Toys','Interactive toys'],
+  ['zendo','Zendo','Zendo stones and secret rule cards'],
   ['display','Display','Calibration and display'],
   ['remote','Remote','Remote table'],
-  ['toys','Toys','Interactive toys and Zendo']
+  ['instructions','Instructions','Help and reference']
  ],nodes=[],i,node,section=0,found={};
  function containsId(element,id){
   return element.id===id||!!(element.querySelector&&element.querySelector('#'+id));
@@ -21,15 +23,15 @@
   var title=element.tagName==='H4'?(element.textContent||''):'';
   if(element.id==='size')return 1;
   if(containsId(element,'grid'))return 2;
-  if(containsId(element,'ppm'))return 3;
-  if(/^Remote\b/.test(title))return 4;
-  if(/^Toys\b/.test(title))return 5;
+  if(containsId(element,'ppm'))return 5;
+  if(/^Remote\b/.test(title))return 6;
+  if(/^Toys\b/.test(title))return 3;
   return -1;
  }
  for(node=panel.firstChild;node;node=node.nextSibling){
   if(node.nodeType===1){nodes.push(node);var hit=boundary(node);if(hit>=0)found[hit]=true;}
  }
- if(!found[1]||!found[2]||!found[3]||!found[4]||!found[5]||!doc.getElementById('close'))return;
+ if(!found[1]||!found[2]||!found[3]||!found[5]||!found[6]||!doc.getElementById('close'))return;
  var sections=[],jump=doc.createElement('div'),search=doc.createElement('input');
  jump.id='lhMenuNavigation';
  jump.setAttribute('role','navigation');
@@ -63,6 +65,15 @@
   links.appendChild(link);
   sections.push({group:group,heading:heading,link:link});
  }
+ // Advanced users can still reveal the legacy full menu without sacrificing
+ // the simpler one-category default on first use.
+ var allLink=doc.createElement('button');
+ allLink.id='lhJump-all';
+ allLink.type='button';
+ allLink.textContent='All';
+ allLink.setAttribute('aria-label','Show all menu categories');
+ allLink.setAttribute('aria-pressed','false');
+ links.appendChild(allLink);
  var close=doc.getElementById('close'),firstTitle=null;
  for(i=0;i<nodes.length;i++){
   node=nodes[i];
@@ -71,7 +82,7 @@
   if(at>=0)section=at;
   // Replace redundant monolithic menu headings with meaningful sections.
   if((node.tagName==='H3'&&section===0&&!firstTitle)||
-     (node.tagName==='H4'&&(section===4||section===5))){
+     (node.tagName==='H4'&&(section===6||section===3))){
    if(node.tagName==='H3')firstTitle=node;
    panel.removeChild(node);
    continue;
@@ -98,56 +109,102 @@
  relocate('legacyExport',0);
  relocate('checkerUnderlays',2);
  relocate('snap',2);
+ relocate('zendoToggle',4);
+ relocate('helpToggle',7);
+ // The geometry instructions are reference material, not additional toys.
+ var toyChildren=[],tc;
+ for(tc=1;tc<sections[3].group.children.length;tc++)
+  toyChildren.push(sections[3].group.children[tc]);
+ for(tc=0;tc<toyChildren.length;tc++){
+  var copy=toyChildren[tc].textContent||'';
+  if(/^Geometry:|^On desktop,/.test(copy))
+   sections[7].group.appendChild(toyChildren[tc]);
+ }
+ // Rule cards can be opened directly without navigating the stone tray.
+ // All handlers remain owned by the original Zendo module.
+ if(doc.getElementById('zendoRulesToggle')){
+  var showRules=doc.createElement('button');
+  showRules.id='lhOpenZendoRules';
+  showRules.type='button';
+  showRules.textContent='Show Zendo rule cards';
+  showRules.onclick=function(){
+   var layer=doc.getElementById('zendoLayer'),
+       toggle=doc.getElementById('zendoToggle'),
+       trigger=doc.getElementById('zendoRulesToggle');
+   if(layer&&layer.style.display==='none'&&toggle&&toggle.click)toggle.click();
+   if(trigger&&trigger.click)trigger.click();
+   if(close&&close.click)close.click();
+  };
+  sections[4].group.appendChild(showRules);
+ }
  var footer=doc.createElement('div');
  footer.id='lhMenuFooter';
  footer.appendChild(close);
  panel.appendChild(footer);
- function toggleHidden(element,hidden){
-  var token='lhSearchHidden',current=' '+(element.className||'')+' ';
+ function toggleClass(element,token,enabled){
+  var current=' '+(element.className||'')+' ';
   current=current.replace(new RegExp(' '+token+' ','g'),' ');
-  element.className=current.replace(/^\s+|\s+$/g,'')+(hidden?' '+token:'');
+  element.className=current.replace(/^\s+|\s+$/g,'')+(enabled?' '+token:'');
  }
- function resetSearch(){
-  search.value='';
-  filter('');
+ function toggleHidden(element,hidden){
+  toggleClass(element,'lhSearchHidden',hidden);
  }
+ // Only one category should occupy the small iPad menu at a time. Search
+ // temporarily spans all categories, then returns to the selected category.
+ var activeIndex=0,sectionPref='dilapidated-menu-section-v1';
+ try{
+  var stored=root.localStorage.getItem(sectionPref);
+  if(stored==='all')activeIndex=sections.length;
+  else for(i=0;i<definitions.length;i++)
+   if(stored===definitions[i][0]){activeIndex=i;break;}
+ }catch(ignore){}
+ var searchStatus=doc.createElement('div');
+ searchStatus.id='lhMenuSearchStatus';
+ searchStatus.setAttribute('role','status');
+ searchStatus.setAttribute('aria-live','polite');
+ jump.appendChild(searchStatus);
  function filter(query){
   query=(query||'').toLowerCase().replace(/^\s+|\s+$/g,'');
+  var searching=!!query,total=0;
   for(var j=0;j<sections.length;j++){
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
    for(var k=1;k<items.length;k++){
     var item=items[k],label=(item.textContent||'')+' '+(item.getAttribute('aria-label')||'');
-    // Language switching preserves the original English command wording so
-    // a familiar command can still be found in either language.
+    // A translated command remains findable by its familiar English name.
     label+=' '+(item.getAttribute('data-lh-original')||'');
     var originalNodes=item.querySelectorAll?item.querySelectorAll('[data-lh-original]'):[];
     for(var n=0;n<originalNodes.length;n++)
      label+=' '+originalNodes[n].getAttribute('data-lh-original');
-    // Search the actual menu copy; preserve handlers and original visibility.
-    var visible=!query||label.toLowerCase().indexOf(query)>=0;
-    toggleHidden(item,!visible);
-    if(visible)shown++;
+    var match=!searching||label.toLowerCase().indexOf(query)>=0;
+    toggleHidden(item,!match);
+    if(match)shown++;
    }
-   toggleHidden(sectionNode,!!query&&!shown);
+   total+=searching?shown:0;
+   var visible=searching?shown>0:j===activeIndex||activeIndex===sections.length;
+   toggleClass(sectionNode,'lhActiveSection',!searching&&visible);
+   toggleClass(sectionNode,'lhSearchResult',searching&&shown>0);
+   sectionNode.setAttribute('aria-hidden',visible?'false':'true');
+   sections[j].link.setAttribute('aria-pressed',!searching&&j===activeIndex?'true':'false');
   }
+  allLink.setAttribute('aria-pressed',!searching&&activeIndex===sections.length?'true':'false');
+  searchStatus.textContent=searching?
+   (total?total+' matching menu commands':'No commands match your search'):'';
   panel.scrollTop=0;
  }
  function select(j){
-  if(search.value)resetSearch();
-  for(var k=0;k<sections.length;k++)
-   sections[k].link.setAttribute('aria-pressed',k===j?'true':'false');
-  var box=sections[j].group.getBoundingClientRect(),
-      panelBox=panel.getBoundingClientRect(),
-      navBox=jump.getBoundingClientRect();
-  panel.scrollTop=Math.max(0,panel.scrollTop+box.top-panelBox.top-navBox.height-5);
+  activeIndex=j;
+  try{root.localStorage.setItem(sectionPref,j===sections.length?'all':definitions[j][0]);}catch(ignore){}
+  search.value='';
+  filter('');
  }
  for(i=0;i<sections.length;i++){
   (function(index){sections[index].link.onclick=function(){select(index);};})(i);
  }
+ allLink.onclick=function(){select(sections.length);};
  search.oninput=function(){filter(search.value);};
- // An actual menu click reopens the menu at its index; no stale deep scroll.
+ // Reopening preserves the chosen category but always starts at its top.
  menu.addEventListener('click',function(){
-  if(panel.style.display==='block'&&!search.value)panel.scrollTop=0;
+  if(panel.style.display==='block')panel.scrollTop=0;
  },false);
  // Board shortcuts already ignore editable inputs and selects. Do not
  // intercept keyboard events from menu buttons: a focused Add button must
@@ -155,5 +212,5 @@
  panel.setAttribute('role','dialog');
  panel.setAttribute('aria-label','Dilapidated Lighthouse menu');
  panel.setAttribute('data-lh-nav','ready');
- sections[0].link.setAttribute('aria-pressed','true');
+ filter('');
 })(window,document);
