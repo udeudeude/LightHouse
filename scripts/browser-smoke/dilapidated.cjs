@@ -1882,6 +1882,70 @@ async function run(name,engine,origin){
     if(Object.values(concealedMarkers).some(value=>!value))
       throw Error('Chromium/WebKit Remote hidden-piece pixel privacy: '+
         JSON.stringify(concealedMarkers));
+    // Source-accurate cross-version light frames: modern Lighthouse sends a
+    // per-piece intensity map even during one-shot effects with no activeToys.
+    // Verify actual WebKit/Chromium pixels, winner-burst geometry, visibility
+    // privacy, invalid-frame rollback, and no authoritative board mutation.
+    const modernRemoteLights=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),g=canvas.getContext('2d'),
+        ppm=board.dimensions().pixelsPerMm,
+        prior=board.exportState(),ids=['modern-left','modern-right'],
+        p1={x:Math.floor(canvas.width*.26),y:Math.floor(canvas.height*.53)},
+        p2={x:Math.floor(canvas.width*.73),y:Math.floor(canvas.height*.53)},
+        burst={x:Math.floor(canvas.width*.24),y:Math.floor(canvas.height*.21)};
+      const make=(id,p)=>({id,size:'large',kind:'block',pose:'upright',
+        illumination:'full',headingDegrees:0,
+        position:{xMm:p.x/ppm,yMm:p.y/ppm}});
+      const fixture={format:'lighthouse-board',version:4,title:'Modern light frame',
+        underlay:'none',tableData:{activeToys:[]},elements:[
+          make(ids[0],p1),make(ids[1],p2)],structures:[]};
+      if(!board.applyProposal(fixture,'seed'))return {seeded:false};
+      const unchanged=JSON.stringify(board.exportState());
+      const read=(x,y)=>g.getImageData(x,y,1,1).data[0];
+      const peak=(x,y)=>{let m=0;for(let j=-3;j<=3;j++)
+        for(let k=-3;k<=3;k++)
+         m=Math.max(m,read(Math.max(0,Math.min(canvas.width-1,x+j)),
+          Math.max(0,Math.min(canvas.height-1,y+k))));
+        return m;};
+      board.setRemotePaired(true,'display',false);
+      const old=read(p1.x,p1.y);
+      const frame={activeToys:[],effectOpacities:{
+        [ids[0]]:.05,[ids[1]]:.85},burstCenter:null,burstProgress:null};
+      const applied=board.applyRuntime(frame),
+        dark=read(p1.x,p1.y),bright=read(p2.x,p2.y);
+      const invalid=!board.applyRuntime({activeToys:[],
+        effectOpacities:{[ids[0]]:1.5}}) &&
+        read(p1.x,p1.y)===dark;
+      const radius=Math.sqrt(canvas.width*canvas.width+
+        canvas.height*canvas.height)*(.04+.05*.96);
+      const ringX=Math.round(burst.x+radius),ringY=burst.y;
+      const preRing=peak(ringX,ringY);
+      const burstApplied=board.applyRuntime({activeToys:[],effectOpacities:{},
+        burstCenter:{xMm:burst.x/ppm,yMm:burst.y/ppm},burstProgress:.05});
+      const litRing=peak(ringX,ringY);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:false});
+      const hiddenRing=peak(ringX,ringY);
+      board.applyControlCommand({command:'setDisplayShapesVisible',visible:true});
+      const restoredRing=peak(ringX,ringY);
+      board.applyRuntime({activeToys:[],effectOpacities:{},
+        burstCenter:null,burstProgress:null});
+      const clearedRing=peak(ringX,ringY),
+        restoredLight=read(p1.x,p1.y);
+      const noMutation=JSON.stringify(board.exportState())===unchanged;
+      board.setRemotePaired(false);
+      const restored=board.applyProposal(prior,'seed');
+      return {seeded:true,applied,oldBright:old>180,
+        dimmed:dark<38,retainedBright:bright>160,
+        invalid,burstApplied,burstVisible:litRing>preRing+25,
+        burstConcealed:hiddenRing<12,
+        burstRestored:restoredRing>hiddenRing+25,
+        burstCleared:clearedRing<12,lightsCleared:restoredLight>180,
+        noMutation,restored};
+    });
+    if(Object.values(modernRemoteLights).some(value=>!value))
+      throw Error('Chromium/WebKit modern Remote light frames: '+
+        JSON.stringify(modernRemoteLights));
     // Real engine integration: an authoritative seed during a drag must
     // invalidate the old pointer, and locked Remote input must include Snap.
     const staleGestureBoundary=await page.evaluate(()=>{
