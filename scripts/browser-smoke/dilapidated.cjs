@@ -2407,7 +2407,7 @@ async function run(name,engine,origin){
           // Sample away from joins and diameter crossings.
           const scale=127*ppm/141.2275;
           const map=(x,y)=>[cx+(x-147.6495)*scale,cy+(y-146.4045)*scale];
-          const outer=map((192.044+104.76)/2,(280.474+280.964)/2);
+          const outer=map(32.930+(103.256-32.930)*.75,64.032+(12.333-64.032)*.75);
           const inner=map((123.665+170.458)/2,(74.585+74.203)/2);
           result.wheel=scan(inner[0],inner[1])>scan(outer[0],outer[1])+12;
         }
