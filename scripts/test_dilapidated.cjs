@@ -2230,6 +2230,49 @@ assert.equal(remoteBoard.remoteRuntimeState().burstProgress,null);
 assert.equal(Object.keys(remoteBoard.remoteRuntimeState().effectOpacities).length,0);
 assert.equal(JSON.stringify(exported()),beforeRemoteToy,
  'incoming modern toy effects must never mutate board storage');
+// Modern Ghost Paths are sent as a map of element IDs to PhysicalPoints,
+// separately enabled by ghostTrailActive (not by the activeToys list).
+const modernTrailFrame={activeToys:[],ghostTrailActive:true,ghostTrails:{
+ [modernLightId]:[{xMm:-20,yMm:0},{xMm:-10,yMm:0},{xMm:0,yMm:0}]}};
+assert.equal(remoteBoard.applyRuntime(modernTrailFrame),true);
+assert.equal(remoteBoard.remoteRuntimeState().ghostPathsActive,true);
+assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,3);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:true,
+ ghostTrails:{[modernLightId]:[{xMm:0,yMm:0},{xMm:Infinity,yMm:0}]}}),false);
+assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,3,
+ 'a corrupt modern trail cannot replace the last valid projection');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:false,
+ ghostTrails:{}}),true);
+assert.equal(remoteBoard.remoteRuntimeState().ghostPathsActive,false);
+// Modern transient Event Zone has no persistent activeToys entry either.
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ eventZoneCenter:{xMm:60,yMm:75},eventZoneRadiusMm:14,
+ eventZoneProgress:.65,eventZoneDismiss:.2}),true);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone.radiusMm,14);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone.dismiss,.2);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ eventZoneCenter:{xMm:60,yMm:75},eventZoneRadiusMm:-1,
+ eventZoneProgress:.65,eventZoneDismiss:.2}),false);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone.radiusMm,14);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ eventZoneCenter:null,eventZoneRadiusMm:null,eventZoneProgress:null,
+ eventZoneDismiss:0}),true);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone,null);
+// The modern Controller sends a continuously advancing toyClock. Preserve
+// its absolute phase across reconnects rather than restarting animations.
+assert.equal(remoteBoard.applyRuntime({activeToys:['triangleBounce','squareChase'],
+ toyClock:17.25}),true);
+assert.equal(remoteBoard.remoteRuntimeState().toyClock,17.25);
+assert.equal(remoteBoard.applyRuntime({activeToys:['triangleBounce','squareChase'],
+ toyClock:17.5}),true);
+assert.equal(remoteBoard.remoteRuntimeState().toyClock,17.5);
+assert.equal(remoteBoard.applyRuntime({activeToys:['triangleBounce'],
+ toyClock:Infinity}),false);
+assert.equal(remoteBoard.remoteRuntimeState().toyClock,17.5);
+assert.equal(remoteBoard.applyRuntime({activeToys:[]}),true);
+assert.equal(JSON.stringify(exported()),beforeRemoteToy,
+ 'modern traces, zones and synchronized animations must not mutate the board');
+
 assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
  lotteryChoiceId:rippleId,lotteryWinnerAge:null}),true);
 assert.equal(remoteBoard.remoteRuntimeState().lotteryChoiceId,rippleId);
