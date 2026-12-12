@@ -176,6 +176,53 @@ async function run(name,engine,origin){
     if(!/Add to Home Screen/.test(await page.locator('#displayGuideStatus').innerText()))
       throw Error('iPad full-screen installation help is missing');
     await page.locator('#lhJump-file').click();
+    // File restoration must work on real Chromium and WebKit, including the
+    // mobile-width chooser, a conflicting name and a fresh named board.
+    const archiveVisibility=await page.locator('#namedArchiveFile').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {width:r.width,height:r.height,input:el.type};
+    });
+    if(archiveVisibility.input!=='file'||archiveVisibility.height<40||
+      archiveVisibility.width>320)
+      throw Error('Named-board archive chooser is not reachable on narrow screens: '+
+        JSON.stringify(archiveVisibility));
+    const archiveBrowser=await page.evaluate(()=>{
+      const key='dilapidated-named-boards-v1';
+      const before=localStorage.getItem(key);
+      const board=(title)=>JSON.stringify({shapes:[],ppm:4,grid:'none',
+        ox:0,oy:0,snap:false,title,tableData:{}});
+      const original=board('Original'),newer=board('Other');
+      localStorage.setItem(key,JSON.stringify({Existing:original}));
+      window.__archiveSmoke={before,original,newer};
+      return {original,newer};
+    });
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    await page.locator('#namedArchiveFile').setInputFiles({
+      name:'portable-saved-boards.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({
+        Existing:archiveBrowser.newer,NewBoard:archiveBrowser.original
+      }))
+    });
+    await page.waitForFunction(()=>
+      /Imported 2 saved boards/.test(document.getElementById('namedStatus').textContent));
+    const archiveResult=await page.evaluate(()=>{
+      const entries=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
+      const saved=window.__archiveSmoke;
+      const result={
+        preserved:entries.Existing===saved.original,
+        conflictRenamed:entries['Existing (imported 2)']===saved.newer,
+        imported:entries.NewBoard===saved.original,
+        listed:document.getElementById('namedPicker').innerHTML.includes('NewBoard')
+      };
+      if(saved.before===null)localStorage.removeItem('dilapidated-named-boards-v1');
+      else localStorage.setItem('dilapidated-named-boards-v1',saved.before);
+      delete window.__archiveSmoke;
+      return result;
+    });
+    if(Object.values(archiveResult).some(value=>!value))
+      throw Error('Real-browser named archive import lost saved data: '+
+        JSON.stringify(archiveResult));
+
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
     const remoteSmoke=await page.evaluate(()=>{
