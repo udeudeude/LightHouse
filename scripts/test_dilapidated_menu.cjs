@@ -32,7 +32,7 @@ class Element {
   if(this.id==='panel')return {top:50,bottom:490,height:440};
   if(this.id==='lhMenuNavigation')return {top:50,bottom:145,height:95};
   const match=/^lhMenuSection-(.+)$/.exec(this.id);
-  if(match){const ids=['file','edit','boards','display','remote','toys'];
+  if(match){const ids=['file','edit','boards','toys','zendo','display','remote','instructions'];
    return {top:170+ids.indexOf(match[1])*250-this.panel().scrollTop,
     bottom:500+ids.indexOf(match[1])*250-this.panel().scrollTop};}
   return {top:0,bottom:0,height:0};
@@ -77,6 +77,7 @@ function build(){
  toggle.onclick=originalClick;
  panel.appendChild(toggle);
  panel.appendChild(el('button','lightLottery','Light Lottery'));
+ panel.appendChild(el('button','zendoToggle','Zendo Stones: show'));
  panel.appendChild(el('button','close','Close'));
  const document={
   getElementById(id){return id==='menu'?menu:id==='panel'?panel:panel.querySelector('#'+id);},
@@ -96,6 +97,8 @@ function build(){
  assert.equal(panel.querySelector('#lhMenuSection-file').querySelector('#importFile').id,'importFile');
  assert.equal(panel.querySelector('#lhMenuSection-boards').querySelector('#snap').id,'snap');
  assert.equal(panel.querySelector('#lhMenuSection-boards').querySelector('#checkerUnderlays').id,'checkerUnderlays');
+ assert.equal(panel.querySelector('#lhMenuSection-zendo').querySelector('#zendoToggle').id,'zendoToggle');
+ assert.equal(panel.querySelector('#lhMenuSection-instructions').querySelector('#helpToggle').id,'helpToggle');
  assert.equal(toggle.onclick,originalClick,'original UI callback must survive reparenting');
  assert.equal(panel.querySelector('#lhMenuFooter').querySelector('#close').id,'close');
  const search=panel.querySelector('#lhMenuSearch');
@@ -135,6 +138,8 @@ function build(){
  panel.querySelector('#lhJump-all').onclick();
  assert.match(toys.className,/lhActiveSection/,
   'All-controls mode must reveal Toys and File concurrently');
+ assert.match(panel.querySelector('#lhMenuSection-zendo').className,/lhActiveSection/);
+ assert.match(panel.querySelector('#lhMenuSection-instructions').className,/lhActiveSection/);
  assert.match(file.className,/lhActiveSection/);
  assert.equal(panel.querySelector('#lhJump-all').getAttribute('aria-pressed'),'true');
  // A menu button may retain focus after adding a piece. The board-level
