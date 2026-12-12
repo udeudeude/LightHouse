@@ -1216,6 +1216,42 @@ async function run(name,engine,origin){
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
     await page.locator('#stopLottery').click();
+    // Real Chromium/WebKit Canvas pixels, keyboard limits and mouse drag
+    // exercise the same needle geometry and persisted numeric controls.
+    await page.locator('#timerDialOpen').click();
+    if(!(await page.locator('#needleDialog').isVisible()))
+      throw Error('Turn Timer dial did not open above the board');
+    const timerNeedlePixels=await page.evaluate(()=>{
+      const canvas=document.getElementById('needleDialCanvas');
+      return Array.from(canvas.getContext('2d').getImageData(140,148,1,1).data);
+    });
+    if(timerNeedlePixels[0]<160||timerNeedlePixels[1]<130)
+      throw Error('Turn Timer needle was not actually painted: '+timerNeedlePixels);
+    await page.keyboard.press('Home');
+    if(Number(await page.locator('#timerSeconds').inputValue())!==300)
+      throw Error('Turn Timer keyboard upper duration did not reach 300 seconds');
+    await page.keyboard.press('End');
+    if(Number(await page.locator('#timerSeconds').inputValue())!==10)
+      throw Error('Turn Timer keyboard lower duration did not reach 10 seconds');
+    const timerDialBox=await page.locator('#needleDialCanvas').boundingBox();
+    await page.mouse.move(timerDialBox.x+62,timerDialBox.y+117);
+    await page.mouse.down();
+    await page.mouse.move(timerDialBox.x+140,timerDialBox.y+56,{steps:5});
+    await page.mouse.up();
+    const chosenTimer=Number(await page.locator('#timerSeconds').inputValue());
+    if(!(chosenTimer>19&&chosenTimer<155))
+      throw Error('Real dial drag did not change Turn Timer logarithmically: '+chosenTimer);
+    await page.locator('#needleDialClose').click();
+    if(await page.locator('#needleDialog').isVisible())
+      throw Error('Turn Timer dial must close without triggering Start');
+    await page.locator('#sweepDialOpen').click();
+    await page.keyboard.press('Home');
+    if(Number(await page.locator('#sweepSeconds').inputValue())!==60)
+      throw Error('Red Sweep dial did not reach the 60-second limit');
+    await page.keyboard.press('End');
+    if(Number(await page.locator('#sweepSeconds').inputValue())!==2)
+      throw Error('Red Sweep dial did not reach the two-second limit');
+    await page.locator('#needleDialClose').click();
     await page.locator('#timerSeconds').fill('10');
     await page.locator('#timerSeconds').dispatchEvent('change');
     await page.locator('#turnTimer').click();
