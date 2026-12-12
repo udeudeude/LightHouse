@@ -1229,6 +1229,9 @@ function startToyTicker(){
 // Modern Lighthouse persists continuous toy activation in tableData.activeToys.
 // Preserve unknown toy names and keep the seven visual clocks board-local.
 function persistContinuousToy(name,enabled){
+ // A Remote Display may animate local overlays, but its authoritative
+ // board document must never be modified by that purely visual action.
+ if(remotePaired)return;
  var prior=tableData.activeToys,items=[],seen=Object.create(null),i,value;
  if(Object.prototype.toString.call(prior)==='[object Array]')
   for(i=0;i<prior.length;i++){
