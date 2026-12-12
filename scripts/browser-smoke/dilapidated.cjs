@@ -144,7 +144,7 @@ async function run(name,engine,origin){
     // Real-browser navigation: one tap reaches commands formerly buried in
     // a long, unstructured menu; filtering never changes the board.
     const sections=await page.locator('#lhMenuNavigation .lhMenuLinks button').allTextContents();
-    if(sections.join('|')!=='File|Edit|Boards|Display|Remote|Toys')
+    if(sections.join('|')!=='File|Edit|Boards|Toys|Zendo|Display|Remote|Instructions|All')
       throw Error('Menu section index missing or in wrong order: '+sections.join('|'));
     if((await page.locator('#panel').getAttribute('data-lh-nav'))!=='ready')
       throw Error('Compact menu was not initialized');
@@ -200,6 +200,15 @@ async function run(name,engine,origin){
     await page.locator('#fullscreenGuide').click();
     if(!/Add to Home Screen/.test(await page.locator('#displayGuideStatus').innerText()))
       throw Error('iPad full-screen installation help is missing');
+    await page.locator('#lhJump-zendo').click();
+    if(!(await page.locator('#zendoToggle').isVisible())||
+      !(await page.locator('#lhOpenZendoRules').isVisible())||
+      (await page.locator('#diceToggle').isVisible()))
+      throw Error('Zendo must have its own accessible stones and rule controls');
+    await page.locator('#lhJump-instructions').click();
+    if(!(await page.locator('#helpToggle').isVisible())||
+      (await page.locator('#zendoToggle').isVisible()))
+      throw Error('Instructions must be distinct from the Zendo and Toys menus');
     await page.locator('#lhJump-file').click();
     // File restoration must work on real Chromium and WebKit, including the
     // mobile-width chooser, a conflicting name and a fresh named board.
