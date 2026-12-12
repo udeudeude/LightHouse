@@ -233,6 +233,10 @@ async function run(name,engine,origin){
     // Reload must retain the imported library, not merely update a picker in
     // memory. Verify the real select control and restore the prior test data.
     await page.reload({waitUntil:'load'});
+    // Restore the open narrow-screen File menu for the subsequent visual,
+    // keyboard and panel-geometry acceptance steps.
+    await page.locator('#menu').click();
+    await page.locator('#lhJump-file').click();
     const archivedAfterReload=await page.evaluate(()=>{
       const stored=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
       document.getElementById('namedRefresh').click();
