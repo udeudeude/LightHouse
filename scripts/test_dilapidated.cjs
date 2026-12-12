@@ -1152,6 +1152,91 @@ click('undo');
 assert.equal(exported().title,preZendo.title,
   'Undo should restore the board before importing Zendo stones');
 assert.ok(html.includes('src="zendo-stones.js"'));
+
+ // Modern Zendo's three modes are functional piece-cycle rules, not merely
+ // labels on the secret-rule picker. Exercise real canvas double taps.
+ function importZendoCycleFixture(mode){
+   const source=JSON.parse(JSON.stringify(preZendo));
+   source.title='Zendo '+mode+' cycle acceptance';
+   source.underlay='none';
+   source.elements=[];source.structures=[];
+   source.tableData={zendoPieceMode:mode,zendoRuleIndex:-1,
+     zendoRuleVisible:false,zendoDifficulties:['easy'],activeToys:[]};
+   prompts.push(JSON.stringify(source));click('import');
+   assert.equal(exported().tableData.zendoPieceMode,mode);
+   click('add');
+   return board().shapes[0];
+ }
+ function doubleTapZendoElement(){
+   const state=board(),a=state.shapes[0];
+   assert.ok(a,'cycle expects one live piece');
+   const x=canvas.width/2+state.ox+a.x*state.ppm,
+     y=canvas.height/2+state.oy+a.y*state.ppm;
+   for(let i=0;i<2;i++){
+     canvas.onmousedown({clientX:x,clientY:y,shiftKey:false});
+     window.onmouseup({clientX:x,clientY:y});
+     advanceToys(80);
+   }
+   advanceToys(500);
+ }
+ for(const scenario of [
+   {mode:'zendo20',initial:1,cycles:[
+     ['wedge',1],['block',1],[null,null]]},
+   {mode:'both',initial:0,cycles:[
+     ['pyramid',1],['pyramid',2],['wedge',1],
+     ['block',1],[null,null]]},
+   {mode:'classic',initial:0,cycles:[
+     ['pyramid',1],['pyramid',2],[null,null]]}
+ ]){
+   const added=importZendoCycleFixture(scenario.mode);
+   assert.equal(added.kind,'pyramid');
+   assert.equal(added.size,scenario.initial,
+     scenario.mode+' newly added pyramid must match modern CreateAt');
+   for(const [kind,size] of scenario.cycles){
+     doubleTapZendoElement();
+     const state=board();
+     if(kind===null)assert.equal(state.shapes.length,0,
+       scenario.mode+' final double tap must remove the piece');
+     else{
+       assert.equal(state.shapes[0].kind,kind,scenario.mode+' piece kind');
+       assert.equal(state.shapes[0].size,size,scenario.mode+' piece size');
+       assert.equal(state.shapes[0].flat,false,
+         scenario.mode+' replacement must be upright');
+       if(kind==='wedge')assert.equal(state.shapes[0].face,'triangle');
+     }
+     assert.equal(exported().tableData.zendoPieceMode,scenario.mode,
+       'piece cycling must not change the Zendo mode');
+   }
+   click('undo');
+   assert.equal(board().shapes[0].kind,scenario.cycles.at(-2)[0],
+     'one Undo must restore the final replaced piece');
+ }
+ // Modern Zendo Off resets rule/mode/filter/overlay but deliberately keeps
+ // existing marking stones and unrelated toys. The entire change is undoable.
+ const zendoOffFixture=JSON.parse(JSON.stringify(preZendo));
+ zendoOffFixture.tableData={
+   zendo:modernZendo,zendoVisible:true,
+   activeToys:['zendoStones','ghostPaths'],zendoPieceMode:'both',
+   zendoRuleIndex:23,zendoRuleVisible:true,
+   zendoDifficulties:['easy','hard']};
+ prompts.push(JSON.stringify(zendoOffFixture));click('import');
+ click('zendoOff');
+ const afterZendoOff=exported().tableData;
+ assert.equal(afterZendoOff.zendoVisible,false);
+ assert.deepEqual(afterZendoOff.activeToys,['ghostPaths']);
+ assert.equal(afterZendoOff.zendoPieceMode,'classic');
+ assert.equal(afterZendoOff.zendoRuleIndex,-1);
+ assert.equal(afterZendoOff.zendoRuleVisible,false);
+ assert.deepEqual(afterZendoOff.zendoDifficulties,['easy']);
+ assert.deepEqual(afterZendoOff.zendo,modernZendo,
+   'Zendo Off must retain the marking-stone snapshot');
+ click('undo');
+ assert.equal(exported().tableData.zendoPieceMode,'both');
+ assert.equal(exported().tableData.zendoRuleIndex,23);
+ assert.equal(exported().tableData.zendoVisible,true);
+ prompts.push(JSON.stringify(preZendo));click('import');
+ console.log('Dilapidated Zendo: all three modern piece cycles, one-step Undo, secret-rule reset and stone preservation passed.');
+
 // Calibration is device-scoped rather than overwritten by legacy board backups.
 // Changing the display's pixels/mm must never mutate the portable board.
 const physicalBeforeCalibration=exported().elements.map(element=>({
