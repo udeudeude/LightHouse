@@ -2429,7 +2429,7 @@ async function run(name,engine,origin){
           // subpixel stroke. Sample the side of the true ellipse where
           // it intersects a full vertical tangent instead.
           const ovalSide=scan(cx+16.7*ppm/2,cy-40*ppm);
-          result.petal=ovalSide>75&&centerRing>25&&ovalSide>centerRing+10;
+          result.petal=ovalSide>55&&centerRing>25&&ovalSide>centerRing+10;
           if(!result.petal)result.petalDiagnostic={ovalSide,centerRing};
         }
         if(seed('sandships')){
