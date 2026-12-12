@@ -10,9 +10,11 @@
   ['file','File','Boards and files'],
   ['edit','Edit','Pyramids and structures'],
   ['boards','Boards','Game boards and grids'],
+  ['toys','Toys','Interactive toys'],
+  ['zendo','Zendo','Zendo stones and secret rule cards'],
   ['display','Display','Calibration and display'],
   ['remote','Remote','Remote table'],
-  ['toys','Toys','Interactive toys and Zendo']
+  ['instructions','Instructions','Help and reference']
  ],nodes=[],i,node,section=0,found={};
  function containsId(element,id){
   return element.id===id||!!(element.querySelector&&element.querySelector('#'+id));
@@ -21,15 +23,15 @@
   var title=element.tagName==='H4'?(element.textContent||''):'';
   if(element.id==='size')return 1;
   if(containsId(element,'grid'))return 2;
-  if(containsId(element,'ppm'))return 3;
-  if(/^Remote\b/.test(title))return 4;
-  if(/^Toys\b/.test(title))return 5;
+  if(containsId(element,'ppm'))return 5;
+  if(/^Remote\b/.test(title))return 6;
+  if(/^Toys\b/.test(title))return 3;
   return -1;
  }
  for(node=panel.firstChild;node;node=node.nextSibling){
   if(node.nodeType===1){nodes.push(node);var hit=boundary(node);if(hit>=0)found[hit]=true;}
  }
- if(!found[1]||!found[2]||!found[3]||!found[4]||!found[5]||!doc.getElementById('close'))return;
+ if(!found[1]||!found[2]||!found[3]||!found[5]||!found[6]||!doc.getElementById('close'))return;
  var sections=[],jump=doc.createElement('div'),search=doc.createElement('input');
  jump.id='lhMenuNavigation';
  jump.setAttribute('role','navigation');
@@ -80,7 +82,7 @@
   if(at>=0)section=at;
   // Replace redundant monolithic menu headings with meaningful sections.
   if((node.tagName==='H3'&&section===0&&!firstTitle)||
-     (node.tagName==='H4'&&(section===4||section===5))){
+     (node.tagName==='H4'&&(section===6||section===3))){
    if(node.tagName==='H3')firstTitle=node;
    panel.removeChild(node);
    continue;
@@ -107,6 +109,34 @@
  relocate('legacyExport',0);
  relocate('checkerUnderlays',2);
  relocate('snap',2);
+ relocate('zendoToggle',4);
+ relocate('helpToggle',7);
+ // The geometry instructions are reference material, not additional toys.
+ var toyChildren=[],tc;
+ for(tc=1;tc<sections[3].group.children.length;tc++)
+  toyChildren.push(sections[3].group.children[tc]);
+ for(tc=0;tc<toyChildren.length;tc++){
+  var copy=toyChildren[tc].textContent||'';
+  if(/^Geometry:|^On desktop,/.test(copy))
+   sections[7].group.appendChild(toyChildren[tc]);
+ }
+ // Rule cards can be opened directly without navigating the stone tray.
+ // All handlers remain owned by the original Zendo module.
+ if(doc.getElementById('zendoRulesToggle')){
+  var showRules=doc.createElement('button');
+  showRules.id='lhOpenZendoRules';
+  showRules.type='button';
+  showRules.textContent='Show Zendo rule cards';
+  showRules.onclick=function(){
+   var layer=doc.getElementById('zendoLayer'),
+       toggle=doc.getElementById('zendoToggle'),
+       trigger=doc.getElementById('zendoRulesToggle');
+   if(layer&&layer.style.display==='none'&&toggle&&toggle.click)toggle.click();
+   if(trigger&&trigger.click)trigger.click();
+   if(close&&close.click)close.click();
+  };
+  sections[4].group.appendChild(showRules);
+ }
  var footer=doc.createElement('div');
  footer.id='lhMenuFooter';
  footer.appendChild(close);
