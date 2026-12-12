@@ -196,7 +196,7 @@ async function run(name,engine,origin){
       window.__archiveSmoke={before,original,newer};
       return {original,newer};
     });
-    await page.evaluate(()=>{window.confirm=()=>true;});
+    await page.evaluate(()=>{window.__archiveOriginalConfirm=window.confirm;window.confirm=()=>true;});
     await page.locator('#namedArchiveFile').setInputFiles({
       name:'portable-saved-boards.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify({
@@ -217,6 +217,8 @@ async function run(name,engine,origin){
       if(saved.before===null)localStorage.removeItem('dilapidated-named-boards-v1');
       else localStorage.setItem('dilapidated-named-boards-v1',saved.before);
       delete window.__archiveSmoke;
+      window.confirm=window.__archiveOriginalConfirm;
+      delete window.__archiveOriginalConfirm;
       return result;
     });
     if(Object.values(archiveResult).some(value=>!value))
