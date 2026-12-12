@@ -259,7 +259,7 @@ function drawGhostPaths(cx,cy,trails){
  if(!trails)return;
  var id,points,i,p;
  g.save();g.strokeStyle='rgba(255,255,255,.26)';
- g.fillStyle='rgba(255,255,255,.26)';g.lineWidth=1.25;g.lineCap='round';
+ g.lineWidth=1.25;g.lineCap='round';
  for(id in trails)if(Object.prototype.hasOwnProperty.call(trails,id)){
   // A board replacement can invalidate a packet before the next relay
   // frame arrives. Never draw historical coordinates of a deleted piece.
@@ -269,7 +269,7 @@ function drawGhostPaths(cx,cy,trails){
   for(i=1;i<points.length;i++)g.lineTo(cx+points[i].xMm*ppm,cy+points[i].yMm*ppm);
   g.stroke();
   for(i=0;i<points.length;i+=5){
-   p=points[i];g.beginPath();g.arc(cx+p.xMm*ppm,cy+p.yMm*ppm,1.6,0,Math.PI*2);g.fill();
+   p=points[i];g.beginPath();g.arc(cx+p.xMm*ppm,cy+p.yMm*ppm,1.6,0,Math.PI*2);g.stroke();
   }
  }
  g.restore();
@@ -337,7 +337,8 @@ function drawEventZone(frame,isRemote){
  if(!frame)return;
  var x=frame.center.xMm*ppm,y=frame.center.yMm*ppm;
  var fade=Math.max(0,Math.min(1,frame.dismiss));
- var strength=(isRemote ? .65 : 1)*(1-fade);
+ // Modern ToyOverlayPainter uses the same opacity on Controller and Display.
+ var strength=1-fade;
  var radius=frame.radiusMm*ppm*(1-fade*.18),angle,i,inner,outer;
  g.save();g.beginPath();g.arc(x,y,radius,0,Math.PI*2);
  g.fillStyle='rgba(255,255,255,'+(.08*strength)+')';g.fill();
