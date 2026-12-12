@@ -2973,6 +2973,7 @@ bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible(
  for(var j=0;j<toys.length;j++)if(toys[j]!=='zendoStones')next.push(toys[j]);
  if(!zendoVisible()&&meta.zendoPieceMode!=='zendo20'&&meta.zendoPieceMode!=='both'&&meta.zendoRuleIndex===-1&&meta.zendoRuleVisible!==true&&JSON.stringify(meta.zendoDifficulties||['easy'])==='["easy"]')return;
  checkpoint();meta.zendoVisible=false;meta.activeToys=next;meta.zendoPieceMode='classic';meta.zendoRuleIndex=-1;meta.zendoRuleVisible=false;meta.zendoDifficulties=['easy'];
+ if(window.DilapidatedZendoRules&&window.DilapidatedZendoRules.close)window.DilapidatedZendoRules.close();
  });bind('lightLottery',function(){toyPotato=null;if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now,started:now,end:now+120+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
 bind('stopLottery',function(){toyLottery=null;if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
 bind('hotPotato',function(){if(!startHotPotato())alert('Add a piece before starting Hot Potato.');});
