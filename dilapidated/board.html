@@ -3184,10 +3184,10 @@ needleCanvas.onmousedown=function(e){
  if(toyNow()-needleLastTouch<700)return;
  needleBegin(e.clientX,e.clientY);if(e.preventDefault)e.preventDefault();
 };
-document.addEventListener('mousemove',function(e){
+window.addEventListener('mousemove',function(e){
  if(needleDragging&&needleTouchId===null)needleMoveClient(e.clientX,e.clientY);
 },false);
-document.addEventListener('mouseup',function(){if(needleTouchId===null)needleStopDrag();},false);
+window.addEventListener('mouseup',function(){if(needleTouchId===null)needleStopDrag();},false);
 needleCanvas.ontouchstart=function(e){
  if(!e.touches||e.touches.length!==1){needleStopDrag();return;}
  needleLastTouch=toyNow();needleTouchId=e.touches[0].identifier;
