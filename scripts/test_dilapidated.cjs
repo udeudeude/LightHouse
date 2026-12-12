@@ -1231,6 +1231,7 @@ assert.ok(Math.abs(exported().elements[0].headingDegrees-snapPiece.angle)<1e-8,
 canvas.onmousedown({clientX:px,clientY:py,shiftKey:false});
 window.onmouseup({clientX:px,clientY:py});
 click('rotateMode');
+const rotateOnlyBefore=exported().elements[0].position;
 events.touchstart({preventDefault(){},touches:[
   {clientX:px,clientY:py},{clientX:px+30,clientY:py}],changedTouches:[]});
 events.touchmove({preventDefault(){},touches:[
@@ -1240,6 +1241,10 @@ events.touchend({preventDefault(){},touches:[],
 snapped=exported().elements[0].headingDegrees;
 assert.ok(Math.abs(snapped/30-Math.round(snapped/30))<1e-8,
   'two-finger rotation must snap at gesture completion');
+const rotateOnlyAfter=exported().elements[0].position;
+assert.ok(Math.abs(rotateOnlyAfter.xMm-rotateOnlyBefore.xMm)<.001&&
+  Math.abs(rotateOnlyAfter.yMm-rotateOnlyBefore.yMm)<.001,
+  'rotate-only option cannot silently translate a piece');
 // Modern Lighthouse can translate and rotate a selected piece simultaneously
 // using two fingers. This mode must preserve grouped transforms, snapping and undo.
 ui.grid.value='none';ui.grid.onchange();
