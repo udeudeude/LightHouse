@@ -40,7 +40,7 @@
   node('zendoRuleNext').disabled=eligibleCount===0;
   // A stored rule outside the active filters must not be exposed on import.
   var card=compatible(index)?rules[index]:null;
-  node('zendoRuleText').textContent=card&&visible?card.text:
+  node('zendoRuleText').textContent=card&&visible&&allowed?card.text:
     card?'Secret rule hidden.':'Choose a rule.';
   node('zendoRuleReveal').disabled=!card;
   node('zendoRuleReveal').textContent=visible?'Hide secret rule':'Reveal secret rule';
