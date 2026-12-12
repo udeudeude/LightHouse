@@ -1241,6 +1241,12 @@ async function run(name,engine,origin){
     const chosenTimer=Number(await page.locator('#timerSeconds').inputValue());
     if(!(chosenTimer>19&&chosenTimer<155))
       throw Error('Real dial drag did not change Turn Timer logarithmically: '+chosenTimer);
+    // Native touchscreen dispatch tests the fallback used by iOS 9,
+    // rather than relying solely on synthesized mouse or PointerEvent.
+    await page.touchscreen.tap(timerDialBox.x+217,timerDialBox.y+117);
+    const touchedTimer=Number(await page.locator('#timerSeconds').inputValue());
+    if(!(touchedTimer>=19&&touchedTimer<=20))
+      throw Error('Real touch did not reach the short end of the timer arc: '+touchedTimer);
     await page.locator('#needleDialClose').click();
     if(await page.locator('#needleDialog').isVisible())
       throw Error('Turn Timer dial must close without triggering Start');
