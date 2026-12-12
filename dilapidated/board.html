@@ -1226,9 +1226,54 @@ function startToyTicker(){
  if(toyTicker!==null&&toyTickerStep!==step)stopToyTicker();
  if(toyTicker===null){toyTicker=setInterval(tickToys,step);toyTickerStep=step;}
 }
+// Modern Lighthouse persists continuous toy activation in tableData.activeToys.
+// Preserve unknown toy names and keep the seven visual clocks board-local.
+function persistContinuousToy(name,enabled){
+ var prior=tableData.activeToys,items=[],seen=Object.create(null),i,value;
+ if(Object.prototype.toString.call(prior)==='[object Array]')
+  for(i=0;i<prior.length;i++){
+   value=prior[i];if(typeof value!=='string'||value===name||seen[value])continue;
+   seen[value]=true;items.push(value);
+  }
+ if(enabled)items.push(name);
+ tableData.activeToys=items;
+}
+function restoreBoardToyRuntime(){
+ // Loading another board must cancel pending destructive and transient effects.
+ // Continuous lighting is restored from the same metadata as modern Lighthouse.
+ resetToys(true);
+ var active=tableData.activeToys,now=toyNow();
+ if(Object.prototype.toString.call(active)!=='[object Array]')active=[];
+ function activeToy(name){return active.indexOf(name)>=0;}
+ if(typeof tableData.turnTimerDurationSeconds==='number'&&
+    isFinite(tableData.turnTimerDurationSeconds)&&
+    tableData.turnTimerDurationSeconds>=10&&tableData.turnTimerDurationSeconds<=300)
+  toyTimerSeconds=tableData.turnTimerDurationSeconds;
+ if(typeof tableData.redSweepPeriodSeconds==='number'&&
+    isFinite(tableData.redSweepPeriodSeconds)&&
+    tableData.redSweepPeriodSeconds>=2&&tableData.redSweepPeriodSeconds<=60)
+  toySweepSeconds=tableData.redSweepPeriodSeconds;
+ E('timerSeconds').value=toyTimerSeconds;
+ E('sweepSeconds').value=toySweepSeconds;
+ // A paired Display follows the Controller's transient frames, not a
+ // competing local animation clock.
+ if(remotePaired&&remoteDisplayRole)return;
+ toySweepAt=activeToy('redSweep')?now:0;
+ toyBreathingAt=activeToy('breathing')?now:0;
+ toyNestCycleAt=activeToy('nestCycle')?now:0;
+ toyRadarAt=activeToy('radar')?now:0;
+ toyHeartbeatAt=activeToy('heartbeat')?now:0;
+ toyTriangleAt=activeToy('triangleBounce')?now:0;
+ toySquareAt=activeToy('squareChase')?now:0;
+ if(toyHeartbeatAt){
+  var chosen=randomToyPiece(null);toyHeartbeatOddId=chosen?chosen.id:null;
+ }
+ if(toySquareAt)toySquareSeed=Math.floor(Math.random()*2147483647);
+ if(hasToyAnimation())startToyTicker();
+}
 function saveToySettings(){try{localStorage.setItem('dilapidated-toy-settings-v1',JSON.stringify({timerSeconds:toyTimerSeconds,sweepSeconds:toySweepSeconds}));}catch(e){}}
 function refreshToys(){E('entropy').innerHTML='Entropy Delete: '+(toyEntropy?'on':'off');E('redSweep').innerHTML='Red Sweep: '+(toySweepAt?'on':'off');E('breathing').innerHTML='Breathing: '+(toyBreathingAt?'on':'off');E('nestCycle').innerHTML='Nest Cycle: '+(toyNestCycleAt?'on':'off');E('radar').innerHTML='Radar: '+(toyRadarAt?'on':'off');E('heartbeat').innerHTML='Heartbeat: '+(toyHeartbeatAt?'on':'off');E('triangleBounce').innerHTML='Triangle Bounce: '+(toyTriangleAt?'on':'off');E('squareChase').innerHTML='Square Chase: '+(toySquareAt?'on':'off');E('ghostPaths').innerHTML='Ghost Paths: '+(ghostPathsActive?'on':'off');E('eventZone').innerHTML='Random Event Zone'+(toyEventZone?' (restart)':'');E('constellation').innerHTML='Constellation Draw: '+(toyConstellationIds.length>=2?'on':'off');E('cornerRicochet').innerHTML='Corner Ricochet: '+(toyRicochets.length?'launch again':'launch');E('sideGuns').innerHTML='Side Guns: '+(gunActive?'reload five / unload':'load five rounds');E('gunLayer').style.display=gunActive?'block':'none';var status=[];if(toyLottery)status.push(toyLottery.finished?'Lottery: winner selected':'Lottery: choosing');if(toyPotato)status.push('Hot Potato: '+toyPotato.step+'/30 hops');if(toyTimer)status.push('Turn Timer: '+Math.max(0,Math.ceil((toyTimer.end-toyNow())/1000))+'s');if(toySweepAt)status.push('Red Sweep active');if(toyBreathingAt)status.push('Breathing active');if(toyNestCycleAt)status.push('Nest Cycle active');if(toyRadarAt)status.push('Radar active');if(toyHeartbeatAt)status.push('Heartbeat active');if(toyTriangleAt)status.push('Triangle Bounce active');if(toySquareAt)status.push('Square Chase active');if(ghostPathsActive)status.push('Ghost Paths active');if(remoteRuntime&&remoteRuntime.ghostPathsActive)status.push('Remote Ghost Paths');if(toyEventZone)status.push('Random Event Zone active');if(toyConstellationIds.length>=2)status.push('Constellation Draw active');if(toyRicochets.length)status.push('Corner Ricochet: '+toyRicochets.length+' moving');if(gunActive)status.push('Side Guns: '+gunAmmo.join('/')+' rounds');if(gunShots.length)status.push(gunShots.length+' gun projectiles');if(toyEntropy)status.push('Entropy Delete: every 30s');if(remoteRuntime&&remoteRuntime.turnTimerProgress!==null)status.push('Remote Turn Timer');if(remoteRuntime&&remoteRuntime.redSweepY!==null)status.push('Remote Red Sweep');if(remoteRuntime&&remoteRuntime.breathingActive)status.push('Remote Breathing');if(remoteRuntime&&remoteRuntime.nestCycleActive)status.push('Remote Nest Cycle');if(remoteRuntime&&remoteRuntime.radarActive)status.push('Remote Radar');if(remoteRuntime&&remoteRuntime.heartbeatActive)status.push('Remote Heartbeat');if(remoteRuntime&&remoteRuntime.triangleBounceActive)status.push('Remote Triangle Bounce');if(remoteRuntime&&remoteRuntime.squareChaseActive)status.push('Remote Square Chase');if(remoteRuntime&&remoteRuntime.eventZone)status.push('Remote Random Event Zone');if(remoteRuntime&&remoteRuntime.constellationIds.length>=2)status.push('Remote Constellation Draw');if(remoteRuntime&&remoteRuntime.sideGunsActive)status.push('Remote Side Guns: '+remoteRuntime.sideGunAmmo.join('/')+' rounds');if(remoteRuntime&&remoteRuntime.projectiles.length)status.push('Remote projectiles: '+remoteRuntime.projectiles.length);if(remoteRuntime&&remoteRuntime.lotteryActive)status.push(remoteRuntime.lotteryWinnerAge!==null?'Remote Lottery: winner selected':'Remote Lottery: choosing');if(remoteRuntime&&remoteRuntime.hotPotatoActive)status.push('Remote Hot Potato');E('toyStatus').innerHTML=status.length?status.join(' | '):'Toys inactive.';}
-function resetToys(){toyLottery=null;toyPotato=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;toyBreathingAt=0;toyNestCycleAt=0;toyRadarAt=0;toyRadarOffset=0;toyHeartbeatAt=0;toyHeartbeatOddId=null;toyTriangleAt=0;toySquareAt=0;toySquareSeed=0;toyEventZone=null;toyConstellationIds=[];toyRicochets=[];toyRicochetAt=0;gunActive=false;gunAmmo=[0,0,0,0];gunGesture=null;gunShots=[];gunImpacts=[];gunShotAt=0;stopToyTicker();if(hasToyAnimation())startToyTicker();refreshToys();notifyLocalToyRuntime();}
+function resetToys(quiet){toyLottery=null;toyPotato=null;toyEntropy=false;toyFade=null;toyTimer=null;toySweepAt=0;toyBreathingAt=0;toyNestCycleAt=0;toyRadarAt=0;toyRadarOffset=0;toyHeartbeatAt=0;toyHeartbeatOddId=null;toyTriangleAt=0;toySquareAt=0;toySquareSeed=0;toyEventZone=null;toyConstellationIds=[];toyRicochets=[];toyRicochetAt=0;gunActive=false;gunAmmo=[0,0,0,0];gunGesture=null;gunShots=[];gunImpacts=[];gunShotAt=0;stopToyTicker();if(hasToyAnimation())startToyTicker();refreshToys();if(!quiet)notifyLocalToyRuntime();}
 // Background tabs must not keep repainting, nor silently consume toy time.
 // Preserve relative deadlines across Safari page suspension and back-forward cache.
 function suspendToyAnimation(){
@@ -1594,7 +1639,7 @@ s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id
 if(typeof tableData.sharpTriangleTips==='boolean')sharpTriangleTips=tableData.sharpTriangleTips;
 else if(typeof tableData.roundedTriangleTips==='boolean')sharpTriangleTips=!tableData.roundedTriangleTips;
 E('sharpTips').textContent='Sharp triangle tips: '+(sharpTriangleTips?'on':'off');
-restoreGuns();
+restoreBoardToyRuntime();restoreGuns();
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
  // closes the previous board's double-tap window. Otherwise one new tap
  // can resize/delete an unrelated piece at the same screen position.
@@ -3022,14 +3067,14 @@ bind('stopPotato',function(){toyPotato=null;if(!hasToyAnimation())stopToyTicker(
 bind('entropy',function(){if(remotePaired){E('remoteStatus').textContent='Entropy Delete is disabled during Remote pairing.';return;}toyEntropy=!toyEntropy;toyEntropyAt=toyNow();toyFade=null;if(toyEntropy)startToyTicker();else if(!hasToyAnimation())stopToyTicker();});
 bind('turnTimer',function(){toyTimer={seconds:toyTimerSeconds,end:toyNow()+toyTimerSeconds*1000};startToyTicker();notifyLocalToyRuntime();});
 bind('stopTurnTimer',function(){toyTimer=null;if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
-bind('redSweep',function(){toySweepAt=toySweepAt?0:toyNow();if(toySweepAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
+bind('redSweep',function(){toySweepAt=toySweepAt?0:toyNow();persistContinuousToy('redSweep',!!toySweepAt);if(toySweepAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
 bind('breathing',function(){
- toyBreathingAt=toyBreathingAt?0:toyNow();
+ toyBreathingAt=toyBreathingAt?0:toyNow();persistContinuousToy('breathing',!!toyBreathingAt);
  if(toyBreathingAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
 bind('nestCycle',function(){
- toyNestCycleAt=toyNestCycleAt?0:toyNow();
+ toyNestCycleAt=toyNestCycleAt?0:toyNow();persistContinuousToy('nestCycle',!!toyNestCycleAt);
  if(toyNestCycleAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
@@ -3037,6 +3082,7 @@ bind('radar',function(){
  var now=toyNow();
  if(toyRadarAt){toyRadarOffset=radarPosition(now,toyRadarAt,toyRadarOffset);toyRadarAt=0;}
  else toyRadarAt=now;
+ persistContinuousToy('radar',!!toyRadarAt);
  if(toyRadarAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
@@ -3044,6 +3090,7 @@ bind('heartbeat',function(){
  if(toyHeartbeatAt){toyHeartbeatAt=0;toyHeartbeatOddId=null;}
  else{toyHeartbeatAt=toyNow();var chosen=randomToyPiece(null);
   toyHeartbeatOddId=chosen?chosen.id:null;}
+ persistContinuousToy('heartbeat',!!toyHeartbeatAt);
  if(toyHeartbeatAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
@@ -3069,18 +3116,18 @@ bind('eventZone',function(){
  startToyTicker();notifyLocalToyRuntime();
 });
 bind('triangleBounce',function(){
- toyTriangleAt=toyTriangleAt?0:toyNow();
+ toyTriangleAt=toyTriangleAt?0:toyNow();persistContinuousToy('triangleBounce',!!toyTriangleAt);
  if(toyTriangleAt)startToyTicker();else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
 bind('squareChase',function(){
- toySquareAt=toySquareAt?0:toyNow();
+ toySquareAt=toySquareAt?0:toyNow();persistContinuousToy('squareChase',!!toySquareAt);
  if(toySquareAt){toySquareSeed=Math.floor(Math.random()*2147483647);startToyTicker();}
  else if(!hasToyAnimation())stopToyTicker();
  notifyLocalToyRuntime();
 });
-E('timerSeconds').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;var n=Number(this.value);if(isFinite(n)&&n>=10&&n<=300){if(toyTimer){var fraction=Math.max(0,(toyTimer.end-toyNow())/(toyTimer.seconds*1000));toyTimer={seconds:n,end:toyNow()+fraction*n*1000};}toyTimerSeconds=n;saveToySettings();}this.value=toyTimerSeconds;refreshToys();draw();notifyLocalToyRuntime();};
-E('sweepSeconds').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;var n=Number(this.value);if(isFinite(n)&&n>=2&&n<=60){if(toySweepAt){var now=toyNow(),fraction=((now-toySweepAt)%(toySweepSeconds*1000))/(toySweepSeconds*1000);toySweepAt=now-fraction*n*1000;}toySweepSeconds=n;saveToySettings();}this.value=toySweepSeconds;refreshToys();draw();notifyLocalToyRuntime();};
+E('timerSeconds').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;var n=Number(this.value);if(isFinite(n)&&n>=10&&n<=300){if(toyTimer){var fraction=Math.max(0,(toyTimer.end-toyNow())/(toyTimer.seconds*1000));toyTimer={seconds:n,end:toyNow()+fraction*n*1000};}toyTimerSeconds=n;tableData.turnTimerDurationSeconds=n;saveToySettings();}this.value=toyTimerSeconds;refreshToys();draw();notifyLocalToyRuntime();};
+E('sweepSeconds').onchange=function(){var requestedValue=this.value;cancelPendingGestureForCommand();this.value=requestedValue;var n=Number(this.value);if(isFinite(n)&&n>=2&&n<=60){if(toySweepAt){var now=toyNow(),fraction=((now-toySweepAt)%(toySweepSeconds*1000))/(toySweepSeconds*1000);toySweepAt=now-fraction*n*1000;}toySweepSeconds=n;tableData.redSweepPeriodSeconds=n;saveToySettings();}this.value=toySweepSeconds;refreshToys();draw();notifyLocalToyRuntime();};
 try{var toyPrefs=JSON.parse(localStorage.getItem('dilapidated-toy-settings-v1')||'{}');if(isFinite(toyPrefs.timerSeconds)&&toyPrefs.timerSeconds>=10&&toyPrefs.timerSeconds<=300)toyTimerSeconds=toyPrefs.timerSeconds;if(isFinite(toyPrefs.sweepSeconds)&&toyPrefs.sweepSeconds>=2&&toyPrefs.sweepSeconds<=60)toySweepSeconds=toyPrefs.sweepSeconds;}catch(e){}
 E('timerSeconds').value=toyTimerSeconds;E('sweepSeconds').value=toySweepSeconds;
 
