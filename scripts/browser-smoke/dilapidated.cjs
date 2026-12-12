@@ -837,7 +837,30 @@ async function run(name,engine,origin){
       const state=JSON.parse(localStorage.getItem('dilapidated-dice-bubble-v1')||'{}');
       return state.results && state.results.length===3;
     });
-    await page.waitForTimeout(800);
+    const diceRollFrame=async()=>page.evaluate(()=>{
+      const snapshot=window.DilapidatedRemoteBoard.exportState().tableData.dice;
+      const canvas=document.querySelector('#diceFaces .dice-face:nth-child(2) canvas');
+      if(!canvas)return {painted:false,snapshot};
+      const rgba=canvas.getContext('2d').getImageData(0,0,65,65).data;
+      let hash=2166136261;
+      for(let i=0;i<rgba.length;i+=4){
+        hash=Math.imul(hash^rgba[i],16777619)>>>0;
+        hash=Math.imul(hash^rgba[i+1],16777619)>>>0;
+      }
+      return {painted:true,hash,snapshot};
+    });
+    const rollFirst=await diceRollFrame();
+    await page.waitForTimeout(420);
+    const rollMiddle=await diceRollFrame();
+    await page.waitForTimeout(830);
+    const rollDone=await diceRollFrame();
+    if(!rollFirst.painted||!rollMiddle.painted||!rollDone.painted||
+       rollFirst.hash===rollMiddle.hash||
+       JSON.stringify(rollFirst.snapshot)!==JSON.stringify(rollMiddle.snapshot)||
+       JSON.stringify(rollFirst.snapshot)!==JSON.stringify(rollDone.snapshot)||
+       await page.locator('#diceRoll').isDisabled())
+      throw Error('Animated polyhedral spin changed saved faces, failed to animate, '+
+        'or did not settle: '+JSON.stringify({rollFirst,rollMiddle,rollDone}));
     const diceState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-dice-bubble-v1')));
     if(diceState.results[1]<0||diceState.results[1]>19)
       throw Error('The D20 rolled outside its 1 to 20 range');
