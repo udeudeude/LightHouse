@@ -1656,6 +1656,9 @@ click('collision');
 // touch frame, even without an optional legacy Move-mode pushing switch.
 // Rotation-only gestures and Shift-mouse rotation likewise push atomically.
 assert.match(ui.collision.innerHTML,/One-finger push: off/);
+const sourceTransformLive=()=>window.DilapidatedRemoteBoard.exportState().elements;
+const sourceTransformOriginX=canvas.width/(2*collisionScale),
+  sourceTransformOriginY=canvas.height/(2*collisionScale);
 const modernFinger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
 const modernTouch=(type,touches,changed=touches)=>events[type]({
   preventDefault(){},touches,changedTouches:changed
@@ -1667,7 +1670,7 @@ modernTouch('touchstart',[left]);
 modernTouch('touchstart',[left,right]);
 modernTouch('touchmove',[modernFinger(81,pushCx+pushAdvance,pushCy),
   modernFinger(82,pushCx+10+pushAdvance,pushCy)]);
-assert.ok(board().shapes[1].x>23.1,
+assert.ok(sourceTransformLive()[1].position.xMm>sourceTransformOriginX+23.1,
   'modern two-finger translation pushes during the gesture with legacy switch off');
 modernTouch('touchend',[],[left,right]);
 assert.ok(board().shapes[1].x>23.1,
@@ -1679,27 +1682,29 @@ assert.ok(Math.abs(board().shapes[0].x)<.001&&
 // A pushed nest stays rigid; cancellation rolls back the neighbor as well
 // as the piece under the fingers. This must work with the switch still off.
 groupedCollisionScene(1,[1,2]);
-const beforeRigidTouch=JSON.stringify(board());
+const beforeRigidTouch=JSON.stringify(sourceTransformLive());
 const rigidP=modernFinger(85,pushCx,pushCy),rigidQ=modernFinger(86,pushCx+10,pushCy);
 const rigidMovedP=modernFinger(85,pushCx+pushAdvance,pushCy),
   rigidMovedQ=modernFinger(86,pushCx+10+pushAdvance,pushCy);
 modernTouch('touchstart',[rigidP]);modernTouch('touchstart',[rigidP,rigidQ]);
 modernTouch('touchmove',[rigidMovedP,rigidMovedQ]);
-assert.ok(board().shapes[1].x>23.1&&
-  Math.abs(board().shapes[1].x-board().shapes[2].x)<.001,
+assert.ok(sourceTransformLive()[1].position.xMm>sourceTransformOriginX+23.1&&
+  Math.abs(sourceTransformLive()[1].position.xMm-
+    sourceTransformLive()[2].position.xMm)<.001,
   'modern two-finger collision carries the complete target nest');
 events.touchcancel();
-assert.equal(JSON.stringify(board()),beforeRigidTouch,
+assert.equal(JSON.stringify(sourceTransformLive()),beforeRigidTouch,
   'touch cancellation restores every pushed structure member exactly');
 modernTouch('touchend',[],[rigidMovedP,rigidMovedQ]);
-assert.equal(JSON.stringify(board()),beforeRigidTouch,
+assert.equal(JSON.stringify(sourceTransformLive()),beforeRigidTouch,
   'late release after cancellation must not commit any pushed geometry');
 collisionScene({secondX:18,firstOutline:false,secondOutline:false});
 const rotA=modernFinger(83,pushCx-5,pushCy),rotB=modernFinger(84,pushCx+5,pushCy);
 modernTouch('touchstart',[rotA]);modernTouch('touchstart',[rotA,rotB]);
 modernTouch('touchmove',[modernFinger(83,pushCx-5,pushCy+5),
   modernFinger(84,pushCx+5,pushCy-5)]);
-assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
+assert.ok(Math.abs(sourceTransformLive()[1].position.xMm-(sourceTransformOriginX+18))>.1||
+  Math.abs(sourceTransformLive()[1].position.yMm-sourceTransformOriginY)>.1,
   'rotation-only gesture also resolves contact during movement');
 modernTouch('touchend',[],[rotA,rotB]);
 click('undo');
@@ -1709,7 +1714,8 @@ assert.ok(Math.abs(board().shapes[1].x-18)<.001&&
 collisionScene({secondX:18,firstOutline:false,secondOutline:false});
 canvas.onmousedown({clientX:pushCx-1,clientY:pushCy,shiftKey:true});
 window.onmousemove({clientX:pushCx+20,clientY:pushCy+20});
-assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
+assert.ok(Math.abs(sourceTransformLive()[1].position.xMm-(sourceTransformOriginX+18))>.1||
+  Math.abs(sourceTransformLive()[1].position.yMm-sourceTransformOriginY)>.1,
   'Shift-mouse rotation pushes live, like the modern transform API');
 window.onmouseup({clientX:pushCx+20,clientY:pushCy+20});
 click('undo');
