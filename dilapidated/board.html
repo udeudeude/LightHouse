@@ -1104,7 +1104,8 @@ if(ghost){
  }
  ghostKey=JSON.stringify(ghostEntries);
  }else if(ghostEntries&&Object.prototype.toString.call(ghostEntries)==='[object Object]'){
-  var ghostIds=Object.keys(ghostEntries),candidateTrails=[],gk,points,point,wirePoints;
+  var ghostIds=Object.keys(ghostEntries),candidateTrails=[],gk,points,point,wirePoints,
+   originMmX=(c.width/2+ox)/ppm,originMmY=(c.height/2+oy)/ppm;
   if(ghostIds.length>300)return false;
   for(gi=0;gi<ghostIds.length;gi++){
    gk=ghostIds[gi];points=ghostEntries[gk];wirePoints=[];
@@ -1115,7 +1116,10 @@ if(ghost){
     if(!point||Object.prototype.toString.call(point)!=='[object Object]'||
        typeof point.xMm!=='number'||!isFinite(point.xMm)||Math.abs(point.xMm)>10000||
        typeof point.yMm!=='number'||!isFinite(point.yMm)||Math.abs(point.yMm)>10000)return false;
-    if(gj>=points.length-42)wirePoints.push({xMm:point.xMm,yMm:point.yMm});
+    // Modern points are absolute physical-table coordinates, whereas
+    // the lightweight Canvas trail painter expects board-local coordinates.
+    if(gj>=points.length-42)wirePoints.push({
+     xMm:point.xMm-originMmX,yMm:point.yMm-originMmY});
    }
    // Keep the most informative sixteen recent traces, bounded for old Safari.
    if(toyPiece(gk)&&points.length>=2)
