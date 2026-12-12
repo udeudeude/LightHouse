@@ -2418,15 +2418,18 @@ async function run(name,engine,origin){
         if(seed('worldWar5')){
           // The board is no longer a blank rectangle: all six continent
           // groups produce visible pixels in their independent regions.
-          const positions=[[-55,-26],[-55,27],[-5,-26],[-5,27],[45,-26],[45,27]];
-          let lit=0;
-          for(const pair of positions){
+          // Modern _worldWarPoints rotates six source-centers a quarter
+          // turn around the physical center (not a simple 3x2 rectangle).
+          const positions=[[38,-52],[-38,-37.44],[42.56,-8],
+            [-22.8,1],[32.68,36.4],[-40.28,52]];
+          result.war=positions.every(pair=>{
             const x=cx+pair[0]*ppm,y=cy+pair[1]*ppm;
-            for(let yy=-11;yy<=11;yy+=2)
-              for(let xx=-11;xx<=11;xx+=2)
-                if(scan(x+xx,y+yy)>15)lit++;
-          }
-          result.war=lit>12;
+            let lit=0;
+            for(let yy=-26;yy<=26;yy+=4)
+              for(let xx=-26;xx<=26;xx+=4)
+                if(scan(x+xx,y+yy)>20)lit++;
+            return lit>=2;
+          });
         }
       } finally {
         input.value=original;
