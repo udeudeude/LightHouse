@@ -12,6 +12,12 @@
   var trayGhostClick=0,trayGhostKind='';
   function node(id){return document.getElementById(id);}
   function clamp(x){return Math.max(0,Math.min(1,x));}
+  // Match the modern Zendo widget: keep a 42px stone entirely in the
+  // viewport even when the pointer or an imported position reaches an edge.
+  function fitFraction(pixel,extent){
+    if(extent<=42)return 0.5;
+    return Math.max(21,Math.min(extent-21,pixel))/extent;
+  }
   function isArray(a){return Object.prototype.toString.call(a)==='[object Array]';}
   function validKind(k){return k==='white'||k==='black'||k==='green';}
   function snapshot(){
@@ -45,8 +51,8 @@
     node('zendoStatus').textContent=stones.length+' marking stones.';
   }
   function place(el,s){
-    el.style.left=Math.round(clamp(s.xFraction)*window.innerWidth-21)+'px';
-    el.style.top=Math.round(clamp(s.yFraction)*window.innerHeight-21)+'px';
+    el.style.left=Math.round(fitFraction(clamp(s.xFraction)*window.innerWidth,window.innerWidth)*window.innerWidth-21)+'px';
+    el.style.top=Math.round(fitFraction(clamp(s.yFraction)*window.innerHeight,window.innerHeight)*window.innerHeight-21)+'px';
   }
   function indexById(id){
     for(var i=0;i<stones.length;i++)if(stones[i].id===id)return i;
@@ -83,8 +89,8 @@
       if(dx*dx+dy*dy<64)return; // Ordinary tray taps still use native click.
       d.stoneId=nextId++;
       stones.push({id:d.stoneId,kind:d.kind,
-        xFraction:clamp(p.clientX/Math.max(1,window.innerWidth)),
-        yFraction:clamp(p.clientY/Math.max(1,window.innerHeight))});
+        xFraction:fitFraction(p.clientX,window.innerWidth),
+        yFraction:fitFraction(p.clientY,window.innerHeight)});
       selected=d.stoneId;lastTap=0;lastId=-1;
       render();
       d.el=surface.children[surface.children.length-1];
@@ -92,8 +98,8 @@
       i=indexById(d.stoneId);
       if(i<0){finishTrayDrag(null,true);return;}
       s=stones[i];
-      s.xFraction=clamp(p.clientX/Math.max(1,window.innerWidth));
-      s.yFraction=clamp(p.clientY/Math.max(1,window.innerHeight));
+      s.xFraction=fitFraction(p.clientX,window.innerWidth);
+      s.yFraction=fitFraction(p.clientY,window.innerHeight);
       place(d.el,s);
     }
     if(e.preventDefault)e.preventDefault();
@@ -139,7 +145,10 @@
       p=e;
     }
     var s=stones[indexById(id)];
-    drag={id:id,el:el,x:p.clientX,y:p.clientY,fx:s.xFraction,fy:s.yFraction,
+    drag={id:id,el:el,x:p.clientX,y:p.clientY,
+      rawX:s.xFraction,rawY:s.yFraction,
+      fx:fitFraction(s.xFraction*window.innerWidth,window.innerWidth),
+      fy:fitFraction(s.yFraction*window.innerHeight,window.innerHeight),
       moved:false,touchId:touch?p.identifier:null,startedAt:(new Date()).getTime()};
     selected=id;
     if(e.preventDefault)e.preventDefault();
@@ -156,8 +165,8 @@
     if(i<0){finishDrag(null,true);return;}
     var dx=p.clientX-drag.x,dy=p.clientY-drag.y;
     if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
-    stones[i].xFraction=clamp(drag.fx+dx/Math.max(1,window.innerWidth));
-    stones[i].yFraction=clamp(drag.fy+dy/Math.max(1,window.innerHeight));
+    stones[i].xFraction=fitFraction((drag.fx+dx/Math.max(1,window.innerWidth))*window.innerWidth,window.innerWidth);
+    stones[i].yFraction=fitFraction((drag.fy+dy/Math.max(1,window.innerHeight))*window.innerHeight,window.innerHeight);
     place(drag.el,stones[i]);
     if(e.preventDefault)e.preventDefault();
   }
@@ -170,11 +179,15 @@
     if(i>=0){
       if(cancel){
         lastTap=0;lastId=-1;
-        stones[i].xFraction=d.fx;stones[i].yFraction=d.fy;
+        stones[i].xFraction=d.rawX;stones[i].yFraction=d.rawY;
         place(d.el,stones[i]);
       }else if(d.moved&&(stones[i].xFraction!==d.fx||stones[i].yFraction!==d.fy))
         publish();
-      else if(!d.moved){
+      else if(d.moved){
+        // Returning to the same *visible* center is a no-op. Preserve the
+        // imported original fractions rather than silently rewriting them.
+        stones[i].xFraction=d.rawX;stones[i].yFraction=d.rawY;
+      }else if(!d.moved){
         var now=(new Date()).getTime();
         if(d.touchId!==null&&now-d.startedAt>=700){
           lastTap=0;lastId=-1;removeSelected(); // Modern long-press deletion.

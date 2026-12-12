@@ -307,4 +307,40 @@ assert.equal(api.snapshot().stones.length,preLong-1,
 assert.equal(changes.length,longCount+1);
 console.log('Zendo tray: real drag placement, single publish, ghost click, cancellation, Remote lock and long press passed.');
 
-console.log('Zendo stones: ES5, colors, movement, cancellation, persistence and import passed.');
+// Modern Zendo clamps the 42px disk inside the display without mutating
+// an imported board on load. Edge gestures save the bounded center.
+const edgeSaves=changes.length;
+api.load({revision:90,stones:[{id:201,kind:'white',xFraction:0,yFraction:1}]});
+assert.equal(changes.length,edgeSaves,'displaying an imported edge position must not save');
+assert.equal(element('zendoSurface').children[0].style.left,'0px');
+assert.equal(element('zendoSurface').children[0].style.top,'558px');
+clock+=1000;
+const edgeStone=element('zendoSurface').children[0];
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(33,579));
+events.blur();
+assert.equal(api.snapshot().stones[0].xFraction,0,
+  'cancel of an imported edge drag must restore the actual raw stored fraction');
+assert.equal(api.snapshot().stones[0].yFraction,1);
+assert.equal(changes.length,edgeSaves,'canceled edge drag must not save');
+assert.equal(edgeStone.style.left,'0px');
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(33,579));
+assert.equal(edgeStone.style.left,'12px',
+  'dragging an imported edge position must move immediately, without a 21px dead zone');
+events.mousemove(makeEvent(-100,800));
+events.mouseup(makeEvent(-100,800));
+assert.equal(api.snapshot().stones[0].xFraction,0,
+  'out-and-back drag must preserve imported raw edge fractions');
+assert.equal(api.snapshot().stones[0].yFraction,1);
+assert.equal(element('zendoSurface').children[0].style.left,'0px');
+assert.equal(element('zendoSurface').children[0].style.top,'558px');
+assert.equal(changes.length,edgeSaves,'returning to same visible point is a no-op');
+clock+=1000;
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(43,575));
+events.mouseup(makeEvent(43,575));
+assert.ok(Math.abs(api.snapshot().stones[0].xFraction-43/400)<.001);
+assert.ok(Math.abs(api.snapshot().stones[0].yFraction-575/600)<.001);
+assert.equal(changes.length,edgeSaves+1,'real displacement publishes once');
+console.log('Zendo stones: ES5, colors, movement, edge geometry, cancellation, persistence and import passed.');
