@@ -1652,6 +1652,52 @@ click('undo');
 assert.ok(Math.abs(board().shapes[1].x-23)<1e-8,
   'a broad-phase-optimized push remains one undoable action');
 click('collision');
+// Modern BoardController.transformBy resolves collision contact on every
+// touch frame, even without an optional legacy Move-mode pushing switch.
+// Rotation-only gestures and Shift-mouse rotation likewise push atomically.
+assert.match(ui.collision.textContent,/One-finger push: off/);
+const modernFinger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+const modernTouch=(type,touches,changed=touches)=>events[type]({
+  preventDefault(){},touches,changedTouches:changed
+});
+collisionScene({secondX:23,firstOutline:false,secondOutline:false});
+const cx=collisionCenter,cy=canvas.height/2,advance=8*collisionScale;
+const left=modernFinger(81,cx,cy),right=modernFinger(82,cx+10,cy);
+modernTouch('touchstart',[left]);
+modernTouch('touchstart',[left,right]);
+modernTouch('touchmove',[modernFinger(81,cx+advance,cy),
+  modernFinger(82,cx+10+advance,cy)]);
+assert.ok(board().shapes[1].x>23.1,
+  'modern two-finger translation pushes during the gesture with legacy switch off');
+modernTouch('touchend',[],[left,right]);
+assert.ok(board().shapes[1].x>23.1,
+  'modern two-finger release keeps the fully separated neighbor');
+click('undo');
+assert.ok(Math.abs(board().shapes[0].x)<.001&&
+  Math.abs(board().shapes[1].x-23)<.001,
+  'one Undo restores both the moving piece and the pushed neighbor');
+collisionScene({secondX:18,firstOutline:false,secondOutline:false});
+const rotA=modernFinger(83,cx-5,cy),rotB=modernFinger(84,cx+5,cy);
+modernTouch('touchstart',[rotA]);modernTouch('touchstart',[rotA,rotB]);
+modernTouch('touchmove',[modernFinger(83,cx-5,cy+5),
+  modernFinger(84,cx+5,cy-5)]);
+assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
+  'rotation-only gesture also resolves contact during movement');
+modernTouch('touchend',[],[rotA,rotB]);
+click('undo');
+assert.ok(Math.abs(board().shapes[1].x-18)<.001&&
+  Math.abs(board().shapes[1].y)<.001,
+  'Undo restores collision effects of rotation-only gesture');
+collisionScene({secondX:18,firstOutline:false,secondOutline:false});
+canvas.onmousedown({clientX:cx-1,clientY:cy,shiftKey:true});
+window.onmousemove({clientX:cx+20,clientY:cy+20});
+assert.ok(Math.abs(board().shapes[1].x-18)>.1||Math.abs(board().shapes[1].y)>.1,
+  'Shift-mouse rotation pushes live, like the modern transform API');
+window.onmouseup({clientX:cx+20,clientY:cy+20});
+click('undo');
+assert.ok(Math.abs(board().shapes[1].x-18)<.001&&
+  Math.abs(board().shapes[1].y)<.001,
+  'Shift-mouse rotation and its pushed neighbors undo together');
 // A wall-only upright pyramid must not paint an opaque BLACK hole over a
 // previously drawn solid pyramid. The modern renderer paints an even-odd
 // white ring, so the interior must leave earlier pixels undisturbed.
