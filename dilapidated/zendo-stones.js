@@ -145,7 +145,9 @@
       p=e;
     }
     var s=stones[indexById(id)];
-    drag={id:id,el:el,x:p.clientX,y:p.clientY,fx:s.xFraction,fy:s.yFraction,
+    drag={id:id,el:el,x:p.clientX,y:p.clientY,
+      fx:fitFraction(s.xFraction*window.innerWidth,window.innerWidth),
+      fy:fitFraction(s.yFraction*window.innerHeight,window.innerHeight),
       moved:false,touchId:touch?p.identifier:null,startedAt:(new Date()).getTime()};
     selected=id;
     if(e.preventDefault)e.preventDefault();
