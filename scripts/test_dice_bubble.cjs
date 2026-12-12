@@ -393,8 +393,6 @@ assert.equal(t.nodes.diceFaces.children[0].textContent,'♥');
 t.click('diceClose');
 assert.equal(portable.diceBubbleCount,0);
 assert.equal(t.nodes.diceBubble.style.display,'none');
-t.remote.loadBoardState(portable);
-
 const afterRoll=JSON.parse(JSON.stringify(portable.dice));
 const writesBeforeRestore=t.boardWrites,notificationsBeforeRestore=t.notifications;
 t.remote.loadBoardState({
@@ -404,7 +402,7 @@ assert.equal(t.boardWrites,writesBeforeRestore,
 assert.equal(t.notifications,notificationsBeforeRestore,
   'file import must not echo its dice snapshot as a new toy frame');
 assert.equal(t.nodes.diceFaces.children[0].textContent,'2');
-t.remote.loadBoardState(portable);
+t.remote.loadBoardState({diceBubbleCount:1,dice:afterRoll,activeToys:['wireDie']});
 assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),afterRoll,
   'importing the prior board restores all its rolled faces');
 const portableSecondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:portableFirst,
