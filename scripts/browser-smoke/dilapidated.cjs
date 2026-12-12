@@ -3140,8 +3140,10 @@ async function run(name,engine,origin){
         board.setRemotePaired(true,'controller',false);
         const accepted=board.applyRuntime({
           activeToys:['radar'],radarAngleDegrees:0});
-        const projected=pixels(),remoteRadar=accepted&&
-          projected[0]>180&&projected[1]<30;
+        const projected=pixels(),remoteLit=g.getImageData(x+80,y,1,1).data,
+          remoteRadar=accepted&&remoteLit[1]>180&&projected[1]<30;
+        // At zero degrees the green beam crosses the white eastern pyramid,
+        // tinting its red channel. The GREEN channel must remain luminous.
          const remoteBeam=accepted&&radarGreen(0)>65;
         const rejected=!board.applyRuntime({
           activeToys:['radar'],radarAngleDegrees:999});
