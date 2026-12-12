@@ -28,7 +28,7 @@
 - Main now contains merged [#202 nearest-underlay snapping](https://github.com/udeudeude/LightHouse/pull/202) at [`2d90f15c`](https://github.com/udeudeude/LightHouse/commit/2d90f15c593130f23801666c25e06de8fe8614e2). All exact PR-head Node/Flutter, Chromium/WebKit, Android and iOS checks passed; [main Pages publishing run 48896573877](https://github.com/udeudeude/LightHouse/actions/runs/48896573877) **succeeded** with the public revision probe.
 - Merged [#201 saved-board picker](https://github.com/udeudeude/LightHouse/pull/201) at `9fabc1bb` had successful [main Pages publishing run 48888824764](https://github.com/udeudeude/LightHouse/actions/runs/48888824764), including staged build and real-browser checks.
 - [#203 ten-language navigation](https://github.com/udeudeude/LightHouse/pull/203) merged at [`01e35a52`](https://github.com/udeudeude/LightHouse/commit/01e35a52044051361d21b5667adf3ba848c9769c). Exact-head CI, Chromium/WebKit, Android and iOS checks passed; public production [run 48904418990](https://github.com/udeudeude/LightHouse/actions/runs/48904418990) succeeded. Ten-language command search/menu and preference persistence now ship, but many dynamic labels and help passages still use English (M09 partial).
-- **Material software gaps: 10 before, 10 after.** Hardware-only acceptance H01-H03 remains untested.
+- **Historical checkpoint before #206 acceptance:** material software gaps 10 before, 10 after at #203; current verified count is **9 open** after #206 publication. Hardware-only acceptance H01–H03 remains untested.
 
 ## Current next actions
 
