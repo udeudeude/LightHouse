@@ -105,7 +105,7 @@
   replaceIncompatible();
   commit({zendoDifficulties:difficulties.slice(),zendoRuleIndex:index,zendoRuleVisible:visible});
  }
- function openRules(){if(bridge&&bridge.canManage&&!bridge.canManage())return;open=true;sync();}
+ function openRules(){if(bridge&&bridge.canManage&&!bridge.canManage()){open=false;sync();return;}open=true;sync();}
  function closeRules(){open=false;sync();}
  node('zendoRulesToggle').onclick=function(){if(open)closeRules();else openRules();};
  node('zendoRulesClose').onclick=closeRules;
