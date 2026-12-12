@@ -1137,6 +1137,28 @@ async function run(name,engine,origin){
     zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(Math.abs(zendo.stones[2].xFraction-oldFraction)>.001)
       throw Error('Zendo drag was not undoable with the board');
+    // A modern 42px marker cannot vanish half outside the physical table.
+    // Test actual viewport pixels, persisted fractions, then Undo.
+    const edgeMarker=await page.locator('.zendo-stone').last().boundingBox();
+    await page.mouse.move(edgeMarker.x+21,edgeMarker.y+21);
+    await page.mouse.down();
+    await page.mouse.move(0,0,{steps:6});
+    await page.mouse.up();
+    const edgeVisible=await page.evaluate(()=>{
+      const r=document.querySelectorAll('.zendo-stone')[2].getBoundingClientRect();
+      const s=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo.stones[2];
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,
+        xFraction:s.xFraction,yFraction:s.yFraction,width:r.width,height:r.height};
+    });
+    if(edgeVisible.left<-.5||edgeVisible.top<-.5||
+       edgeVisible.right>await page.evaluate(()=>innerWidth)+.5||
+       edgeVisible.bottom>await page.evaluate(()=>innerHeight)+.5||
+       Math.abs(edgeVisible.width-42)>1||Math.abs(edgeVisible.height-42)>1||
+       Math.abs(edgeVisible.xFraction-21/(await page.evaluate(()=>innerWidth)))>.005||
+       Math.abs(edgeVisible.yFraction-21/(await page.evaluate(()=>innerHeight)))>.005)
+      throw Error('Zendo edge placement clipped a marker or saved an off-table center: '+
+        JSON.stringify(edgeVisible));
+    await page.locator('#undo').click();
     // Dispatch genuine DOM touch events with two identifiers. This exercises
     // the browser event wiring in both Chromium and desktop WebKit; it is not
     // evidence that an actual older iPad's touchscreen has been tested.
