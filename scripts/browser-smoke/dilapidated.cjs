@@ -1914,6 +1914,13 @@ async function run(name,engine,origin){
         [ids[0]]:.05,[ids[1]]:.85},burstCenter:null,burstProgress:null};
       const applied=board.applyRuntime(frame),
         dark=read(p1.x,p1.y),bright=read(p2.x,p2.y);
+      // A lightweight sender can carry both old hints and the new map.
+      // Applying both would square .28 to .0784, visibly over-dimming it.
+      const combinedFrame=board.applyRuntime({activeToys:['hotPotato'],
+        hotPotatoChoiceId:ids[1],hotPotatoPreviousId:ids[0],
+        effectOpacities:{[ids[0]]:.28,[ids[1]]:1}});
+      const combined=read(p1.x,p1.y);
+      board.applyRuntime(frame);
       const invalid=!board.applyRuntime({activeToys:[],
         effectOpacities:{[ids[0]]:1.5}}) &&
         read(p1.x,p1.y)===dark;
@@ -1937,6 +1944,7 @@ async function run(name,engine,origin){
       const restored=board.applyProposal(prior,'seed');
       return {seeded:true,applied,oldBright:old>180,
         dimmed:dark<38,retainedBright:bright>160,
+        combinedFrame,notDoubleDimmed:combined>50&&combined<100,
         invalid,burstApplied,burstVisible:litRing>preRing+25,
         burstConcealed:hiddenRing<12,
         burstRestored:restoredRing>hiddenRing+25,
