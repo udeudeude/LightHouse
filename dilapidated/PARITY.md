@@ -42,8 +42,8 @@ See [`ACCEPTANCE.md`](ACCEPTANCE.md) for detailed physical instructions and [`LI
 ## Work order and evidence discipline
 
 1. #206 has merged, passed exact-head acceptance and publicly deployed as `b7d4f5a1`. M04 file workflow is software-accepted; H02 physical storage remains untested.
-2. #207 adds lossless raw recovery downloads. Merge and publish only after its exact-head checks and real-browser downloaded-byte tests pass; its result does not reopen M04.
-3. #208 menu navigation is published; #209 is a pending specialized board visual correction. Prioritize full modern-versus-lightweight underlay and illumination visual comparison (M02 and M05), gesture and toy fidelity (M03 and M06), Remote peer behavior (M07), remaining localization (M09) and Zendo (M10).
+2. #207 lossless raw recovery downloads merged and published at `1f4876ff`; its byte-preservation browser checks passed, without reopening M04.
+3. #208 menu navigation and #209 specialized board corrections are both merged and published; #210 extends illustrated-board fidelity and remains under exact-head verification. Prioritize full modern-versus-lightweight underlay and illumination visual comparison (M02 and M05), gesture and toy fidelity (M03 and M06), Remote peer behavior (M07), remaining localization (M09) and Zendo (M10).
 4. Preserve the stable software gap count, each category's acceptance evidence, and H01–H03 separately; after all independently actionable gaps close, prepare List 2 and stop for physical review.
 
 ## Display parity (#199, shipped)
@@ -80,9 +80,9 @@ The modern `BoardStore` holds current and backup boards plus a saved-board libra
 
 Published [#206](https://github.com/udeudeude/LightHouse/pull/206) merged as [`b7d4f5a1`](https://github.com/udeudeude/LightHouse/commit/b7d4f5a16233232dd329401fa3367a327d57945e) and [production run 48935578416](https://github.com/udeudeude/LightHouse/actions/runs/48935578416) passed the exact public revision probe. Modern `lib/ui/board_screen.dart:_showFileMenu` and `lib/application/board_store.dart` provide new, open, save/copy, rename, recovery and JSON portability. Dilapidated implements these plus bulk archives, conflict-preserving import and salvage of intact named boards from corrupt directories. `scripts/test_dilapidated.cjs`, `scripts/test_dilapidated_recovery.cjs`, `scripts/test_dilapidated_archive.cjs` and true Chromium/WebKit file picker/download/reload tests passed. File-workflow acceptance is closed on **software evidence**. This does not close H02 physical storage and real older Safari compatibility, or turn non-atomic browser storage into an atomic process lock. Additional non-destructive raw damaged-data downloads are in #207 under separate checks.
 
-## M05 source-backed special-underlay rendering (#209 proposed, December 12)
+## M05 source-backed special-underlay rendering (#209 published, December 12)
 
-Source comparison of modern `SpecialBoardPainter` and `BoardPainter` identified three user-visible rendering discrepancies in the historical board: Sandships failed to distinguish bright central city, quieter outer cities, ports and canals; World War 5 made subdued sea routes as bright as the continents; Martian Backgammon outlined rather than filled the starting circles/arrows, lacked its two corner triangles and used unrounded route strokes. Proposed #209 restores independent modern opacity layers and missing geometry, adds Node Canvas-command assertions, and samples actual Chromium/WebKit pixel luminance. **Do not count this as accepted until exact-head browser/mobile checks, merge and public revision verification succeed.** Broader M05 underlay enumeration remains incomplete.
+Source comparison of modern `SpecialBoardPainter` and `BoardPainter` identified three user-visible rendering discrepancies in the historical board: Sandships failed to distinguish bright central city, quieter outer cities, ports and canals; World War 5 made subdued sea routes as bright as the continents; Martian Backgammon outlined rather than filled the starting circles/arrows, lacked its two corner triangles and used unrounded route strokes. #209 restored the missing geometry and opacity layers, passed exact-head Node, Chromium/WebKit and mobile checks, merged at `9abd2ac3`, and passed [production publication 48952451182](https://github.com/udeudeude/LightHouse/actions/runs/48952451182). Broader M05 underlay visual acceptance remains incomplete.
 
 ## M05 remaining illustrated-board layer review (#210 proposed, December 12)
 
