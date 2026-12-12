@@ -3096,6 +3096,19 @@ async function run(name,engine,origin){
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,180));
       const pixels=()=>[x+80,x-80].map(px=>g.getImageData(px,y,1,1).data[0]);
+       // Read phosphor pixels beyond pyramid footprints. A 5x5 area
+       // accommodates both Chromium and Safari WebKit subpixel rasterization.
+       const radarGreen=(degrees)=>{
+         const theta=degrees*Math.PI/180;
+         const px=Math.round(x+Math.cos(theta)*140);
+         const py=Math.round(y+Math.sin(theta)*140);
+         const data=g.getImageData(px-2,py-2,5,5).data;
+         let brightest=0;
+         for(let i=0;i<data.length;i+=4)
+           if(data[i+1]>data[i]*1.6)
+             brightest=Math.max(brightest,data[i+1]);
+         return brightest;
+       };
       const active=()=>board.localRuntimeState().activeToys;
       try{
         Date.now=()=>now;
@@ -3104,11 +3117,14 @@ async function run(name,engine,origin){
         now+=100;await wait();
         const east=pixels();
         const eastLit=east[0]>180&&east[1]<30;
+         const localBeamEast=radarGreen(100*1.8/33)>65;
         now+=3300;await wait();
         const west=pixels();
         const westLit=west[0]<30&&west[1]>180;
+         const localBeamWest=radarGreen(3400*1.8/33)>65;
         document.getElementById('radar').click();
         const radarStopped=pixels().every(v=>v>180);
+         const beamStopped=radarGreen(3400*1.8/33)<20;
         document.getElementById('heartbeat').click();
         now+=500;await wait();
         const together=pixels();
@@ -3123,11 +3139,14 @@ async function run(name,engine,origin){
           activeToys:['radar'],radarAngleDegrees:0});
         const projected=pixels(),remoteRadar=accepted&&
           projected[0]>180&&projected[1]<30;
+         const remoteBeam=accepted&&radarGreen(0)>65;
         const rejected=!board.applyRuntime({
           activeToys:['radar'],radarAngleDegrees:999});
         const cleared=board.applyRuntime({activeToys:[]})&&
           pixels().every(v=>v>180);
-        return {seeded:true,eastLit,westLit,radarStopped,
+        const beamCleared=radarGreen(0)<20;
+         return {seeded:true,eastLit,westLit,radarStopped,
+           localBeamEast,localBeamWest,beamStopped,remoteBeam,beamCleared,
           heartTogether,heartApart,heartStopped,remoteRadar,rejected,cleared,
           boardUnchanged:baseline===physicalSnapshot()};
       }finally{
