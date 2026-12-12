@@ -968,6 +968,33 @@ async function run(name,engine,origin){
     if(Object.values(zendoTrayTouch).some(value=>!value))
       throw Error('Zendo tray touch cancellation failed in actual browser: '+
         JSON.stringify(zendoTrayTouch));
+    const zendoTouchPlacement=await page.evaluate(()=>{
+      const snapshot=()=>window.DilapidatedZendo.snapshot();
+      const stored=()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      const button=document.getElementById('zendoBlack');
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(type,target,touches,changed)=>{
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changed||touches});
+        target.dispatchEvent(event);
+      };
+      send('touchstart',button,[finger(50,312,535)]);
+      send('touchmove',window,[finger(50,135,275)]);
+      const provisional=snapshot().stones.length===4&&stored().stones.length===3;
+      send('touchend',window,[],[finger(50,135,275)]);
+      const committed=stored().stones.length===4&&
+        stored().stones[3].kind==='black'&&
+        Math.abs(stored().stones[3].xFraction-135/innerWidth)<.02&&
+        Math.abs(stored().stones[3].yFraction-275/innerHeight)<.02;
+      return {provisional,committed};
+    });
+    if(Object.values(zendoTouchPlacement).some(value=>!value))
+      throw Error('Zendo touch placement failed in actual browser: '+
+        JSON.stringify(zendoTouchPlacement));
+    await page.locator('#zendoRemove').click();
+    if((await page.evaluate(()=>window.DilapidatedZendo.snapshot().stones.length))!==3)
+      throw Error('Drag-placed Zendo touch marker did not remain independently removable');
     await page.locator('#zendoRulesToggle').click();
     await page.locator('#zendoRuleMode').selectOption('zendo20');
     await page.locator('#zendoRuleNext').click();
