@@ -690,10 +690,15 @@ async function run(name,engine,origin){
       isolated.elements=[{
         id:'gesture-probe',size:'large',pose:'upright',position:center,
         headingDegrees:0,illumination:'full',kind:'pyramid',wedgeFlatFace:'triangle'
+      },{
+        id:'stationary-neighbor',size:'small',pose:'upright',
+        position:{xMm:center.xMm+30,yMm:center.yMm-28},
+        headingDegrees:45,illumination:'wall',kind:'pyramid',wedgeFlatFace:'triangle'
       }];
       isolated.structures=[];isolated.underlay='none';isolated.tableData={};
       if(!board.applyProposal(isolated))return {error:'seed rejected'};
       const before=board.exportState().elements[0];
+      const neighborBefore=board.exportState().elements[1];
       const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
       const finger=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
       const send=(type,touches,changed)=>{
@@ -710,6 +715,9 @@ async function run(name,engine,origin){
       send('touchmove',[movedQ,movedP]);
       send('touchend',[],[movedP,movedQ]);
       const after=board.exportState().elements[0];
+      const neighborAfter=board.exportState().elements[1];
+      const untouchedNeighbor=JSON.stringify(neighborAfter)===
+        JSON.stringify(neighborBefore);
       document.getElementById('undo').click();
       const undone=board.exportState().elements[0];
       const rotated=Math.abs(after.headingDegrees-before.headingDegrees)>40;
@@ -729,14 +737,38 @@ async function run(name,engine,origin){
         Math.abs(cancelled.headingDegrees-before.headingDegrees)<.01&&
         Math.abs(cancelled.position.xMm-before.position.xMm)<.01&&
         Math.abs(cancelled.position.yMm-before.position.yMm)<.01;
+      // On blank space, the same gesture moves the entire board instead of
+      // grabbing whichever pyramid happened to be selected previously.
+      const blankP=finger(51,cx-170,cy-150),blankQ=finger(52,cx-135,cy-150);
+      const blankMoveP=finger(51,cx-146,cy-138),
+        blankMoveQ=finger(52,cx-111,cy-138);
+      send('touchstart',[blankP]);
+      send('touchstart',[blankP,blankQ]);
+      send('touchmove',[blankMoveQ,blankMoveP]);
+      send('touchend',[],[blankMoveP,blankMoveQ]);
+      const afterPan=board.exportState().elements;
+      const panBoth=afterPan.every((piece,i)=>{
+        const origin=i===0?before:neighborBefore;
+        return Math.abs(piece.position.xMm-origin.position.xMm)>1&&
+          Math.abs(piece.position.yMm-origin.position.yMm)>1;
+      });
+      document.getElementById('undo').click();
+      const panUndone=board.exportState().elements;
+      const panUndo=panUndone.every((piece,i)=>{
+        const origin=i===0?before:neighborBefore;
+        return Math.abs(piece.position.xMm-origin.position.xMm)<.01&&
+          Math.abs(piece.position.yMm-origin.position.yMm)<.01;
+      });
       const restored=board.applyProposal(original);
-      return {rotated,moved,undoRestored,thirdFingerRolledBack,restored,
+      return {rotated,moved,untouchedNeighbor,undoRestored,
+        thirdFingerRolledBack,panBoth,panUndo,restored,
         angle:after.headingDegrees,deltaX:after.position.xMm-before.position.xMm,
         deltaY:after.position.yMm-before.position.yMm};
     });
     if(!directTouchProof.rotated||!directTouchProof.moved||
-       !directTouchProof.undoRestored||!directTouchProof.thirdFingerRolledBack||
-       !directTouchProof.restored)
+       !directTouchProof.untouchedNeighbor||!directTouchProof.undoRestored||
+       !directTouchProof.thirdFingerRolledBack||!directTouchProof.panBoth||
+       !directTouchProof.panUndo||!directTouchProof.restored)
       throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
         JSON.stringify(directTouchProof));
     // Real Canvas pixel verification in both Chromium and Safari WebKit:
