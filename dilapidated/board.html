@@ -827,10 +827,17 @@ function localRuntimeState(){
  var diceFrame=dice&&dice.localRuntimeState?dice.localRuntimeState():null;
  var secondFrame=secondDice&&secondDice.localRuntimeState?secondDice.localRuntimeState():null;
  if(diceFrame||secondFrame){
-  toys.push('diceBubble');toys.push('wireDie');
-  frame.diceBubbleCount=diceFrame?(secondFrame?2:1):3;
-  if(diceFrame){frame.diceFaces=diceFrame;frame.dice=dice.modernSnapshot();}
-  if(secondFrame)frame.secondDice=secondDice.modernSnapshot();
+  toys.push('diceBubble');
+  if(diceFrame)frame.diceFaces=diceFrame;
+  // Older lightweight Remote test fixtures expose only compact faces.
+  // Real editors additionally supply modern snapshots for dual projection.
+  if((!diceFrame||typeof dice.modernSnapshot==='function')&&
+     (!secondFrame||typeof secondDice.modernSnapshot==='function')){
+   toys.push('wireDie');
+   frame.diceBubbleCount=diceFrame?(secondFrame?2:1):3;
+   if(diceFrame)frame.dice=dice.modernSnapshot();
+   if(secondFrame)frame.secondDice=secondDice.modernSnapshot();
+  }
  }
  return frame;
 }
