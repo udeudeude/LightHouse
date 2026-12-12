@@ -130,4 +130,48 @@ app=launch({[key]:firstRaw},{failWrite:true});
 app.paste(JSON.stringify({Other:other}));
 assert.equal(app.saved[key],firstRaw,'storage quota error must preserve original directory');
 assert.match(app.ui.namedStatus.textContent,/Could not update named boards/);
+
+// A single invalid saved board must not trap the rest of a readable library.
+// Recovery archives the original byte-for-byte before preserving valid entries.
+const damagedKey='dilapidated-named-boards-damaged-v1';
+const mixed=JSON.stringify({Good:original,Bad:'{broken',Another:other});
+app=launch({[key]:mixed});
+app.click('archiveDamagedNamed');
+assert.equal(app.saved[damagedKey],mixed,'the full damaged original must survive');
+assert.equal(JSON.parse(app.saved[key]).Good,original);
+assert.equal(JSON.parse(app.saved[key]).Another,other);
+assert.equal(Object.keys(JSON.parse(app.saved[key])).length,2,
+ 'the invalid entry must be quarantined rather than rewritten into the live list');
+assert.match(app.ui.namedStatus.textContent,/Recovered 2 valid saved boards/);
+app.click('exportNamedArchive');
+assert.equal(JSON.parse(app.copies[0]).Good,original,
+ 'rescued boards must be exportable as a new valid portable archive');
+app=launch({[key]:mixed},{cancel:true});
+app.click('archiveDamagedNamed');
+assert.equal(app.saved[key],mixed,'cancelled recovery must not alter the saved list');
+assert.equal(app.saved[damagedKey],undefined,'cancelled recovery must not archive data');
+app=launch({[key]:mixed},{onConfirm(saved){
+ saved[key]=JSON.stringify({Peer:other});
+}});
+app.click('archiveDamagedNamed');
+assert.equal(JSON.parse(app.saved[key]).Peer,other,
+ 'concurrent Safari changes must survive recovery');
+assert.equal(app.saved[damagedKey],undefined,
+ 'a detected competing write must not create an obsolete archive');
+assert.match(app.ui.namedStatus.textContent,/Another tab changed/);
+app=launch({[key]:mixed},{failWrite:true});
+app.click('archiveDamagedNamed');
+assert.equal(app.saved[key],mixed,
+ 'storage quota failure must preserve the original damaged directory');
+assert.equal(app.saved[damagedKey],mixed,
+ 'the last safe original must remain archived when recovery cannot write');
+app=launch({[key]:mixed,[damagedKey]:'another archive'});
+app.click('archiveDamagedNamed');
+assert.equal(app.saved[key],mixed,'a previous distinct damaged archive must not be replaced');
+assert.equal(app.saved[damagedKey],'another archive');
+app=launch({[key]:firstRaw});
+app.click('archiveDamagedNamed');
+assert.equal(app.saved[key],firstRaw,'a valid directory must never be reset');
+assert.equal(app.saved[damagedKey],undefined);
+
 console.log('Dilapidated portable saved-board archive acceptance passed');
