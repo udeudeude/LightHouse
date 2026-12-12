@@ -1831,7 +1831,7 @@ if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.star
  var bounceBand=Math.max(3,length*.16);
  g.fillRect(-half,-length/2+length*trianglePhase-bounceBand/2,half*2,bounceBand);
  g.restore();
-}else g.fill();if(i===sel)g.stroke();}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel)g.strokeRect(-half,-length/2,half*2,length);} }else if(a.outline){
+}else g.fill();if(i===sel&&g.globalAlpha>.15){g.lineWidth=2;g.strokeStyle='rgba(255,255,255,.34)';g.stroke();}}else{g.fillRect(-half,-length/2,half*2,length);if(i===sel&&g.globalAlpha>.15){g.lineWidth=2;g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-length/2-3,half*2+6,length+6);}} }else if(a.outline){
  // A hollow upright pyramid is four luminous walls, not a white square
  // followed by a black cutout. Painting black into the center would erase
  // any solid pyramid or underlay beneath it, unlike the modern even-odd ring.
@@ -1844,7 +1844,7 @@ if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.star
   g.fillRect(half-band,-half+band,band,inner);
  }
  if(squarePhase!==null){g.globalAlpha=wallAlpha;drawSquareChase(a,i,half,band,squarePhase,squareSeed);}
- }else{g.fillRect(-half,-half,half*2,half*2);}if(i===sel){g.globalAlpha=1;g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-(a.flat?flatLength(a)*ppm/2:half)-3,half*2+6,(a.flat?flatLength(a)*ppm:half*2)+6);}g.restore();}
+ }else{g.fillRect(-half,-half,half*2,half*2);}if(!a.flat&&i===sel&&g.globalAlpha>.15){g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.strokeRect(-half-3,-half-3,half*2+6,half*2+6);}g.restore();}
 // Modern Ripples follow the expanded, rotated physical footprint rather
  // than a stationary circle. A hidden Display never reveals a piece path.
  drawRemoteRipples(now,cx,cy);

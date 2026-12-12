@@ -115,6 +115,56 @@ click('add');
 click('kind'); // pyramid -> wedge
 click('flat');
 assert.ok(drawing.roundedTips>0, 'flat triangles need the rounded apex used by modern Lighthouse');
+ 
+// Modern BoardPainter outlines selected flat triangles along their actual
+// triangular perimeter, selected flat rectangular faces with an inflated
+// rectangle, and upright pieces with a thinner inflated rectangle. The
+// historical renderer previously added a misleading bounding rectangle to
+// triangles and stroked both inner and outer edges of rectangular pieces.
+// Record Canvas commands, not just a CSS/menu state.
+function selectedOutlineSnapshot() {
+  const records=[];
+  const originalRect=canvasContext.strokeRect;
+  const originalPath=canvasContext.stroke;
+  canvasContext.strokeRect=function(x,y,w,h) {
+    records.push({kind:'rectangle',x,y,w,h,width:this.lineWidth,
+      alpha:this.globalAlpha,style:this.strokeStyle});
+    return originalRect.apply(this,arguments);
+  };
+  canvasContext.stroke=function() {
+    records.push({kind:'path',width:this.lineWidth,
+      alpha:this.globalAlpha,style:this.strokeStyle});
+    return originalPath.apply(this,arguments);
+  };
+  try { events['window:resize'](); } finally {
+    canvasContext.strokeRect=originalRect;
+    canvasContext.stroke=originalPath;
+  }
+  return records.filter(x=>x.style==='rgba(255,255,255,.34)');
+}
+let selectedOutline=selectedOutlineSnapshot();
+assert.deepEqual(selectedOutline.map(x=>x.kind),['path'],
+  'selected flat triangular piece must have one perimeter highlight, no bounding box');
+assert.equal(selectedOutline[0].width,2,
+  'selected flat triangle needs the modern two-pixel path stroke');
+click('face');
+selectedOutline=selectedOutlineSnapshot();
+assert.deepEqual(selectedOutline.map(x=>x.kind),['rectangle'],
+  'selected rectangular wedge face needs one outer highlight, no inner border');
+assert.equal(selectedOutline[0].width,2);
+assert.ok(selectedOutline[0].w>14.2875*(132/25.4),
+  'flat rectangular face highlight must surround, not cross, the lit footprint');
+click('face');
+click('flat');
+click('light');
+selectedOutline=selectedOutlineSnapshot();
+assert.deepEqual(selectedOutline.map(x=>x.kind),['rectangle'],
+  'selected upright wall ring needs one external highlight');
+assert.equal(selectedOutline[0].width,1,
+  'upright selection outline must use the modern one-pixel stroke');
+click('light');
+click('flat');
+
 // The triangular footprint must not be selectable in empty corners of
 // its axis-aligned bounding rectangle. Hit testing uses screen-pixel
 // tolerance, not the old six-millimeter-wide selection halo.
