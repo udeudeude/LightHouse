@@ -1081,6 +1081,39 @@ click('redSweep');
 assert.equal(ui.toyStatus.innerHTML,'Toys inactive.');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
  'stopping the sweep emits a clear frame');
+// Modern Lighthouse persists continuous toy activation in tableData, not in
+// a private local menu setting. Restore each toy and never replay an old board's
+// destructive or transient animation when a different board is opened.
+const visualToyIds=['redSweep','breathing','nestCycle','radar','heartbeat',
+  'triangleBounce','squareChase'];
+for(const id of visualToyIds)click(id);
+const visualBoard=localRuntimeBoard.exportState();
+assert.deepEqual(Array.from(visualBoard.tableData.activeToys).sort(),
+  visualToyIds.slice().sort(),'all continuous toy modes export losslessly');
+assert.equal(localRuntimeBoard.applyProposal(visualBoard,'seed'),true);
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys).sort(),
+  visualToyIds.slice().sort(),'import restarts all seven visual effects');
+assert.ok(toyIntervals.size>0,'restored visual effects still have one bounded ticker');
+const importedOnlyBreath=JSON.parse(JSON.stringify(visualBoard));
+importedOnlyBreath.tableData.activeToys=['breathing','futureModernToy'];
+importedOnlyBreath.tableData.redSweepPeriodSeconds=7.5;
+importedOnlyBreath.tableData.turnTimerDurationSeconds=43;
+assert.equal(localRuntimeBoard.applyProposal(importedOnlyBreath,'seed'),true);
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),['breathing'],
+  'opening another board stops the previous continuous effects');
+assert.ok(localRuntimeBoard.exportState().tableData.activeToys.includes('futureModernToy'),
+  'future modern toy metadata is preserved');
+assert.equal(Number(ui.sweepSeconds.value),7.5);
+assert.equal(Number(ui.timerSeconds.value),43);
+click('breathing');
+assert.deepEqual(Array.from(localRuntimeBoard.exportState().tableData.activeToys),
+  ['futureModernToy'],'turning off a visual toy retains unknown metadata');
+const quietBoard=JSON.parse(JSON.stringify(localRuntimeBoard.exportState()));
+quietBoard.tableData.activeToys=['futureModernToy'];
+assert.equal(localRuntimeBoard.applyProposal(quietBoard,'seed'),true);
+assert.equal(toyIntervals.size,0,'opening an inactive board releases the toy timer');
+assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[]);
+
 click('entropy');
 assert.match(ui.toyStatus.innerHTML,/Entropy Delete: every 30s/);
 const countBeforeEntropy=exported().elements.length;
