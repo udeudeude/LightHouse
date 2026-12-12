@@ -154,21 +154,21 @@ async function run(name,engine,origin){
       const toy=document.getElementById('lhMenuSection-toys');
       const nav=document.getElementById('lhMenuNavigation');
       const dice=document.getElementById('diceToggle').getBoundingClientRect();
-      const zendo=document.getElementById('zendoToggle').getBoundingClientRect();
+      const second=document.getElementById('lightLottery').getBoundingClientRect();
       return {
         scroll:panel.scrollTop,
         toyTop:toy.getBoundingClientRect().top,
         navBottom:nav.getBoundingClientRect().bottom,
         panelBottom:panel.getBoundingClientRect().bottom,
         dice:{left:dice.left,right:dice.right,height:dice.height,bottom:dice.bottom},
-        zendo:{left:zendo.left,right:zendo.right,height:zendo.height,bottom:zendo.bottom},
+        second:{left:second.left,right:second.right,height:second.height,bottom:second.bottom},
         selected:document.getElementById('lhJump-toys').getAttribute('aria-pressed')
       };
     });
     if(toyTab.scroll!==0||toyTab.selected!=='true'||
       toyTab.toyTop<toyTab.navBottom-5||toyTab.toyTop>=toyTab.panelBottom||
-      toyTab.dice.height<44||toyTab.zendo.height<44||
-      toyTab.dice.left<0||toyTab.zendo.right>320)
+      toyTab.dice.height<44||toyTab.second.height<44||
+      toyTab.dice.left<0||toyTab.second.right>320)
       throw Error('Toys tab must fit and expose touch-sized controls on narrow screens: '+JSON.stringify(toyTab));
     if(!(await page.locator('#diceToggle').isVisible())||
       (await page.locator('#add').isVisible()))
