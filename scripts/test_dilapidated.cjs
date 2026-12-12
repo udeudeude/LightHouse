@@ -3654,6 +3654,19 @@ manualFixture([
  Object.assign(manualPiece('radar-west',0,false),{x:-30,y:0})
 ]);
 const radarBaseline=toyGeometry(exported());
+// Inspect Canvas strokes to prove that the modern 13-ray phosphor fan
+// is actually painted; a toy flag and dimming equation alone are insufficient.
+function radarBeamStrokes(){
+ const strokes=[],previous=canvasContext.stroke;
+ canvasContext.stroke=function(){
+  if(typeof this.strokeStyle==='string'&&
+     this.strokeStyle.indexOf('rgba(53,255,103,')===0)
+   strokes.push({style:this.strokeStyle,width:this.lineWidth});
+  return previous.apply(this,arguments);
+ };
+ try{events['window:resize']();}finally{canvasContext.stroke=previous;}
+ return strokes;
+}
 click('radar');
 assert.match(ui.radar.innerHTML,/Radar: on/);
 assert.equal(toyIntervals.size>0,true);
@@ -3661,6 +3674,13 @@ drawing.lightAlphas=[];
 advanceToys(100);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
  'Radar starts illuminating its eastward beam, not the opposite footprint');
+const localBeamStrokes=radarBeamStrokes();
+assert.equal(localBeamStrokes.length,13,
+ 'Radar draws the modern twelve trailing phosphor rays plus the leading green ray');
+assert.equal(localBeamStrokes[12].style,'rgba(53,255,103,0.72)');
+assert.equal(localBeamStrokes[12].width,1.5);
+assert.ok(localBeamStrokes[0].width<localBeamStrokes[12].width);
+
 const radarPositionsBeforePan=JSON.stringify(exported().elements);
 if(ui.rotateMode.innerHTML!=='Two-finger: pan')
  for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
@@ -3705,6 +3725,8 @@ assert.equal(toyGeometry(exported()),radarBaseline);
 click('radar');
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'stopping Radar restores full brightness');
+assert.equal(radarBeamStrokes().length,0,'stopping Radar clears the phosphor fan');
+
 manualFixture([
  Object.assign(manualPiece('heartbeat-first',0,false),{x:-25}),
  Object.assign(manualPiece('heartbeat-second',2,false),{x:25})
@@ -3742,6 +3764,8 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
  heartbeatOddId:'heartbeat-first',heartbeatElapsedMs:8000
 }),true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().radarActive,true);
+assert.equal(radarBeamStrokes().length,13,
+ 'a paired modern Controller projects its green Radar beam to this Display');
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatActive,true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatOddId,'heartbeat-first');
 assert.ok(toyIntervals.size>0,'projected continuous lights require a live repaint timer');
@@ -3757,6 +3781,8 @@ assert.equal(toyGeometry(exported()),heartbeatBaseline,
  'projected toys must never change saved geometry');
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1]);
+assert.equal(radarBeamStrokes().length,0,
+ 'clearing the Remote runtime clears its previously projected phosphor beam');
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(toyIntervals.size,0,'disconnecting Remote must stop idle repaint intervals');
 // A peer may omit optional angle data on subsequent runtime frames.
