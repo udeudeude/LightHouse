@@ -131,6 +131,29 @@
     }
     ctx.closePath();ctx.fill();
   }
+  function cubePyramid(ctx,poly,x,y,radius,pips,inverted,inradius){
+    // Modern _paintPyramidFace: 1.75 height/base profile, outlined, with
+    // one/two/three black pips near the corresponding triangle's base.
+    var halfHeight=radius*.72,halfBase=halfHeight/1.75,
+      direction=inverted?-1:1,points=[
+        [.5+x/2,.5+(y-halfHeight*direction)/2],
+        [.5+(x+halfBase)/2,.5+(y+halfHeight*direction)/2],
+        [.5+(x-halfBase)/2,.5+(y+halfHeight*direction)/2]
+      ],p,i;
+    ctx.beginPath();
+    for(i=0;i<points.length;i++){
+      p=quadPoint(poly,points[i][0],points[i][1]);
+      if(!i)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    }
+    ctx.closePath();ctx.strokeStyle='#111111';
+    ctx.lineWidth=Math.max(1,inradius*.075);ctx.lineJoin='round';
+    ctx.stroke();
+    var pipY=y+direction*halfHeight*.68,
+      spacing=halfBase*.62,startX=x-spacing*(pips-1)/2;
+    for(i=0;i<pips;i++)
+      quadDot(ctx,poly,.5+(startX+i*spacing)/2,.5+pipY/2,
+        Math.max(.55,inradius*.068));
+  }
   function cubeMark(ctx,kind,face,poly,inradius){
     var center=quadPoint(poly,.5,.5),i,mark,pairs,r,pattern,n,
       colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
@@ -177,17 +200,18 @@
       ctx.stroke();return;
     }
     if(kind==='pyramid'){
-      // Same single/paired small, medium, large ordering as modern.
-      var sizes=face<3?[face+1]:face===3?[1,2]:face===4?[1,3]:[2,3];
-      for(i=0;i<sizes.length;i++){
-        var size=sizes[i]*.10,offset=sizes.length===1?0:i===0?-.24:.24;
-        quadShape(ctx,poly,[[.5+offset,.5-size*1.4],
-          [.5+offset+size*.60,.5+size], [.5+offset-size*.60,.5+size]]);
-        // Tiny white pip distinguishes sizes even when the silhouette shrinks.
-        var pip=quadPoint(poly,.5+offset,.5+size*.35);
-        ctx.fillStyle='#ffffff';ctx.beginPath();
-        ctx.arc(pip[0],pip[1],Math.max(.55,inradius*.045),0,pi*2);
-        ctx.fill();ctx.fillStyle='#111111';
+      if(face===0)cubePyramid(ctx,poly,0,.04,.39,1,false,inradius);
+      else if(face===1)cubePyramid(ctx,poly,0,.04,.78,2,false,inradius);
+      else if(face===2)cubePyramid(ctx,poly,0,.03,1.17,3,false,inradius);
+      else if(face===3){
+        cubePyramid(ctx,poly,-.29,-.17,.30,1,true,inradius);
+        cubePyramid(ctx,poly,.22,.18,.60,2,false,inradius);
+      }else if(face===4){
+        cubePyramid(ctx,poly,-.32,-.21,.30,1,true,inradius);
+        cubePyramid(ctx,poly,.24,.18,.90,3,false,inradius);
+      }else{
+        cubePyramid(ctx,poly,-.34,-.23,.60,2,true,inradius);
+        cubePyramid(ctx,poly,.28,.20,.90,3,false,inradius);
       }
       return;
     }
@@ -199,7 +223,10 @@
     ctx.font='bold '+Math.max(6,Math.min(kind==='treehouse'?12:17,
       inradius*(n>3 ? 0.75 : n>1 ? 0.95 : 1.4))).toFixed(2)+'px Arial';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(mark,center[0],center[1]);
+    if(kind==='treehouse' && typeof ctx.save==='function'){
+      ctx.save();ctx.translate(center[0],center[1]);
+      ctx.rotate(pi/4);ctx.fillText(mark,0,0);ctx.restore();
+    }else ctx.fillText(mark,center[0],center[1]);
   }
   function paint(canvas,kind,faceIndex,rollTick,fromFace){
     var m=kinds[kind],ctx,side,center,scale,rot,points,polygons=[],f,normal,
