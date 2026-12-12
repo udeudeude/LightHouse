@@ -1676,6 +1676,24 @@ click('undo');
 assert.ok(Math.abs(board().shapes[0].x)<.001&&
   Math.abs(board().shapes[1].x-23)<.001,
   'one Undo restores both the moving piece and the pushed neighbor');
+// A pushed nest stays rigid; cancellation rolls back the neighbor as well
+// as the piece under the fingers. This must work with the switch still off.
+groupedCollisionScene(1,[1,2]);
+const beforeRigidTouch=JSON.stringify(board());
+const rigidP=modernFinger(85,cx,cy),rigidQ=modernFinger(86,cx+10,cy);
+const rigidMovedP=modernFinger(85,cx+advance,cy),
+  rigidMovedQ=modernFinger(86,cx+10+advance,cy);
+modernTouch('touchstart',[rigidP]);modernTouch('touchstart',[rigidP,rigidQ]);
+modernTouch('touchmove',[rigidMovedP,rigidMovedQ]);
+assert.ok(board().shapes[1].x>23.1&&
+  Math.abs(board().shapes[1].x-board().shapes[2].x)<.001,
+  'modern two-finger collision carries the complete target nest');
+events.touchcancel();
+assert.equal(JSON.stringify(board()),beforeRigidTouch,
+  'touch cancellation restores every pushed structure member exactly');
+modernTouch('touchend',[],[rigidMovedP,rigidMovedQ]);
+assert.equal(JSON.stringify(board()),beforeRigidTouch,
+  'late release after cancellation must not commit any pushed geometry');
 collisionScene({secondX:18,firstOutline:false,secondOutline:false});
 const rotA=modernFinger(83,cx-5,cy),rotB=modernFinger(84,cx+5,cy);
 modernTouch('touchstart',[rotA]);modernTouch('touchstart',[rotA,rotB]);
