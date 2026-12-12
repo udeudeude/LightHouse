@@ -965,12 +965,25 @@ assert.deepEqual(Array.from(lotterySelecting.activeToys),['lightLottery']);
 assert.equal(lotterySelecting.lotteryChoiceId,null,
  'the opening 120 ms beat must leave all contestants dark');
 assert.equal(lotterySelecting.lotteryWinnerAge,null);
+const modernToySource=fs.readFileSync('lib/ui/board_screen.dart','utf8');
+assert.match(modernToySource,/'effectOpacities': _effectOpacities/);
+assert.match(modernToySource,/'burstCenter': _burstCenter/);
+const firstLightId=toyBoardBefore.elements[0].id;
+assert.equal(lotterySelecting.effectOpacities[firstLightId],0,
+ 'modern Remote must see the completely dark initial lottery frame');
+assert.equal(lotterySelecting.burstCenter,null);
+assert.equal(lotterySelecting.burstProgress,null);
 advanceToys(120);
 assert.equal(typeof localRuntimeBoard.localRuntimeState().lotteryChoiceId,'string',
  'the first contestant should light after the opening beat');
 advanceToys(11000);
 advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
+assert.ok(lotteryWinner.burstCenter &&
+ lotteryWinner.burstProgress>.82&&lotteryWinner.burstProgress<.85,
+ 'outbound modern Remote carries the moving 840 ms winner burst');
+assert.equal(lotteryWinner.effectOpacities[lotteryWinner.lotteryChoiceId],1,
+ 'winner stays fully lit in the modern per-piece opacity map');
 assert.ok(exported().elements.some(piece=>piece.id===lotteryWinner.lotteryChoiceId),
  'winner must be a current pyramid in the authoritative board');
 assert.ok(lotteryWinner.lotteryWinnerAge>.32&&lotteryWinner.lotteryWinnerAge<.34);
@@ -2190,6 +2203,33 @@ assert.equal(remoteBoard.applyRuntime({
 assert.equal(remoteBoard.remoteRuntimeState().turnTimerProgress,.5);
 const updatesBeforeReceive=localRuntimeUpdates;
 assert.equal(remoteBoard.remoteRuntimeState().redSweepY,.3);
+// Modern Controller publishes per-piece opacities and burst independently of
+// activeToys, so one-shot Light Lottery/Hot Potato needs no compact hint.
+const modernLightId=exported().elements[0].id;
+const modernLightFrame={activeToys:[],effectOpacities:{
+  [modernLightId]:.09},burstCenter:{xMm:60,yMm:80},burstProgress:.22};
+assert.equal(remoteBoard.applyRuntime(modernLightFrame),true);
+assert.equal(remoteBoard.remoteRuntimeState().effectOpacities[modernLightId],.09);
+assert.equal(remoteBoard.remoteRuntimeState().burstProgress,.22);
+assert.equal(remoteBoard.remoteRuntimeState().burstCenter.xMm,60);
+assert.equal(remoteBoard.remoteRuntimeState().burstCenter.yMm,80);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ effectOpacities:{[modernLightId]:-1}}),false,
+ 'negative modern opacity must be rejected before changing the projection');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ effectOpacities:{[modernLightId]:Infinity}}),false,
+ 'nonfinite modern intensity must never reach Canvas');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ effectOpacities:{[modernLightId]:.5},burstProgress:.2}),false,
+ 'a winner burst with no center is invalid');
+assert.equal(remoteBoard.remoteRuntimeState().burstProgress,.22,
+ 'invalid updates keep the previously valid winner burst');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],effectOpacities:{},
+ burstCenter:null,burstProgress:null}),true);
+assert.equal(remoteBoard.remoteRuntimeState().burstProgress,null);
+assert.equal(Object.keys(remoteBoard.remoteRuntimeState().effectOpacities).length,0);
+assert.equal(JSON.stringify(exported()),beforeRemoteToy,
+ 'incoming modern toy effects must never mutate board storage');
 assert.equal(remoteBoard.applyRuntime({activeToys:['lightLottery'],
  lotteryChoiceId:rippleId,lotteryWinnerAge:null}),true);
 assert.equal(remoteBoard.remoteRuntimeState().lotteryChoiceId,rippleId);

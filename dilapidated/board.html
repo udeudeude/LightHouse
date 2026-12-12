@@ -823,6 +823,13 @@ function localRuntimeState(){
   frame.lotteryWinnerAge=toyLottery.finished?
    Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
  }
+ // Modern Lighthouse broadcasts the rendered intensity map and moving
+ // burst independently of activeToys; its one-shot randomizers are not
+ // represented by persistent activeToys entries.
+ frame.effectOpacities=localLightOpacities(now);
+ var burst=localLotteryBurst(now);
+ frame.burstCenter=burst?burst.center:null;
+ frame.burstProgress=burst?burst.progress:null;
  var dice=window.DilapidatedDiceBubble,secondDice=window.DilapidatedSecondDiceBubble;
  var diceFrame=dice&&dice.localRuntimeState?dice.localRuntimeState():null;
  var secondFrame=secondDice&&secondDice.localRuntimeState?secondDice.localRuntimeState():null;
@@ -840,6 +847,53 @@ function localRuntimeState(){
   }
  }
  return frame;
+}
+// A modern peer consumes per-piece light intensities, not the compact
+// lotteryChoiceId/hotPotatoChoiceId hints used by older lightweight peers.
+// Publish the actual painted result for every live piece, including one-shot
+// Light Lottery and Hot Potato, without changing board or Undo state.
+function localLightOpacities(now){
+ var out=Object.create(null),i,a,opacity,lottery,cycle,
+  cx=c.width/2+ox,cy=c.height/2+oy,radarAngle=toyRadarAt?
+  radarPosition(now,toyRadarAt,toyRadarOffset):null;
+ var sweepY=toySweepAt?c.height*redSweepPosition(now):null;
+ var nestCounts=Object.create(null);
+ if(toyNestCycleAt)for(i=0;i<s.length;i++){
+  a=s[i];if(a.group&&a.groupKind==='nest')
+   nestCounts[a.group]=(nestCounts[a.group]||0)+1;
+ }
+ cycle=toyNestCycleAt?2-(Math.floor((now-toyNestCycleAt)/580)%3):-1;
+ for(i=0;i<s.length;i++){
+  a=s[i];lottery=lotteryElementOpacity(a.id,now);
+  opacity=lottery===null?1:lottery;
+  if(lottery===null){
+   if(toyBreathingAt)opacity=Math.min(opacity,breathingOpacity(a,now,toyBreathingAt));
+   if(radarAngle!==null)
+    opacity=Math.min(opacity,radarOpacity(cx+a.x*ppm,cy+a.y*ppm,radarAngle));
+   if(toyHeartbeatAt)
+    opacity=Math.min(opacity,heartbeatOpacity(a,now,toyHeartbeatAt,toyHeartbeatOddId));
+   if(sweepY!==null){
+    var poly=polygon(a),low=Infinity,high=-Infinity,j,y;
+    for(j=0;j<poly.length;j++){
+     y=cy+poly[j][1]*ppm;low=Math.min(low,y);high=Math.max(high,y);
+    }
+    if(sweepY<low||sweepY>high)opacity=Math.min(opacity,.035);
+   }
+   if(toyNestCycleAt&&a.group&&a.groupKind==='nest'&&nestCounts[a.group]>1)
+    opacity=a.size===cycle?1:.025;
+  }
+  if(toyFade&&toyFade.id===a.id)
+   opacity*=Math.max(0,1-(now-toyFade.started)/1080);
+  out[a.id]=Math.max(0,Math.min(1,opacity));
+ }
+ return out;
+}
+function localLotteryBurst(now){
+ if(!toyLottery||!toyLottery.finished)return null;
+ var age=now-toyLottery.finished,a=toyPiece(toyLottery.choice);
+ if(!a||age<0||age>840)return null;
+ return {center:{xMm:(c.width/2+ox)/ppm+a.x,yMm:(c.height/2+oy)/ppm+a.y},
+  progress:Math.max(0,Math.min(1,age/840))};
 }
 function notifyLocalToyRuntime(){
  if(localToyRuntimeChanged)localToyRuntimeChanged();
@@ -874,6 +928,41 @@ function applyRemoteRuntime(payload){
    if(payload.activeToys[i]==='eventZone')eventZone=true;
  }
  var progress=null,position=null,choice=null,winnerAge=null,zoneFrame=null,zoneKey=null;
+ // Modern's effectOpacities and burst are authoritative visual projections,
+ // even during one-shot randomizers with no activeToys entry. Every value is
+ // validated before changing the previous frame or the read-only board.
+ var modernOpacities=null,modernOpacityKey=null,burstCenter=null,
+  burstProgress=null,burstKey=null,rawLights=payload.effectOpacities,lightIds,li,lightId;
+ if(rawLights!==undefined){
+  if(!rawLights||Object.prototype.toString.call(rawLights)!=='[object Object]')
+   return false;
+  lightIds=Object.keys(rawLights);
+  if(lightIds.length>300)return false;
+  modernOpacities=Object.create(null);
+  for(li=0;li<lightIds.length;li++){
+   lightId=lightIds[li];
+   if(!lightId||lightId.length>128||
+      typeof rawLights[lightId]!=='number'||!isFinite(rawLights[lightId])||
+      rawLights[lightId]<0||rawLights[lightId]>1)return false;
+   // A seed update can arrive just after its runtime frame. Ignore retired
+   // identifiers, but never draw or persist their private coordinates.
+   if(toyPiece(lightId))modernOpacities[lightId]=rawLights[lightId];
+  }
+  modernOpacityKey=JSON.stringify(modernOpacities);
+ }
+ if(payload.burstCenter!==undefined||payload.burstProgress!==undefined){
+  burstCenter=payload.burstCenter===undefined?null:payload.burstCenter;
+  burstProgress=payload.burstProgress===undefined?null:payload.burstProgress;
+  if(burstCenter!==null){
+   if(!burstCenter||Object.prototype.toString.call(burstCenter)!=='[object Object]'||
+      !validWirePoint(burstCenter,10000))return false;
+   burstCenter={xMm:burstCenter.xMm,yMm:burstCenter.yMm};
+  }
+  if(burstProgress!==null&&
+     (typeof burstProgress!=='number'||!isFinite(burstProgress)||
+      burstProgress<0||burstProgress>1||burstCenter===null))return false;
+  burstKey=JSON.stringify([burstCenter,burstProgress]);
+ }
   if(eventZone){
    var zc=payload.eventZoneCenter,zr=payload.eventZoneRadiusMm,
     zp=payload.eventZoneProgress,zd=payload.eventZoneDismiss;
@@ -1075,6 +1164,7 @@ var previous=remoteRuntime;
     previous.lotteryChoiceId===choice&&previous.lotteryWinnerAge===winnerAge&&
     previous.lotteryActive===lottery&&previous.hotPotatoActive===potato&&
     previous.hotPotatoChoiceId===potatoChoice&&previous.hotPotatoPreviousId===potatoPrevious&&previous.diceKey===diceKey&&
+    previous.modernOpacityKey===modernOpacityKey&&previous.burstKey===burstKey&&
     previous.roundedTriangleTips===roundedRemote&&
     previous.breathingActive===breathing&&previous.nestCycleActive===nestCycle&&
     previous.radarActive===radar&&previous.radarWireAngle===radarAngle&&
@@ -1096,6 +1186,8 @@ var previous=remoteRuntime;
   lotteryChoiceId:choice,lotteryWinnerAge:winnerAge,lotteryActive:lottery,
   hotPotatoActive:potato,hotPotatoChoiceId:potatoChoice,hotPotatoPreviousId:potatoPrevious,
   diceActive:dice,diceFaces:diceState,diceKey:diceKey,
+  modernOpacities:modernOpacities,modernOpacityKey:modernOpacityKey,
+  burstCenter:burstCenter,burstProgress:burstProgress,burstKey:burstKey,
   roundedTriangleTips:roundedRemote,
   breathingActive:breathing,nestCycleActive:nestCycle,
   breathingAt:breathing?(previous&&previous.breathingActive?previous.breathingAt:toyNow()):0,
@@ -1146,6 +1238,8 @@ function remoteRuntimeState(){
   hotPotatoPreviousId:remoteRuntime.hotPotatoPreviousId,
   diceActive:remoteRuntime.diceActive,diceFaces:remoteRuntime.diceFaces,
   roundedTriangleTips:remoteRuntime.roundedTriangleTips,
+  effectOpacities:remoteRuntime.modernOpacities,
+  burstCenter:remoteRuntime.burstCenter,burstProgress:remoteRuntime.burstProgress,
   breathingActive:remoteRuntime.breathingActive,
   nestCycleActive:remoteRuntime.nestCycleActive,
   radarActive:remoteRuntime.radarActive,radarAngleDegrees:remoteRuntime.radarWireAngle,
@@ -1439,6 +1533,28 @@ function drawRadarBeam(degrees){
  }
  g.restore();
 }
+// The modern BoardPainter's 20-ray winner burst is a separate layer from
+// its per-piece opacity map. Keep it invisible when a Table Display hides
+// shapes; otherwise the burst would disclose a concealed pyramid position.
+function drawModernRemoteBurst(frame){
+ if(!remoteShapesVisible||!frame||frame.burstProgress===null||
+    !frame.burstCenter)return;
+ var progress=frame.burstProgress,cx=frame.burstCenter.xMm*ppm,
+  cy=frame.burstCenter.yMm*ppm,farthest=Math.sqrt(c.width*c.width+c.height*c.height),
+  radius=farthest*(.04+progress*.96),opacity=.78*(1-progress),i,a;
+ g.save();g.strokeStyle='rgba(255,255,255,'+opacity+')';
+ g.lineWidth=Math.max(1,4*(1-progress));g.beginPath();
+ g.arc(cx,cy,radius,0,Math.PI*2);g.stroke();
+ for(i=0;i<20;i++){
+  a=2*Math.PI*i/20;
+  g.beginPath();
+  g.moveTo(cx+Math.cos(a)*radius*.7,cy+Math.sin(a)*radius*.7);
+  var outer=radius*(i%2===0?1.06:.94);
+  g.lineTo(cx+Math.cos(a)*outer,cy+Math.sin(a)*outer);
+  g.stroke();
+ }
+ g.restore();
+}
 function drawTimerBorder(progress,inset,isRemote){
  var w=Math.max(1,c.width-2*inset),h=Math.max(1,c.height-2*inset);
  var length=2*(w+h)*Math.max(0,Math.min(1,progress));
@@ -1464,9 +1580,12 @@ function drawSweepLine(progress,isRemote){
 }
 function drawToyOverlay(){
  var now=toyNow(),remote=remoteRuntime,age;
+ // Modern BoardPainter layers the expanding winner burst over pieces but
+ // below ToyOverlayPainter's timer, sweep, radar, guns and event markers.
+ drawModernRemoteBurst(remote);
  // The read-only peer projection is secondary. A local selection remains
  // authoritative for its own board, and both winner rings can be shown.
- if(remote&&remote.lotteryActive)
+ if(remote&&remote.lotteryActive&&!remote.modernOpacities)
   drawLotteryRing(remote.lotteryChoiceId,remote.lotteryWinnerAge,true,!!toyLottery);
  if(toyLottery){
   age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
@@ -2236,7 +2355,10 @@ function drawRemoteRipples(now,cx,cy){
   g.stroke();g.restore();
  }
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,lotteryActive=!!toyLottery||!!toyPotato||
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,
+ modernLights=remoteRuntime&&remoteRuntime.modernOpacities&&!(
+  toyLottery||toyPotato||toySweepAt||toyBreathingAt||toyNestCycleAt||
+  toyRadarAt||toyHeartbeatAt)?remoteRuntime.modernOpacities:null,lotteryActive=!!toyLottery||!!toyPotato||
  !!(remoteRuntime&&(remoteRuntime.lotteryActive||remoteRuntime.hotPotatoActive));
 // A projected Remote Red Sweep must dim the receiver's pieces too, not just
 // draw its red line. An independently running local sweep keeps precedence.
@@ -2267,11 +2389,13 @@ observeGhostPaths();drawGrid(cx,cy);if(remoteShapesVisible){
  if(ghostPathsActive)drawGhostPaths(cx,cy,ghostPaths);
 }if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
-visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
+visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=modernLights?null:lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
+if(modernLights&&Object.prototype.hasOwnProperty.call(modernLights,a.id))
+ g.globalAlpha*=modernLights[a.id];
 // The sweep illuminates only pieces intersected by its horizontal line,
 // using each rotated physical footprint, not just its center.
 var continuousOpacity=1;
-if(!lotteryActive){
+if(!lotteryActive&&!modernLights){
  if(breathingAt)continuousOpacity=Math.min(continuousOpacity,
   breathingOpacity(a,now,breathingAt));
  if(radarAngle!==null)continuousOpacity=Math.min(continuousOpacity,
