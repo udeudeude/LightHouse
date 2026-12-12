@@ -2433,7 +2433,13 @@ function importNamedArchiveText(raw){
 }
 bind('exportNamedArchive',function(){
  try{
-  var boards=namedBoards(),names=Object.keys(boards),raw=JSON.stringify(boards),a,url;
+  var original=localStorage.getItem(namedBoardsKey),boards,names,raw,a,url;
+  if(original===null){namedNotice('No saved boards to export.');return;}
+  // Only advertise a portable archive if the exact bytes can be restored
+  // through this same importer. Damaged and oversized archives remain
+  // available through Copy saved-board archive for manual recovery.
+  boards=parsedNamedArchive(original);
+  names=Object.keys(boards);raw=JSON.stringify(boards);
   if(!names.length){namedNotice('No saved boards to export.');return;}
   a=document.createElement('a');
   if(typeof Blob!=='undefined'&&window.URL&&window.URL.createObjectURL&&'download' in a){

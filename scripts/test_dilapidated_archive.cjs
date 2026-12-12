@@ -91,6 +91,13 @@ app.click('exportNamedArchive');
 assert.equal(app.copies.length,1,'copy fallback is necessary on older Safari');
 assert.equal(JSON.parse(app.copies[0]).Existing,original);
 assert.equal(JSON.parse(app.copies[0])['Existing (imported 2)'],updated);
+// A seemingly readable directory with a corrupt saved table must not be
+// advertised as an archive that can actually be restored.
+const badExport=launch({[key]:JSON.stringify({Broken:'{bad'})});
+badExport.click('exportNamedArchive');
+assert.equal(badExport.copies.length,0);
+assert.match(badExport.ui.namedStatus.textContent,/Could not export saved boards/);
+assert.equal(badExport.saved[key],JSON.stringify({Broken:'{bad'}));
 app.file(JSON.stringify({FromFile:board('File imported')}));
 assert.equal(JSON.parse(app.saved[key]).FromFile,board('File imported'),
  'FileReader-based archive import must work without clipboard access');
