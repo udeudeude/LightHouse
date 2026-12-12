@@ -780,6 +780,64 @@ for(const layout of [
   assert.ok(drawing.curves>=layout.curves,'missing curves for '+layout.name);
   assert.ok(drawing.labels>=layout.labels,'missing labels for '+layout.name);
 }
+// Regression for the actual modern special-underlay layer hierarchy, not
+// merely the presence of strokes somewhere on the board. Capture styles at
+// stroke/fill time so later Canvas state changes cannot mask regressions.
+function traceSpecialUnderlay(name){
+  const records={strokes:[],fills:[],rects:[]};
+  const stroke=canvasContext.stroke,fill=canvasContext.fill,
+    fillRect=canvasContext.fillRect;
+  canvasContext.stroke=function(){
+    records.strokes.push({style:this.strokeStyle,width:this.lineWidth,
+      cap:this.lineCap,join:this.lineJoin});
+    return stroke.apply(this,arguments);
+  };
+  canvasContext.fill=function(){
+    records.fills.push(this.fillStyle);
+    return fill.apply(this,arguments);
+  };
+  canvasContext.fillRect=function(){
+    records.rects.push(this.fillStyle);
+    return fillRect.apply(this,arguments);
+  };
+  try {
+    ui.grid.value=name;ui.grid.onchange();
+  } finally {
+    canvasContext.stroke=stroke;
+    canvasContext.fill=fill;
+    canvasContext.fillRect=fillRect;
+  }
+  return records;
+}
+function strokesIn(trace,alpha){
+  return trace.strokes.filter(x=>x.style==='rgba(255,255,255,'+alpha+')');
+}
+const sandshipsTrace=traceSpecialUnderlay('sandships');
+assert.ok(strokesIn(sandshipsTrace,'.30').length>=8,
+  'Sandships needs eight subdued canals');
+assert.ok(strokesIn(sandshipsTrace,'.66').length>=1 &&
+          strokesIn(sandshipsTrace,'.52').length>=4 &&
+          strokesIn(sandshipsTrace,'.46').length>=20,
+  'Sandships city/port contrast must match the modern painter');
+const warTrace=traceSpecialUnderlay('worldWar5');
+assert.ok(strokesIn(warTrace,'.34').length>=6 &&
+          strokesIn(warTrace,'.55').length>=18,
+  'World War 5 continent triangles and nodes require distinct line weights');
+assert.ok(strokesIn(warTrace,'.24').length>=14 &&
+          strokesIn(warTrace,'.32').length>=2,
+  'World War 5 must have fourteen subdued routes and two accented sea links');
+const backgammonTrace=traceSpecialUnderlay('martianBackgammon');
+assert.ok(backgammonTrace.rects.filter(x=>x==='rgba(255,255,255,.48)').length>=3,
+  'Martian Backgammon needs the three modern blocker fills');
+assert.ok(backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.62)').length>=2 &&
+          backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.34)').length>=2,
+  'Martian Backgammon starting circles and arrowheads must be solid, not outlines');
+assert.ok(strokesIn(backgammonTrace,'.46').length>=2,
+  'Martian Backgammon needs both independently stroked corner triangles');
+assert.ok(strokesIn(backgammonTrace,'.62').some(x=>x.cap==='round') &&
+          strokesIn(backgammonTrace,'.34').some(x=>x.cap==='round'),
+  'Both Martian Backgammon tracks require rounded modern strokes');
+
 ui.grid.value='wheel';ui.grid.onchange();
 const wheelX=(236.159564-147.6495)*127/141.2275;
 const wheelY=(173.468715-146.4045)*127/141.2275;
