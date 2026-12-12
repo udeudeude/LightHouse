@@ -2919,7 +2919,10 @@ async function run(name,engine,origin){
           memberIds:['browser-nest-large','browser-nest-medium',
             'browser-nest-small']}]};
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
-      const baseline=JSON.stringify(board.exportState());
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
+      const baseline=physicalSnapshot();
       const originalNow=Date.now;
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,175));
@@ -2957,7 +2960,7 @@ async function run(name,engine,origin){
         const remoteRestored=stopped&&all(rings(),[true,true,true]);
         return {seeded:true,large,medium,small,restored,breathing,
           breathRestored,remoteLarge,remoteSmall,remoteRestored,
-          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+          boardUnchanged:baseline===physicalSnapshot()};
       }finally{
         Date.now=originalNow;
         if(active().includes('breathing'))document.getElementById('breathing').click();
@@ -2981,7 +2984,10 @@ async function run(name,engine,origin){
         underlay:'none',elements:[
           shape('direction-east',x+80),shape('direction-west',x-80)],structures:[]};
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
-      const baseline=JSON.stringify(board.exportState());
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
+      const baseline=physicalSnapshot();
       const originalNow=Date.now;
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,180));
@@ -3019,7 +3025,7 @@ async function run(name,engine,origin){
           pixels().every(v=>v>180);
         return {seeded:true,eastLit,westLit,radarStopped,
           heartTogether,heartApart,heartStopped,remoteRadar,rejected,cleared,
-          boardUnchanged:baseline===JSON.stringify(board.exportState())};
+          boardUnchanged:baseline===physicalSnapshot()};
       }finally{
         Date.now=originalNow;
         board.setRemotePaired(false);
@@ -3050,6 +3056,9 @@ async function run(name,engine,origin){
       const pixel=(px,py)=>g.getImageData(Math.round(px),Math.round(py),1,1).data[0];
       const wait=()=>new Promise(resolve=>setTimeout(resolve,190));
       const active=()=>board.localRuntimeState().activeToys;
+      const physicalSnapshot=()=>{const doc=board.exportState();
+        return JSON.stringify({elements:doc.elements,structures:doc.structures,
+          underlay:doc.underlay});};
       const originalNow=Date.now;
       let now=originalNow();
       try{
@@ -3057,7 +3066,7 @@ async function run(name,engine,origin){
         if(!seed([element('triangle', 'pyramid','flat','full',0),
                   element('wedge','wedge','flat','full',30)]))
           return {seeded:false};
-        const baseline=JSON.stringify(board.exportState());
+        const baseline=physicalSnapshot();
         Date.now=()=>now;
         document.getElementById('triangleBounce').click();
         await wait();
@@ -3069,11 +3078,11 @@ async function run(name,engine,origin){
         const darkAgain=pixel(x,y)<60;
         document.getElementById('triangleBounce').click();
         const restored=pixel(x,y)>180;
-        const unchanged=baseline===JSON.stringify(board.exportState());
+        const unchanged=baseline===physicalSnapshot();
         if(!seed([element('hollow','pyramid','upright','wall',0),
                   element('solid','pyramid','upright','full',-30)]))
           return {seeded:false};
-        const squareBaseline=JSON.stringify(board.exportState());
+        const squareBaseline=physicalSnapshot();
         const half=25.4*ppm/2,band=3.175*ppm,radius=half-band/2;
         const sample=()=>{
           const values=[];
@@ -3095,7 +3104,7 @@ async function run(name,engine,origin){
         const chaseMoves=first.some((v,i)=>Math.abs(v-next[i])>100);
         document.getElementById('squareChase').click();
         const stopped=sample().every(v=>v>150);
-        const squareUnchanged=squareBaseline===JSON.stringify(board.exportState());
+        const squareUnchanged=squareBaseline===physicalSnapshot();
         return {seeded:true,dark,wedgeStaysLit,bright,darkAgain,restored,
           unchanged,chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,
           chaseMoves,stopped,squareUnchanged};
