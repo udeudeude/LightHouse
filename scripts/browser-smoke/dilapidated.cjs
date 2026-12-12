@@ -3129,12 +3129,19 @@ async function run(name,engine,origin){
       document.getElementById('checkerUnderlays').click();
       const shade=pixel(207,340),unshaded=pixel(99,340);
       const saved=board.exportState();
-      return {outside,inside,right,shade,unshaded,underlay:saved.underlay};
+      board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Infinite checker parity',underlay:'infiniteSquare',
+        tableData:{checkerUnderlays:true},elements:[],structures:[]},'seed');
+      document.getElementById('resetView').click();
+      const infiniteCenter=pixel(207,448),infiniteNeighbor=pixel(315,448);
+      return {outside,inside,right,shade,unshaded,underlay:saved.underlay,
+        infiniteCenter,infiniteNeighbor};
     });
     if(rectGridPixels.underlay!=='grid3x3'||
        Math.abs(rectGridPixels.outside-rectGridPixels.inside)>13||
        Math.abs(rectGridPixels.right-rectGridPixels.inside)>13||
-       rectGridPixels.shade<rectGridPixels.unshaded+12)
+       rectGridPixels.shade<rectGridPixels.unshaded+12||
+       rectGridPixels.infiniteCenter<rectGridPixels.infiniteNeighbor+12)
       throw Error('Real Canvas grid boundaries/shading differ from modern geometry: '+
         JSON.stringify(rectGridPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
