@@ -61,7 +61,10 @@ function mount(storageFails,portable){
       }
     }:null,
     DilapidatedRemoteUI:{notifyLocalRuntimeChanged(){notifications++;}},
-    addEventListener(type,cb){listeners['window:'+type]=cb;}};
+    addEventListener(type,cb){
+      const key='window:'+type,previous=listeners[key];
+      listeners[key]=previous?function(event){previous(event);cb(event);}:cb;
+    }};
   const sandbox={
     document,window,Math,JSON,isFinite,localStorage:{
       getItem(k){if(storageFails)throw Error('Storage unavailable');return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null;},
