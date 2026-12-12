@@ -991,8 +991,40 @@ async function run(name,engine,origin){
       localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
     if(!Array.isArray(mediumRules.zendoDifficulties)||
         mediumRules.zendoDifficulties.join(',')!=='medium'||
-        mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
-      throw Error('Restoring Zendo difficulty failed to select a compatible rule');
+        mediumRules.zendoRuleIndex!==-1||mediumRules.zendoRuleVisible!==false)
+      throw Error('Changing difficulty without an active Zendo rule must not invent one');
+    await page.locator('#zendoRuleNext').click();
+    const drawnRule=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(drawnRule.zendoRuleIndex<0||drawnRule.zendoRuleVisible!==true)
+      throw Error('Explicit rule draw did not select an active secret rule');
+    await page.locator('#zendoRulesClose').click();
+    const ruleCard=await page.evaluate(()=>{
+      const card=document.getElementById('zendoRuleCard');
+      const text=document.getElementById('zendoRuleCardText');
+      const tray=document.getElementById('zendoTray');
+      const r=card.getBoundingClientRect(),t=tray.getBoundingClientRect();
+      return {visible:getComputedStyle(card).display!=='none',
+        text:text.textContent,length:text.textContent.length,
+        inViewport:r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+        noTrayOverlap:r.bottom<=t.top||r.right<=t.left||r.left>=t.right};
+    });
+    if(!ruleCard.visible||ruleCard.length<5||
+       !ruleCard.inViewport||!ruleCard.noTrayOverlap)
+      throw Error('The independent Zendo Master rule card is inaccessible or overlaps the palette: '+
+        JSON.stringify(ruleCard));
+    await page.locator('#zendoRuleCardHide').click();
+    const secretHidden=await page.evaluate(()=>({
+      hidden:getComputedStyle(document.getElementById('zendoRuleCard')).display==='none',
+      text:document.getElementById('zendoRuleCardText').textContent,
+      saved:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendoRuleVisible
+    }));
+    if(!secretHidden.hidden||secretHidden.text!==''||secretHidden.saved)
+      throw Error('Hiding the Master rule card must clear the text and persist secrecy');
+    await page.locator('#zendoRulesToggle').click();
+    await page.locator('#zendoRuleReveal').click();
+    if(!(await page.locator('#zendoRuleCard').isVisible()))
+      throw Error('Revealing the saved rule must restore its independent card');
     await page.locator('#zendoRulesClose').click();
     // The category menu covers the narrow board viewport. It must be
     // closed before genuine pointer interaction with the underlying canvas.
