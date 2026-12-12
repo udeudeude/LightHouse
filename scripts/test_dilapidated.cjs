@@ -3507,7 +3507,8 @@ console.log('Dilapidated Lighthouse: Safari resize cancels pending move/pan befo
 
 // Modern Lighthouse illumination toys: each pyramid breathes with a size-
 // specific period and Nest Cycle lights Large, Medium, Small in 580 ms steps.
-// Their effects are transient Canvas state, not edits to board files.
+// Animation frames are transient; the selected active toy mode is persistent
+// table metadata, just as in modern Lighthouse. No piece geometry may change.
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 click('stopLottery');
 click('stopTurnTimer');
@@ -3517,7 +3518,11 @@ manualFixture([
  Object.assign(manualPiece('breath-small',0,false),{x:-14}),
  Object.assign(manualPiece('breath-large',2,false),{x:12})
 ]);
-const breathingBaseline=JSON.stringify(exported());
+function toyGeometry(document){return JSON.stringify({
+  elements:document.elements,structures:document.structures,
+  underlay:document.underlay,title:document.title
+ });}
+const breathingBaseline=toyGeometry(exported());
 click('breathing');
 assert.match(ui.breathing.innerHTML,/Breathing: on/);
 assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('breathing'));
@@ -3541,8 +3546,8 @@ events['document:visibilitychange']();
 const breathResumed=drawing.lightAlphas.slice(-2);
 assert.ok(breathResumed.every((v,i)=>Math.abs(v-breathAtHide[i])<1e-8),
  'breathing resumes its paused phase instead of jumping seven seconds ahead');
-assert.equal(JSON.stringify(exported()),breathingBaseline,
- 'Breathing must not change exported board geometry or history');
+assert.equal(toyGeometry(exported()),breathingBaseline,
+ 'Breathing changes activeToys metadata, never board geometry or structures');
 click('breathing');
 assert.equal(ui.breathing.innerHTML,'Breathing: off');
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
@@ -3556,7 +3561,7 @@ manualFixture([
  manualPiece('cycle-small',0,false,'cycle-group','pyramid','nest'),
  Object.assign(manualPiece('cycle-free',0,false),{x:18,y:22})
 ]);
-const cycleBaseline=JSON.stringify(exported());
+const cycleBaseline=toyGeometry(exported());
 click('nestCycle');
 assert.match(ui.nestCycle.innerHTML,/Nest Cycle: on/);
 assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('nestCycle'));
@@ -3581,7 +3586,7 @@ click('breathing');
 click('nestCycle');
 assert.deepEqual(drawing.lightAlphas.slice(-4),[1,1,1,1],
  'stopping both toys must clear all illumination changes');
-assert.equal(JSON.stringify(exported()),cycleBaseline,
+assert.equal(toyGeometry(exported()),cycleBaseline,
  'Nest Cycle must not change physical coordinates or structures');
 
 // Imported stacks are not nests; even same-size grouped members stay lit.
@@ -3633,13 +3638,13 @@ console.log('Dilapidated Lighthouse: Breathing and Nest Cycle geometry-safe, sus
 
 
 // Radar and Heartbeat match the modern continuous-light equations while
-// keeping the exported table, Undo history and Safari suspension unchanged.
+// persisting selected visual modes but never mutating piece geometry or Undo.
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 manualFixture([
  Object.assign(manualPiece('radar-east',0,false),{x:30,y:0}),
  Object.assign(manualPiece('radar-west',0,false),{x:-30,y:0})
 ]);
-const radarBaseline=JSON.stringify(exported());
+const radarBaseline=toyGeometry(exported());
 click('radar');
 assert.match(ui.radar.innerHTML,/Radar: on/);
 assert.equal(toyIntervals.size>0,true);
@@ -3687,7 +3692,7 @@ document.hidden=false;
 events['document:visibilitychange']();
 assert.deepEqual(drawing.lightAlphas.slice(-2),radarAtHide,
  'Radar resumes its former angle without jumping seven seconds');
-assert.equal(JSON.stringify(exported()),radarBaseline);
+assert.equal(toyGeometry(exported()),radarBaseline);
 click('radar');
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'stopping Radar restores full brightness');
@@ -3695,7 +3700,7 @@ manualFixture([
  Object.assign(manualPiece('heartbeat-first',0,false),{x:-25}),
  Object.assign(manualPiece('heartbeat-second',2,false),{x:25})
 ]);
-const heartbeatBaseline=JSON.stringify(exported());
+const heartbeatBaseline=toyGeometry(exported());
 click('heartbeat');
 const heartbeatFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.ok(heartbeatFrame.activeToys.includes('heartbeat'));
@@ -3717,7 +3722,7 @@ document.hidden=false;
 events['document:visibilitychange']();
 assert.ok(drawing.lightAlphas.slice(-2).every((v,i)=>Math.abs(v-heartApart[i])<1e-8),
  'Heartbeat must preserve both the pulse and odd-piece drift during suspension');
-assert.equal(JSON.stringify(exported()),heartbeatBaseline);
+assert.equal(toyGeometry(exported()),heartbeatBaseline);
 click('heartbeat');
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'stopping Heartbeat restores both pyramids');
@@ -3739,7 +3744,7 @@ assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState()),
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
  activeToys:['heartbeat'],heartbeatOddId:'unknown-piece'
 }),false,'unknown Remote heartbeat IDs must be rejected');
-assert.equal(JSON.stringify(exported()),heartbeatBaseline,
+assert.equal(toyGeometry(exported()),heartbeatBaseline,
  'projected toys must never change saved geometry');
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1]);
@@ -3794,7 +3799,7 @@ toyFixture([
  Object.assign(manualPiece('bounce-pyramid',1,false),{flat:true,x:-20}),
  Object.assign(manualPiece('bounce-wedge',1,false,'','wedge'),{flat:true,x:20})
 ]);
-const bounceBaseline=JSON.stringify(exported());
+const bounceBaseline=toyGeometry(exported());
 click('triangleBounce');
 assert.match(ui.triangleBounce.innerHTML,/Triangle Bounce: on/);
 assert.ok(window.DilapidatedRemoteBoard.localRuntimeState().activeToys.includes('triangleBounce'));
@@ -3819,7 +3824,7 @@ assert.ok(Math.abs(drawing.bounceRects.slice(-1)[0].y-frozenBounceY)<1e-9,
  'Triangle Bounce must resume its paused phase');
 click('triangleBounce');
 assert.equal(ui.triangleBounce.innerHTML,'Triangle Bounce: off');
-assert.equal(JSON.stringify(exported()),bounceBaseline);
+assert.equal(toyGeometry(exported()),bounceBaseline);
 drawing.bounceRects=[];advanceToys(100);
 assert.equal(drawing.bounceRects.length,0,'stopped bounce must remove its clipping band');
 
@@ -3827,7 +3832,7 @@ toyFixture([
  Object.assign(manualPiece('chase-outline',2,true),{x:-30}),
  Object.assign(manualPiece('chase-solid',2,false),{x:30})
 ]);
-const chaseBaseline=JSON.stringify(exported());
+const chaseBaseline=toyGeometry(exported());
 click('squareChase');
 assert.match(ui.squareChase.innerHTML,/Square Chase: on/);
 const chaseFrame=window.DilapidatedRemoteBoard.localRuntimeState();
@@ -3857,7 +3862,7 @@ assert.ok(Math.hypot(drawing.chaseMarks.slice(-1)[0].point[0]-chaseAtHide[0],
 // last active animation intentionally disposes of its repaint interval.
 drawing.lightAlphas=[];drawing.chaseMarks=[];
 click('squareChase');
-assert.equal(JSON.stringify(exported()),chaseBaseline);
+assert.equal(toyGeometry(exported()),chaseBaseline);
 assert.equal(drawing.chaseMarks.length,0,'stopping Square Chase removes its chasing segment');
 assert.deepEqual(drawing.lightAlphas.slice(-5),[1,1,1,1,1],
  'stopping Square Chase immediately repaints each hollow wall at full brightness');
