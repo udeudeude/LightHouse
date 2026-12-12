@@ -2375,6 +2375,71 @@ async function run(name,engine,origin){
     if(Object.values(nearestUnderlayInBrowser).some(value=>!value))
       throw Error('Chromium/WebKit nearest underlay or flat Wheel mismatch: '+
         JSON.stringify(nearestUnderlayInBrowser));
+    // Inspect actual Chromium/WebKit Canvas pixels for three special boards.
+    // Modern-source geometry predicts which markers must be brighter; this
+    // catches a renderer that records the right paths but paints no pixels.
+    const specialUnderlayPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const context=canvas.getContext('2d');
+      const input=document.getElementById('ppm');
+      const original=input.value;
+      const scan=(x,y)=>{
+        let brightest=0;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+          const xx=Math.round(x+dx),yy=Math.round(y+dy);
+          if(xx<0||xx>=canvas.width||yy<0||yy>=canvas.height)continue;
+          brightest=Math.max(brightest,context.getImageData(xx,yy,1,1).data[0]);
+        }
+        return brightest;
+      };
+      const seed=name=>board.applyProposal({format:'lighthouse-board',
+        version:4,title:'Special board pixel test',underlay:name,
+        structures:[],elements:[]},'seed');
+      let result={calibrated:false,sandships:false,martian:false,war:false};
+      try {
+        // Use an explicit physical scale so the 5x5 board fits a phone width.
+        input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+        const ppm=board.dimensions().pixelsPerMm;
+        result.calibrated=Math.abs(ppm-2)<.02;
+        const cx=canvas.width/2,cy=canvas.height/2,cell=27*ppm;
+        if(seed('sandships')){
+          const centerCity=scan(cx+15*ppm,cy);
+          const cornerCity=scan(cx-58*ppm+15*ppm,cy-48*ppm);
+          result.sandships=centerCity>cornerCity+12&&cornerCity>65;
+        }
+        if(seed('martianBackgammon')){
+          const left=cx-2.5*cell,top=cy-2.5*cell;
+          const darkHead=scan(left+.42*cell,top+(.16+.16)*cell);
+          const lightHead=scan(left+4.60*cell,top+(4.84-.16)*cell);
+          result.martian=darkHead>lightHead+35&&
+            darkHead>100&&lightHead>40;
+        }
+        if(seed('worldWar5')){
+          // The board is no longer a blank rectangle: all six continent
+          // groups produce visible pixels in their independent regions.
+          // Modern _worldWarPoints rotates six source-centers a quarter
+          // turn around the physical center (not a simple 3x2 rectangle).
+          const positions=[[38,-52],[-38,-37.44],[42.56,-8],
+            [-22.8,1],[32.68,36.4],[-40.28,52]];
+          result.war=positions.every(pair=>{
+            const x=cx+pair[0]*ppm,y=cy+pair[1]*ppm;
+            let lit=0;
+            for(let yy=-26;yy<=26;yy+=4)
+              for(let xx=-26;xx<=26;xx+=4)
+                if(scan(x+xx,y+yy)>20)lit++;
+            return lit>=2;
+          });
+        }
+      } finally {
+        input.value=original;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      return result;
+    });
+    if(Object.values(specialUnderlayPixels).some(value=>!value))
+      throw Error('Chromium/WebKit special-underlay pixel parity failed: '+
+        JSON.stringify(specialUnderlayPixels));
     const lotteryPhases=await page.evaluate(async()=>{
       const board=window.DilapidatedRemoteBoard,
         canvas=document.getElementById('c'),
