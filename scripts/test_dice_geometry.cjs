@@ -49,6 +49,20 @@ for(const [kind,details] of Object.entries(shapes)){
     }
   }
 }
+// Modern rolls ease from the previous committed face toward the new face,
+// rather than broadcasting eight unrelated random face values.
+const inFlightStart=fakeCanvas();
+const inFlightEnd=fakeCanvas();
+assert.equal(art.paint(inFlightStart.canvas,'d20',19,0,0),true);
+assert.equal(art.paint(inFlightEnd.canvas,'d20',19,8,0),true);
+assert.ok(inFlightStart.marks.labels.some(mark=>mark.value==='1'),
+  'The orientation at animation start must show the previous face');
+assert.ok(inFlightEnd.marks.labels.some(mark=>mark.value==='20'),
+  'The orientation at animation completion must show the committed face');
+const inFlightMid=fakeCanvas();
+assert.equal(art.paint(inFlightMid.canvas,'d20',19,4,0),true);
+assert.ok(inFlightMid.marks.fills>1&&inFlightMid.marks.strokes>1,
+  'Halfway through the cubic-eased spin the mesh must remain drawable');
 assert.equal(art.describe('unknown'),null);
 assert.equal(art.paint(fakeCanvas().canvas,'unknown',0),false);
 assert.equal(art.paint(fakeCanvas().canvas,'d20',20),false);
