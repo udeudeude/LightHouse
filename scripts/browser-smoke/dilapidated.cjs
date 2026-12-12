@@ -3474,13 +3474,19 @@ async function run(name,engine,origin){
           eventZoneCenter:{xMm:cx/ppm,yMm:cy/ppm},
           eventZoneRadiusMm:15,eventZoneProgress:.75,eventZoneDismiss:0});
         const zoneVisible=ringSample()>ringBaseline+18;
+        // Modern paints the same 70% white ring in local and Remote views.
+        // Check real Canvas coverage, not just the presence of a faint ring.
+        const ringPixels=ctx.getImageData(ringX-1,ringY-1,3,3).data;
+        let zoneSourceContrast=false;
+        for(let p=0;p<ringPixels.length;p+=4)
+          if(ringPixels[p]>135)zoneSourceContrast=true;
         const zoneCleared=board.applyRuntime({activeToys:[],
           eventZoneCenter:null,eventZoneRadiusMm:null,
           eventZoneProgress:null,eventZoneDismiss:0})&&
           ringSample()<ringBaseline+8;
         return {seeded:true,received,bright,invalid,survivesInvalid,
           hidden,revealed,modernTrails,modernBright,modernInvalid,
-          modernPreserved,stopped,modernZone,zoneVisible,zoneCleared,
+          modernPreserved,stopped,modernZone,zoneVisible,zoneSourceContrast,zoneCleared,
           persistentlyClean:board.exportState().elements.length===1};
       }finally{
         board.setRemotePaired(false);
