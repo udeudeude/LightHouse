@@ -935,11 +935,14 @@ async function run(name,engine,origin){
     await page.locator('#zendoRulesClose').click();
     // The category menu covers the narrow board viewport. It must be
     // closed before genuine pointer interaction with the underlying canvas.
-    if(await page.locator('#close').isVisible())
-      await page.locator('#close').click();
+    if(await page.locator('#panel').isVisible())
+      await page.locator('#menu').click();
     // Real-browser double-tap: Zendo 2.0 creates Medium pyramids, then
     // cycles pyramid -> wedge -> block rather than Small -> Medium -> Large.
     const zendoNewPiece=await page.evaluate(()=>{
+      // The preceding resize/recovery tests may have left the board origin
+      // off-screen. Exercise the visible piece after a real Center board command.
+      document.getElementById('resetView').click();
       document.getElementById('add').click();
       const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
       const a=b.shapes[b.shapes.length-1];
@@ -950,19 +953,23 @@ async function run(name,engine,origin){
       // double-tapping one is NOT a pyramid gesture. Target the visible
       // exposed area of the medium pyramid instead of a covering stone.
       let tap=null;
-      for(const dx of [.35,-.35,.25,-.25]){
-        const px=x+dx*19.84375*b.ppm;
-        if(px>2&&px<innerWidth-2&&
-            document.elementFromPoint(px,y)===document.getElementById('c')){
-          tap={x:px,y};break;
-        }
+      const targets=[];
+      for(const [dx,dy] of [[.35,0],[-.35,0],[.35,.35],[-.35,-.35],[0,.35],[0,-.35]]){
+        const px=x+dx*19.84375*b.ppm,py=y+dy*19.84375*b.ppm;
+        const top=px>2&&py>2&&px<innerWidth-2&&py<innerHeight-2?
+          document.elementFromPoint(px,py):null;
+        targets.push(top?top.id||top.className||top.tagName:'outside viewport');
+        if(!tap&&top===document.getElementById('c'))tap={x:px,y:py};
       }
-      return {size:a.size,kind:a.kind,tap};
+      return {size:a.size,kind:a.kind,tap,targets,
+        center:{x,y,ppm:b.ppm},panel:getComputedStyle(document.getElementById('panel')).display,
+        rules:getComputedStyle(document.getElementById('zendoRulesPanel')).display};
     });
     if(zendoNewPiece.kind!=='pyramid'||zendoNewPiece.size!==1)
       throw Error('Zendo 2.0 must create a Medium upright pyramid');
     if(!zendoNewPiece.tap)
-      throw Error('Zendo 2.0 piece has no exposed canvas target between marking stones');
+      throw Error('Zendo 2.0 piece has no exposed canvas target: '+
+        JSON.stringify(zendoNewPiece));
     await page.mouse.click(zendoNewPiece.tap.x,zendoNewPiece.tap.y,
       {clickCount:2,delay:65});
     const zendoWedge=await page.evaluate(()=>{
@@ -1079,6 +1086,12 @@ async function run(name,engine,origin){
           Math.abs(value-[0,.5,1,.5,0,.5][i])>.002))
       throw Error('Browser Red Sweep must move down and back without a jump: '+
         JSON.stringify(redSweepMotion));
+    // The Zendo/Toys category controls above intentionally navigate away
+    // from Edit; restore the full menu for the pre-existing mixed-workflow
+    // regression checks below (rotation, file import, and structures).
+    if(!(await page.locator('#panel').isVisible()))
+      await page.locator('#menu').click();
+    await page.locator('#lhJump-all').click();
     await page.locator('#rotationSnap').selectOption('30');
     if(await page.evaluate(()=>localStorage.getItem('dilapidated-rotation-snap-v1'))!=='30')
       throw Error('Rotation snapping preference did not persist');
