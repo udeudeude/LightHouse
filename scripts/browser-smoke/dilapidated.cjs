@@ -1003,6 +1003,7 @@ async function run(name,engine,origin){
     await page.locator('#undo').click();
     if(!(await page.locator('#zendoLayer').isVisible()))
       throw Error('Zendo Off must undo as a single board command');
+    await page.locator('#lhJump-toys').click();
     await page.locator('#lightLottery').click();
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
