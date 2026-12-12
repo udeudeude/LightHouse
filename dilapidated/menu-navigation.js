@@ -1,5 +1,5 @@
 /* Lightweight, ES5-only navigation for Dilapidated Lighthouse.
- * Organizes existing controls without replacing handlers or hiding commands.
+ * Organizes original controls into accessible categories without replacing handlers.
  * If this optional script cannot run, the original complete menu still works.
  */
 (function(root,doc){
