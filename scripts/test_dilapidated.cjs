@@ -829,9 +829,17 @@ assert.ok(strokesIn(warTrace,'.24').length>=14 &&
 const backgammonTrace=traceSpecialUnderlay('martianBackgammon');
 assert.ok(backgammonTrace.rects.filter(x=>x==='rgba(255,255,255,.48)').length>=3,
   'Martian Backgammon needs the three modern blocker fills');
-assert.ok(backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.62)').length>=2 &&
-          backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.34)').length>=2,
-  'Martian Backgammon starting circles and arrowheads must be solid, not outlines: '+JSON.stringify(backgammonTrace.fills.filter(x=>x!=='rgba(255,255,255,.38)').slice(-30)));
+// Static paint declarations and computed alpha strings can serialize as
+// either .62 or 0.62; Canvas interprets them identically.
+function filledAtAlpha(trace,alpha){
+  return trace.fills.filter(value=>{
+    const match=/^rgba\\(255,255,255,([0-9.]+)\\)$/.exec(value||'');
+    return match&&Math.abs(Number(match[1])-alpha)<.001;
+  }).length;
+}
+assert.ok(filledAtAlpha(backgammonTrace,.62)>=2 &&
+          filledAtAlpha(backgammonTrace,.34)>=2,
+  'Martian Backgammon starting circles and arrowheads must be solid, not outlines');
 assert.ok(strokesIn(backgammonTrace,'.46').length>=2,
   'Martian Backgammon needs both independently stroked corner triangles');
 assert.ok(strokesIn(backgammonTrace,'.62').some(x=>x.cap==='round') &&
