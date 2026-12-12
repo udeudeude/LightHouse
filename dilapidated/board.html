@@ -1232,10 +1232,12 @@ function stopToyTicker(){if(toyTicker!==null){clearInterval(toyTicker);toyTicker
 function startToyTicker(){
  if(document.hidden){suspendToyAnimation();return;}
  if(toyHiddenAt!==null)return;
- // Modern Hot Potato reaches 80 ms hops. A 100 ms repaint timer would
- // silently skip hops, so use 33 ms only while the chase is active.
+ // Modern Hot Potato reaches 80 ms hops. Fast projectiles need 33 ms;
+ // Radar's phosphor trail needs 50 ms to move about one trailing ray spacing
+ // per repaint, without imposing Flutter's 33 ms burden on older Safari.
+ // Other continuous lights retain the older device's 100 ms paint budget.
  var step=toyPotato||toyRicochets.length||gunShots.length||gunImpacts.length?33:
-  hasVisibleRemoteRipples()?50:100;
+  hasVisibleRemoteRipples()||toyRadarAt||remoteRuntime&&remoteRuntime.radarActive?50:100;
  if(toyTicker!==null&&toyTickerStep!==step)stopToyTicker();
  if(toyTicker===null){toyTicker=setInterval(tickToys,step);toyTickerStep=step;}
 }
