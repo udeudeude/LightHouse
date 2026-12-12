@@ -324,6 +324,25 @@ assert.ok(Math.abs(afterDirect.position.xMm-beforeDirect.position.xMm)>1||
 click('undo');
 assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(beforeDirect),
   'combined move and rotate undo together');
+// A first touch on empty space must not freeze a blank target when a second
+// touch establishes a focal midpoint directly over the pyramid.
+const sequentialBefore=exported().elements[0];
+const focalX=sequentialBefore.position.xMm*pixelScale;
+const focalY=sequentialBefore.position.yMm*pixelScale;
+events.touchstart(touchEvent([finger(61,focalX-90,focalY)]));
+events.touchstart(touchEvent([finger(61,focalX-90,focalY),
+  finger(62,focalX+90,focalY)]));
+events.touchmove(touchEvent([finger(62,focalX+105,focalY+18),
+  finger(61,focalX-75,focalY+18)]));
+events.touchend(touchEvent([], [finger(61,focalX-75,focalY+18),
+  finger(62,focalX+105,focalY+18)]));
+const sequentialAfter=exported().elements[0];
+assert.ok(sequentialAfter.position.yMm>sequentialBefore.position.yMm+1,
+  'second finger must acquire the pyramid through the focal midpoint');
+click('undo');
+assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(sequentialBefore),
+  'sequential two-finger focal movement must have an atomic Undo');
+
 // Named boards are independent, and restored pieces retain kind and shape.
 advanceToys(500); // Separate this selection from the previous tap for double-tap timing.
 canvas.onmousedown({clientX:160,clientY:240,shiftKey:false});
