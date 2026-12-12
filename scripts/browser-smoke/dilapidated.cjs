@@ -366,7 +366,7 @@ async function run(name,engine,origin){
         });
         const groups=[...document.querySelectorAll('#remoteDiceFaces .remote-dice-group')];
         return {applied,groups:groups.map(node=>[...node.children].map(c=>c.textContent)),
-          polyCanvases:groups.length?groups[0].querySelectorAll('canvas').length:0,
+          polyCanvases:groups.map(node=>node.querySelectorAll('canvas').length),
           visible:document.getElementById('remoteDiceBubble').style.display==='block',
           unchanged:JSON.stringify(adapter.exportState())===before};
       }finally{
@@ -374,7 +374,7 @@ async function run(name,engine,origin){
         adapter.clearRemoteRuntime();
       }
     });
-    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||wireDice.polyCanvases!==1||
+    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||wireDice.polyCanvases.join('|')!=='2|1'||
        wireDice.groups.length!==2||
        wireDice.groups[0].join('|')!=='6|20'||
        wireDice.groups[1].join('|')!=='♥')
