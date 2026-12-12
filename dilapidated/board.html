@@ -1056,20 +1056,24 @@ function applyRemoteRuntime(payload){
  }
  // Ignore missing compact fields from a full modern peer, but reject
  // malformed compact fields atomically before changing any visual state.
+ // Modern Constellation Draw is a one-shot selection, not a persistent
+ // activeToys entry. Empty or single-member frames clear the overlay after
+ // deletion, while two to five live distinct pieces paint the linked path.
  var constellationIds=[],constellationKey=null,seenConstellation=Object.create(null),ci,cid;
- if(constellation&&payload.constellationElementIds===undefined)constellation=false;
- if(constellation){
-  if(Object.prototype.toString.call(payload.constellationElementIds)!=='[object Array]'||
-     payload.constellationElementIds.length<2||payload.constellationElementIds.length>5)
-   return false;
-  for(ci=0;ci<payload.constellationElementIds.length;ci++){
-   cid=payload.constellationElementIds[ci];
-   if(typeof cid!=='string'||!cid||cid.length>128||seenConstellation[cid]||!toyPiece(cid))
-    return false;
+ var wireConstellation=payload.constellationElementIds;
+ if(wireConstellation!==undefined){
+  if(Object.prototype.toString.call(wireConstellation)!=='[object Array]'||
+     wireConstellation.length>5)return false;
+  for(ci=0;ci<wireConstellation.length;ci++){
+   cid=wireConstellation[ci];
+   if(typeof cid!=='string'||!cid||cid.length>128||
+      seenConstellation[cid]||!toyPiece(cid))return false;
    seenConstellation[cid]=true;constellationIds.push(cid);
   }
-  constellationKey=JSON.stringify(constellationIds);
- }
+  constellation=constellationIds.length>=2;
+  if(constellation)constellationKey=JSON.stringify(constellationIds);
+  else constellationIds=[];
+ }else constellation=false;
  // Reject invalid or oversized trail frames before mutating any visual.
 // Modern peers that lack the compact field retain their ordinary runtime.
 var ghostTrails=Object.create(null),ghostKey=null,ghostEntries,ghostSeen=Object.create(null);
