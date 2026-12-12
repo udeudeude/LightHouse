@@ -2091,18 +2091,21 @@ async function run(name,engine,origin){
         const timer=sent.some(m=>m.kind==='runtime'&&
           m.payload.role==='display'&&m.payload.activeToys.includes('turnTimer')&&
           m.payload.turnTimerProgress>0&&m.payload.turnTimerProgress<=1);
-        // Both clocks may run simultaneously. Observe canvas draw calls
-        // for the local 20px and remote 28px timer borders in one repaint.
+        // Modern's local Timer inset is physical (at least 19 logical
+        // pixels); the read-only Remote border is independently offset 28px.
+        // Measure BOTH paths in one actual Canvas repaint.
         const ctx=get('c').getContext('2d');
         const originalStrokeRect=ctx.strokeRect,perimeters=[];
+        const physicalInset=Math.max(19,board.dimensions().pixelsPerMm*4.5);
         ctx.strokeRect=function(x,y,w,h){
-          if(x===20||x===28)perimeters.push(x);
+          if(Math.abs(x-physicalInset)<.01)perimeters.push('local');
+          else if(Math.abs(x-28)<.01)perimeters.push('remote');
           return originalStrokeRect.apply(this,arguments);
         };
         let simultaneous=false;
         try{
           board.applyRuntime({activeToys:['turnTimer'],turnTimerProgress:.4});
-          simultaneous=perimeters.includes(20)&&perimeters.includes(28);
+          simultaneous=perimeters.includes('local')&&perimeters.includes('remote');
         }finally{ctx.strokeRect=originalStrokeRect;}
         get('stopTurnTimer').click();
         await delay(240);
