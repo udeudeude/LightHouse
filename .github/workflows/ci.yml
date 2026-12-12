@@ -17,6 +17,7 @@ jobs:
           node scripts/test_dilapidated.cjs
           node scripts/test_dilapidated_diagnostics.cjs
           node scripts/test_dilapidated_recovery.cjs
+          node scripts/test_dilapidated_archive.cjs
           node scripts/test_dilapidated_remote_wire.cjs
           node scripts/test_dilapidated_remote_relay.cjs
           node scripts/test_dilapidated_remote_session.cjs

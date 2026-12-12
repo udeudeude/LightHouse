@@ -176,6 +176,87 @@ async function run(name,engine,origin){
     if(!/Add to Home Screen/.test(await page.locator('#displayGuideStatus').innerText()))
       throw Error('iPad full-screen installation help is missing');
     await page.locator('#lhJump-file').click();
+    // File restoration must work on real Chromium and WebKit, including the
+    // mobile-width chooser, a conflicting name and a fresh named board.
+    const archiveVisibility=await page.locator('#namedArchiveFile').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {width:r.width,height:r.height,input:el.type};
+    });
+    if(archiveVisibility.input!=='file'||archiveVisibility.height<40||
+      archiveVisibility.width>320)
+      throw Error('Named-board archive chooser is not reachable on narrow screens: '+
+        JSON.stringify(archiveVisibility));
+    const archiveBrowser=await page.evaluate(()=>{
+      const key='dilapidated-named-boards-v1';
+      const before=localStorage.getItem(key);
+      const board=(title)=>JSON.stringify({shapes:[],ppm:4,grid:'none',
+        ox:0,oy:0,snap:false,title,tableData:{}});
+      const original=board('Original'),newer=board('Other');
+      localStorage.setItem(key,JSON.stringify({Existing:original}));
+      window.__archiveSmoke={before,original,newer};
+      return {before,original,newer};
+    });
+    await page.evaluate(()=>{window.__archiveOriginalConfirm=window.confirm;window.confirm=()=>true;});
+    await page.locator('#namedArchiveFile').setInputFiles({
+      name:'portable-saved-boards.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({
+        Existing:archiveBrowser.newer,NewBoard:archiveBrowser.original
+      }))
+    });
+    await page.waitForFunction(()=>
+      /Imported 2 saved boards/.test(document.getElementById('namedStatus').textContent));
+    const archiveResult=await page.evaluate(()=>{
+      const entries=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
+      const saved=window.__archiveSmoke;
+      return {
+        preserved:entries.Existing===saved.original,
+        conflictRenamed:entries['Existing (imported 2)']===saved.newer,
+        imported:entries.NewBoard===saved.original,
+        listed:document.getElementById('namedPicker').innerHTML.includes('NewBoard')
+      };
+    });
+    if(Object.values(archiveResult).some(value=>!value))
+      throw Error('Real-browser named archive import lost saved data: '+
+        JSON.stringify(archiveResult));
+    // Download a real portable file in each browser. A green FileReader test
+    // alone cannot establish that the exported file is actually restorable.
+    const downloadReady=page.waitForEvent('download',{timeout:10000});
+    await page.locator('#exportNamedArchive').click();
+    const downloaded=await downloadReady;
+    const archiveFile=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));
+    if(downloaded.suggestedFilename()!=='dilapidated-saved-boards.json'||
+       Object.keys(archiveFile).length!==3||
+       archiveFile.Existing!==archiveBrowser.original||
+       archiveFile['Existing (imported 2)']!==archiveBrowser.newer||
+       archiveFile.NewBoard!==archiveBrowser.original)
+      throw Error('Downloaded saved-board archive is not a faithful portable library');
+    // Reload must retain the imported library, not merely update a picker in
+    // memory. Verify the real select control and restore the prior test data.
+    await page.reload({waitUntil:'load'});
+    // Restore the open narrow-screen File menu for the subsequent visual,
+    // keyboard and panel-geometry acceptance steps.
+    await page.locator('#menu').click();
+    await page.locator('#lhJump-file').click();
+    const archivedAfterReload=await page.evaluate(()=>{
+      const stored=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
+      document.getElementById('namedRefresh').click();
+      const choices=[...document.getElementById('namedPicker').options]
+        .map(option=>option.value);
+      return {existing:stored.Existing,copy:stored['Existing (imported 2)'],
+        newBoard:stored.NewBoard,choices};
+    });
+    if(archivedAfterReload.existing!==archiveBrowser.original||
+       archivedAfterReload.copy!==archiveBrowser.newer||
+       archivedAfterReload.newBoard!==archiveBrowser.original||
+       !archivedAfterReload.choices.includes('NewBoard'))
+      throw Error('Saved-board archive did not survive a real browser reload: '+
+        JSON.stringify(archivedAfterReload));
+    await page.evaluate(before=>{
+      if(before===null)localStorage.removeItem('dilapidated-named-boards-v1');
+      else localStorage.setItem('dilapidated-named-boards-v1',before);
+      document.getElementById('namedRefresh').click();
+    },archiveBrowser.before);
+
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
     const remoteSmoke=await page.evaluate(()=>{
@@ -399,6 +480,38 @@ async function run(name,engine,origin){
     const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));
     if(!Object.prototype.hasOwnProperty.call(savedNames,'Browser recovery board'))
       throw Error('Named boards cannot be saved after an archived reset');
+    // A single damaged saved table must not force the player to discard
+    // healthy named tables. Recover usable copies, retaining the exact
+    // unaltered original for manual rescue of the broken entry.
+    const partialLibrary=await page.evaluate(()=>{
+      const key='dilapidated-named-boards-v1';
+      const damaged='dilapidated-named-boards-damaged-v1';
+      const priorArchive=localStorage.getItem(damaged);
+      const directory=JSON.parse(localStorage.getItem(key));
+      directory['Unreadable table']='{"shapes":[{"size":';
+      const raw=JSON.stringify(directory);
+      localStorage.removeItem(damaged);
+      localStorage.setItem(key,raw);
+      return {raw,priorArchive};
+    });
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#archiveDamagedNamed').click();
+    const recoveredLibrary=await page.evaluate(()=>{
+      const current=localStorage.getItem('dilapidated-named-boards-v1');
+      const archive=localStorage.getItem('dilapidated-named-boards-damaged-v1');
+      return {current,archive,
+        status:document.getElementById('namedStatus').textContent};
+    });
+    if(recoveredLibrary.archive!==partialLibrary.raw||
+       !JSON.parse(recoveredLibrary.current)['Browser recovery board']||
+       Object.keys(JSON.parse(recoveredLibrary.current)).length!==1||
+       !/Recovered 1 valid saved board/.test(recoveredLibrary.status))
+      throw Error('Partially damaged library did not rescue intact saved boards: '+
+        JSON.stringify(recoveredLibrary));
+    await page.evaluate(old=>{
+      if(old===null)localStorage.removeItem('dilapidated-named-boards-damaged-v1');
+      else localStorage.setItem('dilapidated-named-boards-damaged-v1',old);
+    },partialLibrary.priorArchive);
     // The structure-parity fixture above deliberately imports two members.
     // Start this independent keyboard test from a genuinely empty board so
     // shapes[0] identifies the newly selected pyramid, not an old member.
