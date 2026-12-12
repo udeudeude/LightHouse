@@ -132,6 +132,11 @@ function build(){
  panel.querySelector('#lhJump-file').onclick();
  assert.match(file.className,/lhActiveSection/);
  assert.equal(file.getAttribute('aria-hidden'),'false');
+ panel.querySelector('#lhJump-all').onclick();
+ assert.match(toys.className,/lhActiveSection/,
+  'All-controls mode must reveal Toys and File concurrently');
+ assert.match(file.className,/lhActiveSection/);
+ assert.equal(panel.querySelector('#lhJump-all').getAttribute('aria-pressed'),'true');
  // A menu button may retain focus after adding a piece. The board-level
  // handler owns arrows/Undo; the navigation layer must not swallow keys.
  assert.equal(panel.listeners.keydown,undefined,
