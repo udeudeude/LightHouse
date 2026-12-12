@@ -919,8 +919,9 @@ async function run(name,engine,origin){
       imported.tableData.secondDice=second;
       imported.tableData.activeToys=['wireDie'];
       const accepted=board.applyProposal(imported,'seed');
-      const visible=document.getElementById('diceBubble').style.display==='block';
-      const face=document.querySelector('#diceFaces .dice-face');
+      const visible=document.getElementById('diceBubbleSecond').style.display==='block'&&
+        document.getElementById('diceBubble').style.display==='none';
+      const face=document.querySelector('#diceFacesSecond .dice-face');
       const before=JSON.stringify(board.exportState());
       board.setRemotePaired(true,'display',false);
       document.getElementById('diceRoll').click();
@@ -935,6 +936,67 @@ async function run(name,engine,origin){
        !diceImport.locked||!diceImport.restored||!diceImport.originalRestored)
       throw Error('Modern board Dice Bubble import or Remote read-only acceptance failed: '+
         JSON.stringify(diceImport));
+
+    // Real Chromium/WebKit DOM and pixel geometry: two simultaneously
+    // editable Dice Bubbles on a 320px portrait board, with independent
+    // snapshots, roll clocks, close/reopen and exact import restoration.
+    const oldDiceViewport=page.viewportSize();
+    await page.setViewportSize({width:320,height:720});
+    const dualDice=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const original=board.exportState();
+      const imported=JSON.parse(JSON.stringify(original));
+      const first={revision:9,rollSerial:3,selectedIds:['standard#1','d12#1'],
+        faces:{'standard#1':3,'d12#1':11},xFraction:.15,yFraction:.14,sizeScale:1};
+      const second={revision:11,rollSerial:6,selectedIds:['d20#1'],
+        faces:{'d20#1':19},xFraction:.78,yFraction:.14,sizeScale:1};
+      imported.tableData.diceBubbleCount=2;
+      imported.tableData.dice=first;imported.tableData.secondDice=second;
+      imported.tableData.activeToys=['wireDie'];
+      const importedOK=board.applyProposal(imported,'seed');
+      const a=document.getElementById('diceBubble'),c=document.getElementById('diceBubbleSecond');
+      const ra=a.getBoundingClientRect(),rc=c.getBoundingClientRect();
+      const separate=ra.right<=rc.left||rc.right<=ra.left||
+        ra.bottom<=rc.top||rc.bottom<=ra.top;
+      const onScreen=ra.left>=0&&rc.left>=0&&
+        ra.right<=innerWidth&&rc.right<=innerWidth&&
+        ra.top>=0&&rc.top>=0&&ra.bottom<=innerHeight&&rc.bottom<=innerHeight;
+      const facesA=Array.from(document.querySelectorAll('#diceFaces .dice-face'),
+        x=>x.textContent).join('|');
+      const facesB=Array.from(document.querySelectorAll('#diceFacesSecond .dice-face'),
+        x=>x.textContent).join('|');
+      const pixelStyle=getComputedStyle(
+        document.querySelector('#diceFacesSecond .dice-face'));
+      const visual=pixelStyle.width!=='0px'&&pixelStyle.backgroundColor!=='rgba(0, 0, 0, 0)';
+      document.getElementById('diceRollSecond').click();
+      await new Promise(resolve=>setTimeout(resolve,850));
+      const afterRoll=board.exportState().tableData;
+      const firstKept=JSON.stringify(afterRoll.dice)===JSON.stringify(first);
+      const secondRolled=afterRoll.secondDice.rollSerial===7;
+      document.getElementById('diceClose').click();
+      const secondOnly=board.exportState().tableData.diceBubbleCount===3&&
+        c.style.display==='block'&&a.style.display==='none';
+      document.getElementById('diceToggle').click();
+      const reopened=board.exportState().tableData.diceBubbleCount===2&&
+        c.style.display==='block'&&a.style.display==='block';
+      const frame=board.localRuntimeState();
+      const projected=frame.diceBubbleCount===2&&
+        frame.activeToys.includes('wireDie')&&
+        frame.dice.selectedIds.join('|')==='standard#1|d12#1'&&
+        frame.secondDice.selectedIds[0]==='d20#1';
+      const restored=board.applyProposal(original,'seed');
+      const exactlyRestored=JSON.stringify(board.exportState())===JSON.stringify(original);
+      return {importedOK,separate,onScreen,visual,facesA,facesB,firstKept,
+        secondRolled,secondOnly,reopened,projected,restored,exactlyRestored};
+    });
+    await page.setViewportSize(oldDiceViewport);
+    if(!dualDice.importedOK||!dualDice.separate||!dualDice.onScreen||
+       !dualDice.visual||dualDice.facesA!=='4|12'||dualDice.facesB!=='20'||
+       !dualDice.firstKept||!dualDice.secondRolled||!dualDice.secondOnly||
+       !dualDice.reopened||!dualDice.projected||!dualDice.restored||
+       !dualDice.exactlyRestored)
+      throw Error('Dual Dice Bubble visual, independent-edit and Remote parity failed: '+
+        JSON.stringify(dualDice));
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
     await page.locator('#zendoToggle').click();
     if(!(await page.locator('#zendoLayer').isVisible()))throw Error('Zendo stones failed to open');

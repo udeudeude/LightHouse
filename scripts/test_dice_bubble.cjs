@@ -28,6 +28,8 @@ function mount(storageFails,portable){
   }
   for(const id of ['diceBubble','diceToggle','diceChoice','diceFaces','diceStatus',
     'diceHeader','diceClose','diceAdd','diceRemove','diceRoll',
+    'diceBubbleSecond','diceToggleSecond','diceChoiceSecond','diceFacesSecond','diceStatusSecond',
+    'diceHeaderSecond','diceCloseSecond','diceAddSecond','diceRemoveSecond','diceRollSecond',
     'remoteDiceBubble','remoteDiceFaces']){
     assert.ok(html.includes('id="'+id+'"'),'Missing '+id);
     nodes[id]=element(id);
@@ -35,19 +37,23 @@ function mount(storageFails,portable){
   const document={
     getElementById(id){return nodes[id]||null;},
     createElement(tag){return element(tag);},
-    addEventListener(type,cb){listeners[type]=cb;}
+    addEventListener(type,cb){
+      const previous=listeners[type];
+      listeners[type]=previous?function(event){previous(event);cb(event);}:cb;
+    }
   };
   const window={innerWidth:320,innerHeight:480,
     DilapidatedRemoteBoard:portable?{
       exportState(){return {tableData:portable};},
       diceWritable(){return !readOnly;},
-      patchDiceState(snapshot,visible){
+      patchDiceState(snapshot,visible,slot){
         if(readOnly)return false;
         boardWrites++;
         const count=portable.diceBubbleCount||0;
-        const secondOnly=count===3;
-        const next=visible?(secondOnly?3:count===2?2:1):count===2?3:0;
-        portable[secondOnly?'secondDice':'dice']=JSON.parse(JSON.stringify(snapshot));
+        let first=count===1||count===2,second=count===2||count===3;
+        if(slot===2)second=!!visible;else first=!!visible;
+        const next=first?(second?2:1):second?3:0;
+        portable[slot===2?'secondDice':'dice']=JSON.parse(JSON.stringify(snapshot));
         portable.diceBubbleCount=next;
         portable.activeToys=(portable.activeToys||[]).filter(x=>x!=='wireDie');
         if(next)portable.activeToys.push('wireDie');
@@ -55,7 +61,10 @@ function mount(storageFails,portable){
       }
     }:null,
     DilapidatedRemoteUI:{notifyLocalRuntimeChanged(){notifications++;}},
-    addEventListener(type,cb){listeners['window:'+type]=cb;}};
+    addEventListener(type,cb){
+      const key='window:'+type,previous=listeners[key];
+      listeners[key]=previous?function(event){previous(event);cb(event);}:cb;
+    }};
   const sandbox={
     document,window,Math,JSON,isFinite,localStorage:{
       getItem(k){if(storageFails)throw Error('Storage unavailable');return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null;},
@@ -69,7 +78,7 @@ function mount(storageFails,portable){
   function saved(){return JSON.parse(store['dilapidated-dice-bubble-v1']);}
   function ticks(n){for(let i=0;i<n;i++)for(const fn of Array.from(intervals.values()))fn();}
   return {nodes,listeners,intervals,document,click,saved,ticks,
-    remote:window.DilapidatedDiceBubble,
+    remote:window.DilapidatedDiceBubble,second:window.DilapidatedSecondDiceBubble,
     setReadOnly(value){readOnly=!!value;},
     get boardWrites(){return boardWrites;},
     get notifications(){return notifications;}};
@@ -387,12 +396,14 @@ assert.equal(portable.dice.rollSerial,5);
 t.click('diceClose');
 assert.equal(portable.diceBubbleCount,3,
   'closing first of two bubbles must retain second-only mode');
-assert.equal(t.nodes.diceBubble.style.display,'block',
-  'remaining second bubble must become visible instead of disappearing');
-assert.equal(t.nodes.diceFaces.children[0].textContent,'20');
-t.click('diceClose');
+assert.equal(t.nodes.diceBubble.style.display,'none',
+  'closing bubble one must not silently reuse its editor for bubble two');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block',
+  'remaining second bubble must stay independently visible');
+assert.equal(t.nodes.diceFacesSecond.children[0].textContent,'20');
+t.click('diceCloseSecond');
 assert.equal(portable.diceBubbleCount,0);
-assert.equal(t.nodes.diceBubble.style.display,'none');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'none');
 const afterRoll=JSON.parse(JSON.stringify(portable.dice));
 const writesBeforeRestore=t.boardWrites,notificationsBeforeRestore=t.notifications;
 t.remote.loadBoardState({
@@ -408,22 +419,24 @@ assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),afterRoll
 const portableSecondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:portableFirst,
   secondDice:JSON.parse(JSON.stringify(portableSecond))};
 t=mount(false,portableSecondOnly);
-assert.equal(t.nodes.diceFaces.children[0].textContent,'20',
-  'portableSecond-only modern mode opens its portableSecond dice snapshot');
-t.nodes.diceChoice.value='fate';t.click('diceAdd');
+assert.equal(t.nodes.diceBubble.style.display,'none');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block');
+assert.equal(t.nodes.diceFacesSecond.children[0].textContent,'20',
+  'portableSecond-only modern mode opens its independent second window');
+t.nodes.diceChoiceSecond.value='fate';t.click('diceAddSecond');
 assert.equal(portableSecondOnly.diceBubbleCount,3);
 assert.deepEqual(portableSecondOnly.dice,portableFirst,
   'portableSecond-only editing must leave the portableFirst die untouched');
 assert.deepEqual(portableSecondOnly.secondDice.selectedIds,['d20#1','fate#1']);
 t.setReadOnly(true);
 const beforeLocked=JSON.stringify(portableSecondOnly),lockedWrites=t.boardWrites;
-t.click('diceRoll');t.click('diceAdd');t.click('diceToggle');
+t.click('diceRollSecond');t.click('diceAddSecond');t.click('diceToggleSecond');
 assert.equal(JSON.stringify(portableSecondOnly),beforeLocked,
   'locked Remote Display must not alter authoritative dice');
 assert.equal(t.boardWrites,lockedWrites);
-assert.equal(t.nodes.diceBubble.style.display,'block');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block');
 t.setReadOnly(false);
-t.click('diceClose');
+t.click('diceCloseSecond');
 assert.equal(portableSecondOnly.diceBubbleCount,0,
   'closing portableSecond-only bubble removes its active toy, preserving snapshots');
 assert.deepEqual(portableSecondOnly.dice,portableFirst);
@@ -445,6 +458,68 @@ t=mount(false,{diceBubbleCount:0,dice:portableFirst,activeToys:[]});
 assert.equal(t.nodes.diceBubble.style.display,'none');
 assert.deepEqual(t.remote.modernSnapshot().selectedIds,['standard#1','standard#2'],
   'a hidden modern bubble retains its selection for later opening');
+
+ // Two independent live editors are necessary to reach modern states 0,1,2,3
+ // without destroying either set of dice or conflating roll timers.
+const both={diceBubbleCount:2,activeToys:['wireDie','futureToy'],
+ dice:JSON.parse(JSON.stringify(portableFirst)),
+ secondDice:JSON.parse(JSON.stringify(portableSecond))};
+t=mount(false,both);
+assert.equal(t.nodes.diceBubble.style.display,'block');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block');
+assert.deepEqual(t.nodes.diceFacesSecond.children.map(x=>x.textContent),['20']);
+const firstBefore=JSON.stringify(both.dice),secondBefore=JSON.stringify(both.secondDice);
+t.click('diceRoll');
+t.click('diceRollSecond');
+assert.equal(t.intervals.size,2,'simultaneous dice animations need independent timers');
+t.ticks(8);
+assert.equal(t.intervals.size,0,'both independent rolls must terminate');
+assert.equal(both.dice.rollSerial,5);
+assert.equal(both.secondDice.rollSerial,4);
+assert.equal(both.diceBubbleCount,2);
+assert.deepEqual(both.activeToys,['futureToy','wireDie']);
+t.nodes.diceChoiceSecond.value='fate';
+t.click('diceAddSecond');
+assert.equal(both.secondDice.selectedIds.join('|'),'d20#1|fate#1');
+assert.deepEqual(JSON.parse(JSON.stringify(both.dice.selectedIds)),
+ ['standard#1','standard#2'],'editing the second bubble cannot change the first');
+const firstAfter=JSON.stringify(both.dice),secondAfter=JSON.stringify(both.secondDice);
+t.click('diceClose');
+assert.equal(both.diceBubbleCount,3,'closing first leaves second active');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block');
+assert.equal(JSON.stringify(both.dice),firstAfter);
+t.click('diceToggle');
+assert.equal(both.diceBubbleCount,2,'reopening first restores both');
+t.click('diceCloseSecond');
+assert.equal(both.diceBubbleCount,1,'closing second leaves first active');
+assert.equal(t.nodes.diceBubble.style.display,'block');
+t.click('diceToggleSecond');
+assert.equal(both.diceBubbleCount,2,'reopening second restores both');
+t.setReadOnly(true);
+const beforeRemoteLock=JSON.stringify(both),countBeforeLock=t.boardWrites;
+t.click('diceRoll');t.click('diceRollSecond');
+t.click('diceClose');t.click('diceCloseSecond');
+assert.equal(JSON.stringify(both),beforeRemoteLock,
+ 'locked Controller must not mutate either authoritative snapshot');
+assert.equal(t.boardWrites,countBeforeLock);
+t.setReadOnly(false);
+const beforeSeedWrites=t.boardWrites;
+t.remote.loadBoardState({diceBubbleCount:3,dice:portableFirst,
+ secondDice:portableSecond,activeToys:['wireDie']});
+t.second.loadBoardState({diceBubbleCount:3,dice:portableFirst,
+ secondDice:portableSecond,activeToys:['wireDie']});
+assert.equal(t.nodes.diceBubble.style.display,'none');
+assert.equal(t.nodes.diceBubbleSecond.style.display,'block');
+assert.equal(t.boardWrites,beforeSeedWrites,
+ 'importing both windows cannot trigger incidental board writes');
+assert.deepEqual(JSON.parse(JSON.stringify(t.second.modernSnapshot())),portableSecond,
+ 'second-only import restores the second snapshot, not the first');
+assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),portableFirst,
+ 'hidden first snapshot remains available for next toggle');
+assert.notEqual(firstBefore,firstAfter,'first die rolled independently');
+assert.notEqual(secondBefore,secondAfter,'second die rolled and changed independently');
+
+console.log('Dice Bubble: dual independent editors, timers, all four modes, Remote locking and board imports passed.');
 console.log('Dice Bubble: modern board import, local portable rolls, portableSecond-only preservation, Remote lock and silent replacement passed.');
 console.log('Dice Bubble: interrupted drags roll back, legitimate touches commit, and Safari ghost mice are ignored.');
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging, storage failure and isolation passed.');

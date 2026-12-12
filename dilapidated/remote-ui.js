@@ -266,6 +266,11 @@
   if(frame.constellationElementIds!==undefined)payload.constellationElementIds=frame.constellationElementIds;
    if(frame.ghostTrails!==undefined)payload.ghostTrails=frame.ghostTrails;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
+  // Retain legacy compact dice for old peers, but also send the actual
+  // modern first/second snapshots so paired editions can show both windows.
+  if(frame.diceBubbleCount!==undefined)payload.diceBubbleCount=frame.diceBubbleCount;
+  if(frame.dice!==undefined)payload.dice=frame.dice;
+  if(frame.secondDice!==undefined)payload.secondDice=frame.secondDice;
   if(frame.roundedTriangleTips!==undefined)payload.roundedTriangleTips=frame.roundedTriangleTips;
   if(frame.radarAngleDegrees!==undefined)payload.radarAngleDegrees=frame.radarAngleDegrees;
   if(frame.heartbeatOddId!==undefined)payload.heartbeatOddId=frame.heartbeatOddId;

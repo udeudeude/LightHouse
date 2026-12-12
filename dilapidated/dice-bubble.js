@@ -3,13 +3,15 @@
    This intentionally does not simulate the full Flutter 3D physics renderer. */
 (function () {
   'use strict';
-  var root = document.getElementById('diceBubble');
+  // Each bubble owns its input, timer, snapshots and saved coordinates.
+  function setupDice(slot) {
+  var root = el('diceBubble');
   if (!root) return;
-  var facesNode = document.getElementById('diceFaces');
-  var statusNode = document.getElementById('diceStatus');
-  var toggle = document.getElementById('diceToggle');
-  var chooser = document.getElementById('diceChoice');
-  var key = 'dilapidated-dice-bubble-v1';
+  var facesNode = el('diceFaces');
+  var statusNode = el('diceStatus');
+  var toggle = el('diceToggle');
+  var chooser = el('diceChoice');
+  var key = slot===2?'dilapidated-dice-bubble-2-v1':'dilapidated-dice-bubble-v1';
   var options = [
     ['standard','Regular D6',6], ['lightning','Lightning die',6],
     ['pyramid','Pyramid die',6], ['treehouse','Treehouse die',6],
@@ -20,7 +22,7 @@
   var byKind = {};
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
   var kinds=['standard'], results=[0], ids=['standard#1'];
-  var xFraction=.12, yFraction=.12, sizeScale=1, visible=false;
+  var xFraction=slot===2 ? .78 : .12, yFraction=slot===2 ? .14 : .12, sizeScale=1, visible=false;
   var revision=0,rollSerial=0,loadingBoard=false;
   function board(){return window.DilapidatedRemoteBoard||null;}
   function writable(){
@@ -42,11 +44,13 @@
     var ui=window.DilapidatedRemoteUI;
     if(ui&&typeof ui.notifyLocalRuntimeChanged==='function')ui.notifyLocalRuntimeChanged();
   }
-  function el(id){ return document.getElementById(id); }
+  function el(id){ return document.getElementById(slot===2&&id!=='remoteDiceBubble'&&id!=='remoteDiceFaces'?id+'Second':id); }
   function finiteFraction(n){ return typeof n==='number' && isFinite(n) && n>=0 && n<=1; }
-  function save(){
+  function save(visibilityOnly){
     if(loadingBoard)return;
-    revision++;
+    // Modern _toggleDie changes only diceBubbleCount; merely showing/hiding
+    // a window must not manufacture a new die snapshot revision.
+    if(!visibilityOnly)revision++;
     try {
       localStorage.setItem(key,JSON.stringify({
         version:1,kinds:kinds,results:results,xFraction:xFraction,
@@ -55,7 +59,7 @@
     } catch(e) {} // Dice preferences must never break the board.
     var b=board();
     if(b&&typeof b.patchDiceState==='function')
-      b.patchDiceState(modernSnapshot(),visible);
+      b.patchDiceState(modernSnapshot(),visible,slot);
     notifyRuntime();
   }
   function restore(){
@@ -159,7 +163,7 @@
       if(initial)return false;
       count=0;
     }
-    var field=count===3?'secondDice':'dice',source=data[field],parsed=null,i;
+    var field=slot===2?'secondDice':'dice',source=data[field],parsed=null,i;
     if(source){
       var wrap={diceBubbleCount:1,dice:source},decoded=validateModernRemote(wrap);
       if(decoded&&decoded.bubbles.length)parsed=decoded.bubbles[0];
@@ -181,11 +185,11 @@
           Math.max(0,Math.floor(source.rollSerial)):0;
       }else if(!initial){
         kinds=['standard'];results=[0];ids=['standard#1'];
-        xFraction=.12;yFraction=.12;sizeScale=1;revision=0;rollSerial=0;
+        xFraction=slot===2 ? .78 : .12;yFraction=slot===2 ? .14 : .12;sizeScale=1;revision=0;rollSerial=0;
       }
-      visible=count===1||count===2||count===3;
+      visible=slot===2?(count===2||count===3):(count===1||count===2);
       root.style.display=visible?'block':'none';
-      toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+      toggle.textContent='Dice Bubble'+(slot===2?' 2':'')+': '+(visible?'hide':'show');
       render();if(visible)place();
       // A board without Dice Bubble must stay empty after a full reload,
       // even when this device previously had a separate legacy dice tray.
@@ -272,26 +276,36 @@
   function place(){
     var w=Math.max(0,(window.innerWidth||320)-(root.offsetWidth||260));
     var h=Math.max(0,(window.innerHeight||480)-(root.offsetHeight||200));
-    root.style.left=Math.round(w*xFraction)+'px';
-    root.style.top=Math.round(h*yFraction)+'px';
+    var px=Math.round(w*xFraction),py=Math.round(h*yFraction);
+    // Two 270-pixel panels cannot sit abreast on an older portrait iPad.
+    // Move only the visual position of bubble 2, not its portable coordinate,
+    // when the saved windows would overlap. Both remain independently draggable.
+    if(slot===2&&visible){
+      var first=document.getElementById('diceBubble');
+      if(first&&first.style.display==='block'){
+        var fx=parseInt(first.style.left,10)||0,fy=parseInt(first.style.top,10)||0;
+        var fw=first.offsetWidth||260,fh=first.offsetHeight||200;
+        if(px<fx+fw&&px+(root.offsetWidth||260)>fx&&
+           py<fy+fh&&py+(root.offsetHeight||200)>fy){
+          var below=fy+fh+8,above=fy-(root.offsetHeight||200)-8;
+          py=below<=h?below:above>=0?above:h;
+        }
+      }
+    }
+    root.style.left=px+'px';
+    root.style.top=py+'px';
   }
   function setVisible(value){
     if(!writable())return;
     if(!value)finishDrag(true);
     visible=!!value;
     root.style.display=visible?'block':'none';
-    toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+    toggle.textContent='Dice Bubble'+(slot===2?' 2':'')+': '+(visible?'hide':'show');
     if(visible){render();place();}
     if(!visible)stopRoll();
-    save();
-    // Modern's two-bubble mode leaves the second bubble open when the first
-    // closes. The reduced one-panel edition must show that remaining bubble
-    // rather than claiming it is active but displaying nothing.
-    if(!visible){
-      var b=board(),data=null;
-      try{data=b&&b.exportState&&b.exportState().tableData;}catch(e){}
-      if(data&&data.diceBubbleCount===3)loadBoardState(data);
-    }
+    save(true);
+    if(slot===1&&window.DilapidatedSecondDiceBubble)
+      window.DilapidatedSecondDiceBubble.reposition();
   }
   function stopRoll(){
     var wasRunning=timer!==null||rollSuspended;
@@ -378,7 +392,7 @@
   }
   var header=el('diceHeader');
   header.onmousedown=function(e){
-    if(e.target && e.target.id==='diceClose')return;
+    if(e.target && e.target.id===el('diceClose').id)return;
     // WebKit can send a compatibility mousedown after touchend.
     if(now()-lastTouch<650)return;
     startDrag(e.clientX,e.clientY);
@@ -392,7 +406,7 @@
   },false);
   header.addEventListener('touchstart',function(e){
     lastTouch=now();
-    if(e.target && e.target.id==='diceClose')return;
+    if(e.target && e.target.id===el('diceClose').id)return;
     if(e.touches.length===1){
       var touch=e.touches[0];
       startDrag(touch.clientX,touch.clientY,touch.identifier);
@@ -470,9 +484,14 @@
     try{loadBoardState(initialBoard.exportState().tableData||{},true);}catch(e){}
   }
   root.style.display=visible?'block':'none';
-  toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
+  toggle.textContent='Dice Bubble'+(slot===2?' 2':'')+': '+(visible?'hide':'show');
   render();if(visible)place();
-  window.DilapidatedDiceBubble={localRuntimeState:localRuntimeState,
-    modernSnapshot:modernSnapshot,loadBoardState:loadBoardState,
+  var api={localRuntimeState:localRuntimeState,
+    modernSnapshot:modernSnapshot,loadBoardState:loadBoardState,reposition:place,
     validateRemote:validateRemote,validateModernRemote:validateModernRemote,applyRemote:applyRemote,clearRemote:clearRemote};
+  if(slot===2)window.DilapidatedSecondDiceBubble=api;
+  else window.DilapidatedDiceBubble=api;
+  }
+  setupDice(1);
+  setupDice(2);
 })();
