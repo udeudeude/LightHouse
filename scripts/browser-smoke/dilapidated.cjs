@@ -788,9 +788,9 @@ async function run(name,engine,origin){
     // Exercise newer controls in actual Chromium and Safari WebKit, not only
     // in the simulated Canvas test harness.
     await page.locator('#menu').click();
-    // Dice Bubble must load as a separate published asset and remain
-    // independent from the piece board. Exercise it in both browser engines.
-    const beforeDice=await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'));
+    // Dice Bubble has its own ES5 asset, but its selections, rolls and drag
+    // positions now round-trip in the board's modern portable tableData.
+    const beforeDice=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements);
     await page.locator('#diceToggle').click();
     if(!(await page.locator('#diceBubble').isVisible()))
       throw Error('Dice Bubble failed to open');
@@ -814,8 +814,18 @@ async function run(name,engine,origin){
     await page.locator('#diceClose').click();
     if(await page.locator('#diceBubble').isVisible())
       throw Error('Dice Bubble did not close');
-    const afterDice=await page.evaluate(()=>localStorage.getItem('dilapidated-lighthouse-v1'));
-    if(afterDice!==beforeDice)throw Error('Dice changed the underlying piece board');
+    const afterDice=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard.exportState();
+      return {elements:board.elements,dice:board.tableData.dice,
+        count:board.tableData.diceBubbleCount,active:board.tableData.activeToys};
+    });
+    if(JSON.stringify(afterDice.elements)!==JSON.stringify(beforeDice)||
+       afterDice.count!==0||
+       !Array.isArray(afterDice.dice.selectedIds)||
+       afterDice.dice.selectedIds.join('|')!=='standard#1|d20#1|fate#1'||
+       !Array.isArray(afterDice.active)||afterDice.active.includes('wireDie'))
+      throw Error('Dice did not preserve the physical board and modern portable selection: '+
+        JSON.stringify(afterDice));
     await page.reload({waitUntil:'load'});
     await page.locator('#menu').click();
     await page.locator('#diceToggle').click();
@@ -825,7 +835,7 @@ async function run(name,engine,origin){
       const bubble=document.getElementById('diceBubble');
       const header=document.getElementById('diceHeader');
       const roll=document.getElementById('diceRoll');
-      const before=localStorage.getItem('dilapidated-lighthouse-v1');
+      const before=JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements);
       const faces=()=>Array.from(document.querySelectorAll('#diceFaces .dice-face'),
         node=>node.textContent).join('|');
       const saved=()=>JSON.stringify(JSON.parse(
@@ -887,12 +897,44 @@ async function run(name,engine,origin){
       window.dispatchEvent(new Event('pageshow'));
       return {paused,resumed,actuallyMoved,cancelled,discarded,noGhostMouse,
         foreignReleaseIgnored,committed,rotationRolledBack,pagehideRolledBack,
-        boardUntouched:before===localStorage.getItem('dilapidated-lighthouse-v1')};
+        boardUntouched:before===JSON.stringify(
+          window.DilapidatedRemoteBoard.exportState().elements),
+        portableDiePosition:typeof window.DilapidatedRemoteBoard.exportState()
+          .tableData.dice.xFraction==='number'};
     });
     if(Object.values(diceSafariLifecycle).some(value=>!value))
       throw Error('Dice Bubble Safari suspension or gesture rollback regression: '+
         JSON.stringify(diceSafariLifecycle));
     await page.locator('#diceClose').click();
+    // Exercise the actual board loader and live HTML controls with a modern
+    // second-only Dice Bubble. Import must not replace its untouched first
+    // snapshot, and a locked Remote Display must reject local die edits.
+    const diceImport=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const original=board.exportState();
+      const imported=JSON.parse(JSON.stringify(original));
+      const second={revision:5,rollSerial:2,selectedIds:['d20#1'],
+        faces:{'d20#1':19},xFraction:.48,yFraction:.22,sizeScale:1};
+      imported.tableData.diceBubbleCount=3;
+      imported.tableData.secondDice=second;
+      imported.tableData.activeToys=['wireDie'];
+      const accepted=board.applyProposal(imported,'seed');
+      const visible=document.getElementById('diceBubble').style.display==='block';
+      const face=document.querySelector('#diceFaces .dice-face');
+      const before=JSON.stringify(board.exportState());
+      board.setRemotePaired(true,'display',false);
+      document.getElementById('diceRoll').click();
+      document.getElementById('diceAdd').click();
+      const locked=JSON.stringify(board.exportState())===before;
+      board.setRemotePaired(false,'display',true);
+      const restored=board.applyProposal(original,'seed');
+      return {accepted,visible,face:face&&face.textContent,locked,restored,
+        originalRestored:JSON.stringify(board.exportState())===JSON.stringify(original)};
+    });
+    if(!diceImport.accepted||!diceImport.visible||diceImport.face!=='20'||
+       !diceImport.locked||!diceImport.restored||!diceImport.originalRestored)
+      throw Error('Modern board Dice Bubble import or Remote read-only acceptance failed: '+
+        JSON.stringify(diceImport));
     // Zendo stones must persist as a modern-compatible tableData.zendo snapshot.
     await page.locator('#zendoToggle').click();
     if(!(await page.locator('#zendoLayer').isVisible()))throw Error('Zendo stones failed to open');
