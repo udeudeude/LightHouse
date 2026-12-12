@@ -136,7 +136,7 @@ function selectedOutlineSnapshot() {
       alpha:this.globalAlpha,style:this.strokeStyle});
     return originalPath.apply(this,arguments);
   };
-  try { context.draw(); } finally {
+  try { events['window:resize'](); } finally {
     canvasContext.strokeRect=originalRect;
     canvasContext.stroke=originalPath;
   }
