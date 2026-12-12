@@ -307,4 +307,21 @@ assert.equal(api.snapshot().stones.length,preLong-1,
 assert.equal(changes.length,longCount+1);
 console.log('Zendo tray: real drag placement, single publish, ghost click, cancellation, Remote lock and long press passed.');
 
-console.log('Zendo stones: ES5, colors, movement, cancellation, persistence and import passed.');
+// Modern Zendo clamps the 42px disk inside the display without mutating
+// an imported board on load. Edge gestures save the bounded center.
+const edgeSaves=changes.length;
+api.load({revision:90,stones:[{id:201,kind:'white',xFraction:0,yFraction:1}]});
+assert.equal(changes.length,edgeSaves,'displaying an imported edge position must not save');
+assert.equal(element('zendoSurface').children[0].style.left,'0px');
+assert.equal(element('zendoSurface').children[0].style.top,'558px');
+clock+=1000;
+const edgeStone=element('zendoSurface').children[0];
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(-100,800));
+events.mouseup(makeEvent(-100,800));
+assert.ok(Math.abs(api.snapshot().stones[0].xFraction-21/400)<.001);
+assert.ok(Math.abs(api.snapshot().stones[0].yFraction-579/600)<.001);
+assert.equal(element('zendoSurface').children[0].style.left,'0px');
+assert.equal(element('zendoSurface').children[0].style.top,'558px');
+assert.equal(changes.length,edgeSaves+1,'bounded gesture saves once');
+console.log('Zendo stones: ES5, colors, movement, edge geometry, cancellation, persistence and import passed.');
