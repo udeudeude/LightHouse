@@ -662,8 +662,8 @@ for(const [name, minCircles, minCurves] of specialExpected){
   assert.equal(ui.unrendered.style.display,'none');
   assert.ok(drawing.circles>=minCircles,'missing circle geometry on '+name);
   assert.ok(drawing.curves>=minCurves,'missing petal geometry on '+name);
-  if(name==='volcano') assert.equal(drawing.strokes,2,
-     'Volcano uses one shared 5x5 grid path plus its perimeter and shrine accents');
+  if(name==='volcano') assert.ok(drawing.strokes>=2&&drawing.strokes<=5,
+     'Volcano avoids per-cell rect strokes (selected pieces may add outlines)');
 }
 // Modern Lighthouse snaps every finished translated gesture to the nearest
 // supported underlay location. Off-board movement remains available with
