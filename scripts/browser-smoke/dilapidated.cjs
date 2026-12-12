@@ -211,8 +211,9 @@ async function run(name,engine,origin){
     if(!(await page.locator('#zendoRulesPanel').isVisible())||
       (await page.locator('#panel').isVisible()))
       throw Error('Zendo rule shortcut failed to open private rule controls');
+    if(await page.locator('#zendoLayer').isVisible())
+      throw Error('Opening Zendo rules must not enable the stone overlay');
     await page.locator('#zendoRulesClose').click();
-    await page.locator('#zendoToggle').evaluate(el=>el.click());
     await page.locator('#menu').click();
     await page.locator('#lhJump-instructions').click();
     if(!(await page.locator('#helpToggle').isVisible())||
@@ -913,6 +914,26 @@ async function run(name,engine,origin){
         mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
       throw Error('Restoring Zendo difficulty failed to select a compatible rule');
     await page.locator('#zendoRulesClose').click();
+    // Real-browser double-tap: Zendo 2.0 creates Medium pyramids, then
+    // cycles pyramid -> wedge -> block rather than Small -> Medium -> Large.
+    const zendoNewPiece=await page.evaluate(()=>{
+      document.getElementById('add').click();
+      const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      const a=b.shapes[b.shapes.length-1];
+      return {size:a.size,kind:a.kind,x:innerWidth/2+b.ox+a.x*b.ppm,
+        y:innerHeight/2+b.oy+a.y*b.ppm};
+    });
+    if(zendoNewPiece.kind!=='pyramid'||zendoNewPiece.size!==1)
+      throw Error('Zendo 2.0 must create a Medium upright pyramid');
+    await page.mouse.click(zendoNewPiece.x,zendoNewPiece.y,{clickCount:2,delay:65});
+    const zendoWedge=await page.evaluate(()=>{
+      const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      return b.shapes[b.shapes.length-1];
+    });
+    if(zendoWedge.kind!=='wedge'||zendoWedge.size!==1||zendoWedge.flat)
+      throw Error('Zendo 2.0 double tap must convert to Medium upright wedge');
+    await page.locator('#undo').click();
+    await page.locator('#undo').click();
     let zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(!zendo||zendo.stones.length!==3||zendo.stones[2].kind!=='green')
       throw Error('Three Zendo stone colors were not saved in board snapshot');
@@ -966,6 +987,22 @@ async function run(name,engine,origin){
     zendo=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
     if(zendo.stones.length!==3)throw Error('Zendo stones did not survive reload');
     await page.locator('#menu').click();
+    await page.locator('#lhJump-zendo').click();
+    await page.locator('#zendoOff').click();
+    const zendoReset=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(zendoReset.zendoVisible!==false||
+       zendoReset.zendoPieceMode!=='classic'||
+       zendoReset.zendoRuleIndex!==-1||
+       zendoReset.zendoRuleVisible!==false||
+       zendoReset.zendoDifficulties.join(',')!=='easy'||
+       zendoReset.zendo.stones.length!==3||
+       zendoReset.activeToys.includes('zendoStones')||
+       await page.locator('#zendoLayer').isVisible())
+      throw Error('Zendo Off failed to reset the mode/rule while preserving stones');
+    await page.locator('#undo').click();
+    if(!(await page.locator('#zendoLayer').isVisible()))
+      throw Error('Zendo Off must undo as a single board command');
     await page.locator('#lightLottery').click();
     if(!(await page.locator('#toyStatus').innerText()).includes('Lottery: choosing'))
       throw Error('Light Lottery did not start');
