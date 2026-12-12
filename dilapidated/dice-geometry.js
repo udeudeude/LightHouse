@@ -95,7 +95,7 @@
     var m=kinds[kind];return m?{vertices:m.vertices.length,faces:m.faces.length,
       sides:m.faces[0].ids.length}:null;
   }
-  function paint(canvas,kind,faceIndex,rollTick){
+  function paint(canvas,kind,faceIndex,rollTick,fromFace){
     var m=kinds[kind],ctx,side,center,scale,rot,points,polygons=[],f,normal,
       ids,depth,j,p,poly,px,py,centerX,centerY,inradius,edgeX,edgeY,dist,
       number,fontSize,width;
@@ -114,7 +114,18 @@
     ctx.beginPath();ctx.arc(center,center,side*.435,pi*1.13,pi*1.76);
     ctx.strokeStyle='rgba(255,255,255,0.24)';ctx.lineWidth=1.7;ctx.stroke();
     rot=target(m,faceIndex);
-    if(rollTick){
+    if(typeof fromFace==='number'&&fromFace%1===0&&fromFace>=0&&
+       fromFace<m.faces.length&&typeof rollTick==='number'&&
+       isFinite(rollTick)&&rollTick>=0&&rollTick<=8){
+      // Source _SpinPlan uses a cubic ease-out to the chosen face, with
+      // multiple full rotations. Frames never invent intermediate faces.
+      var start=target(m,fromFace),phase=rollTick/8;
+      var eased=1-Math.pow(1-phase,3);
+      rot=[start[0]+(rot[0]-start[0]+pi*4)*eased,
+           start[1]+(rot[1]-start[1]+pi*6)*eased,
+           start[2]+(rot[2]-start[2]+pi*4)*eased];
+    }else if(rollTick){
+      // Preserve the historical public test helper that uses raw spin ticks.
       rot[0]+=rollTick*.46;rot[1]+=rollTick*.69;rot[2]+=rollTick*.31;
     }
     points=[];
