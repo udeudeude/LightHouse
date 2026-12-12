@@ -2534,7 +2534,7 @@ bind('archiveDamagedNamed',function(){
   localStorage.setItem(namedBoardsKey,JSON.stringify(valid));
   refreshNamedPicker();
   namedNotice('Original damaged list archived. Recovered '+count+
-   ' valid saved boards; copy the archived raw data for long-term safekeeping.');
+   ' valid saved board'+(count===1?'':'s')+'; copy the archived raw data for long-term safekeeping.');
  }catch(e){namedNotice('Recovery could not finish: '+e.message+'. Original data must be preserved.');}
 });
 refreshNamedPicker();
