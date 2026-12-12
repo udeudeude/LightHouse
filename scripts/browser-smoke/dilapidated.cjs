@@ -3426,9 +3426,34 @@ async function run(name,engine,origin){
           command:'setDisplayShapesVisible',visible:false})&&sample()<baseline+8;
         const revealed=board.applyControlCommand({
           command:'setDisplayShapesVisible',visible:true})&&sample()>baseline+18;
-        const stopped=board.applyRuntime({activeToys:[]})&&sample()<baseline+8;
+        // The modern Controller sends a map of PhysicalPoint objects and
+        // uses ghostTrailActive, without a ghostPaths activeToys entry.
+        const modernTrails=board.applyRuntime({activeToys:[],
+          ghostTrailActive:true,ghostTrails:{'ghost-peer':[
+            {xMm:-20,yMm:0},{xMm:-3,yMm:0}]}});
+        const modernBright=sample()>baseline+18;
+        const modernInvalid=!board.applyRuntime({activeToys:[],
+          ghostTrailActive:true,ghostTrails:{'ghost-peer':[
+            {xMm:-20,yMm:0},{xMm:Infinity,yMm:0}]}});
+        const modernPreserved=sample()>baseline+18;
+        const stopped=board.applyRuntime({activeToys:[],
+          ghostTrailActive:false,ghostTrails:{}})&&sample()<baseline+8;
+        // A modern one-shot Event Zone is not in activeToys. Its ring
+        // must still be visible and must disappear in the clearing frame.
+        const ringX=Math.round(cx+15*ppm),ringY=Math.round(cy);
+        const ringSample=()=>ctx.getImageData(ringX,ringY,1,1).data[0];
+        const ringBaseline=ringSample();
+        const modernZone=board.applyRuntime({activeToys:[],
+          eventZoneCenter:{xMm:cx/ppm,yMm:cy/ppm},
+          eventZoneRadiusMm:15,eventZoneProgress:.75,eventZoneDismiss:0});
+        const zoneVisible=ringSample()>ringBaseline+18;
+        const zoneCleared=board.applyRuntime({activeToys:[],
+          eventZoneCenter:null,eventZoneRadiusMm:null,
+          eventZoneProgress:null,eventZoneDismiss:0})&&
+          ringSample()<ringBaseline+8;
         return {seeded:true,received,bright,invalid,survivesInvalid,
-          hidden,revealed,stopped,
+          hidden,revealed,modernTrails,modernBright,modernInvalid,
+          modernPreserved,stopped,modernZone,zoneVisible,zoneCleared,
           persistentlyClean:board.exportState().elements.length===1};
       }finally{
         board.setRemotePaired(false);
