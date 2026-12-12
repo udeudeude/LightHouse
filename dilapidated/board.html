@@ -1610,7 +1610,33 @@ if(grid==='launchpad23'){for(i=0;i<9;i++){j=i%3;if(j<2)line(centers[i].x,centers
 for(i=0;i<9;i++){var p0=centers[i];if(i===4){g.beginPath();for(j=0;j<8;j++){a=Math.PI/8+j*Math.PI/4;x=p0.x+node*.53*Math.cos(a);y=p0.y+node*.53*Math.sin(a);if(!j)g.moveTo(x,y);else g.lineTo(x,y);}g.closePath();g.stroke();}else{g.strokeRect(p0.x-node/2,p0.y-node/2,node,node);if(i===0||i===2||i===6||i===8){g.beginPath();g.moveTo(p0.x,p0.y-node*.24);g.lineTo(p0.x+node*.11,p0.y-node*.02);g.lineTo(p0.x-node*.11,p0.y-node*.02);g.closePath();g.stroke();}}g.fillStyle='rgba(255,255,255,.58)';g.font=Math.max(6,ppm*1.2)+'px Arial';g.textAlign='center';g.fillText(i===4?'FACTORY':(i===0?'PAD 23-A':i===2?'PAD 23-B':i===8?'PAD 23-C':i===6?'PAD 23-D':'DEPOT'),p0.x,p0.y+node*.2);}}
 else{for(i=0;i<route.length-1;i++){var aa=centers[route[i]],bb=centers[route[i+1]];line(aa.x,aa.y,bb.x,bb.y);arrowBetween(aa.x,aa.y,bb.x,bb.y,.58);}var spokes=[1,3,5,7];for(i=0;i<spokes.length;i++){var fr=centers[spokes[i]],to=centers[4];line(fr.x,fr.y,to.x,to.y);arrowBetween(fr.x,fr.y,to.x,to.y,.62);arrowBetween(to.x,to.y,fr.x,fr.y,.62);}for(i=0;i<9;i++)outlineCircle(centers[i].x,centers[i].y,cell*.27);}return;}
 if(grid==='looneyLudo1'){drawLudoTile(cx,cy,0);return;}if(grid==='looneyLudo4'){var tile=101.6*ppm;drawLudoTile(cx-tile/2,cy-tile/2,2);drawLudoTile(cx+tile/2,cy-tile/2,3);drawLudoTile(cx-tile/2,cy+tile/2,1);drawLudoTile(cx+tile/2,cy+tile/2,0);return;}
-if(grid==='volcano'){var size=5*cell,left=cx-size/2,top=cy-size/2;for(i=0;i<5;i++)for(j=0;j<5;j++){if(checkerUnderlays&&(i+j)%2){g.fillStyle='#151515';g.fillRect(left+i*cell,top+j*cell,cell,cell);}g.strokeRect(left+i*cell,top+j*cell,cell,cell);}g.lineWidth=Math.max(.7,ppm*.2);g.strokeRect(left,top,size,size);g.strokeRect(cx-cell*.41,cy-cell*.41,cell*.82,cell*.82);for(i=0;i<8;i++){a=-Math.PI/2+i*Math.PI/4;var dx=Math.cos(a),dy=Math.sin(a),ax=cx+dx*size*.53,ay=cy+dy*size*.53,bx=cx+dx*size*.60,by=cy+dy*size*.60;g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();var side=ppm*2.6;g.beginPath();g.moveTo(bx,by);g.lineTo(bx-dx*side-dy*side*.5,by-dy*side+dx*side*.5);g.moveTo(bx,by);g.lineTo(bx-dx*side+dy*side*.5,by-dy*side-dx*side*.5);g.stroke();}return;}
+if(grid==='volcano'){
+ var size=5*cell,left=cx-size/2,top=cy-size/2;
+ // Modern Volcano uses the same unique-boundary grid as other finite boards.
+ // Its perimeter and central shrine are deliberately separate accent strokes.
+ g.strokeStyle='rgba(255,255,255,.34)';
+ g.lineWidth=Math.max(.7,ppm*.18);
+ drawRectUnderlay(cx,cy,5,5,checkerUnderlays);
+ g.strokeStyle='rgba(255,255,255,.46)';
+ g.strokeRect(left,top,size,size);
+ g.strokeStyle='rgba(255,255,255,.20)';
+ g.strokeRect(cx-cell*.41,cy-cell*.41,cell*.82,cell*.82);
+ g.strokeStyle='rgba(255,255,255,.36)';
+ for(i=0;i<8;i++){
+  a=-Math.PI/2+i*Math.PI/4;
+  var dx=Math.cos(a),dy=Math.sin(a);
+  var ax=cx+dx*size*.53,ay=cy+dy*size*.53;
+  var bx=cx+dx*size*.60,by=cy+dy*size*.60;
+  g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();
+  var side=ppm*2.6;
+  g.beginPath();g.moveTo(bx,by);
+  g.lineTo(bx-dx*side-dy*side*.5,by-dy*side+dx*side*.5);
+  g.moveTo(bx,by);
+  g.lineTo(bx-dx*side+dy*side*.5,by-dy*side-dx*side*.5);
+  g.stroke();
+ }
+ return;
+}
 if(grid==='lunarInvaders1'||grid==='lunarInvaders2'){var moons=grid==='lunarInvaders2'?[-48*1.12,48*1.12]:[0],radius=48*ppm,ring=radius*.63;for(var m=0;m<moons.length;m++){x=cx+moons[m]*ppm;y=cy;outlineCircle(x,y,radius);var points=[];for(i=0;i<8;i++){a=-Math.PI/2+i*Math.PI/4;points.push({x:x+ring*Math.cos(a),y:y+ring*Math.sin(a)});}g.beginPath();for(i=0;i<8;i++){if(i===0)g.moveTo(points[i].x,points[i].y);else g.lineTo(points[i].x,points[i].y);}g.closePath();g.stroke();for(i=1;i<8;i+=2){g.beginPath();g.moveTo(x,y);g.lineTo(points[i].x,points[i].y);g.stroke();}outlineCircle(x,y,radius*.17);for(i=0;i<8;i++){var p=points[i];if(i%2===0){var side=radius*.24;g.strokeRect(p.x-side/2,p.y-side/2,side,side);}else{var rr=radius*.14;g.beginPath();for(j=0;j<3;j++){a=-Math.PI/2+i*Math.PI/4+j*2*Math.PI/3;var tx=p.x+rr*Math.cos(a),ty=p.y+rr*Math.sin(a);if(j===0)g.moveTo(tx,ty);else g.lineTo(tx,ty);}g.closePath();g.stroke();}}}return;}
 if(grid==='petalBattle'){var orbit=40*ppm,halfL=31.3*ppm/2,halfW=16.7*ppm/2;for(i=0;i<10;i++){a=-Math.PI/2+i*Math.PI/5;g.save();g.translate(cx+orbit*Math.cos(a),cy+orbit*Math.sin(a));g.rotate(a+Math.PI/2);g.beginPath();g.moveTo(0,-halfL);g.bezierCurveTo(halfW*1.13,-halfL*.64,halfW*1.13,halfL*.64,0,halfL);g.bezierCurveTo(-halfW*1.13,halfL*.64,-halfW*1.13,-halfL*.64,0,-halfL);g.closePath();g.stroke();g.restore();}outlineCircle(cx,cy,13.5*ppm);}
 }
