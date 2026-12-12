@@ -908,7 +908,10 @@ async function run(name,engine,origin){
       await delay(450);
       const paused=faces()===beforePagehide&&roll.disabled;
       window.dispatchEvent(new Event('pageshow'));
-      await delay(900);
+      // Modern Dice Bubble spins for approximately 1180 ms, not the
+      // retired 680 ms random-face flicker. Wait for the remaining
+      // active-frame ticks, with a bounded allowance for WebKit scheduling.
+      for(let attempt=0;attempt<36&&roll.disabled;attempt++)await delay(50);
       const resumed=!roll.disabled;
       const startLeft=bubble.style.left,startTop=bubble.style.top;
       const storedBefore=saved();
