@@ -115,6 +115,17 @@ async function run(name,engine,origin){
     await page.mouse.up();
     const tipPose=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose);
     if(tipPose!=='flat')throw Error('Default cross-edge gesture failed to tip a pyramid');
+    const tipPixel=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const piece=board.exportState().elements[0];
+      const scale=board.dimensions().pixelsPerMm;
+      const c=document.getElementById('c'),ctx=c.getContext('2d');
+      const pixel=ctx.getImageData(Math.round(piece.position.xMm*scale),
+        Math.round(piece.position.yMm*scale),1,1).data;
+      return pixel[0];
+    });
+    if(tipPixel<180)
+      throw Error('Tipped pyramid geometry did not paint illuminated Canvas pixels: '+tipPixel);
     await page.locator('#undo').evaluate(el=>el.click());
     const uprightAgain=await page.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose);
     if(uprightAgain!=='upright')throw Error('Default tip was not reversible as one Undo');
