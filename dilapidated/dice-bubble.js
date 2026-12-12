@@ -22,7 +22,7 @@
   var byKind = {};
   for (var j=0;j<options.length;j++) byKind[options[j][0]]=options[j];
   var kinds=['standard'], results=[0], ids=['standard#1'];
-  var xFraction=slot===2?.78:.12, yFraction=slot===2?.14:.12, sizeScale=1, visible=false;
+  var xFraction=slot===2 ? .78 : .12, yFraction=slot===2 ? .14 : .12, sizeScale=1, visible=false;
   var revision=0,rollSerial=0,loadingBoard=false;
   function board(){return window.DilapidatedRemoteBoard||null;}
   function writable(){
@@ -183,7 +183,7 @@
           Math.max(0,Math.floor(source.rollSerial)):0;
       }else if(!initial){
         kinds=['standard'];results=[0];ids=['standard#1'];
-        xFraction=slot===2?.78:.12;yFraction=slot===2?.14:.12;sizeScale=1;revision=0;rollSerial=0;
+        xFraction=slot===2 ? .78 : .12;yFraction=slot===2 ? .14 : .12;sizeScale=1;revision=0;rollSerial=0;
       }
       visible=slot===2?(count===2||count===3):(count===1||count===2);
       root.style.display=visible?'block':'none';
