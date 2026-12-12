@@ -69,7 +69,17 @@
     return mesh(vertices,faces);
   }
   var dodeca=dual(ico);
-  var kinds={d4:tetra,d8:octa,d10:deca,dPercentile:deca,d12:dodeca,d20:ico};
+  // Modern _DiceBubblePainter._cubeFaces: face order maps directly to the
+  // six source game faces, including opposite pairs 1/6, 2/5 and 3/4.
+  var cube=mesh([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+    [-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+    [[4,5,6,7],[0,1,5,4],[1,2,6,5],[0,4,7,3],
+     [3,7,6,2],[1,0,3,2]]);
+  var cubeKinds={standard:true,lightning:true,pyramid:true,treehouse:true,
+    color:true,fate:true};
+  var kinds={standard:cube,lightning:cube,pyramid:cube,treehouse:cube,
+    color:cube,fate:cube,d4:tetra,d8:octa,d10:deca,
+    dPercentile:deca,d12:dodeca,d20:ico};
   function rotate(v,angles){
     var x=v[0],y=v[1],z=v[2],a,b,c,d;
     a=Math.cos(angles[0]);b=Math.sin(angles[0]);c=y*a-z*b;d=y*b+z*a;y=c;z=d;
@@ -94,6 +104,81 @@
   function describe(kind){
     var m=kinds[kind];return m?{vertices:m.vertices.length,faces:m.faces.length,
       sides:m.faces[0].ids.length}:null;
+  }
+  // Symbols are projected onto the visible, perspective-skewed cube faces.
+  // Geometry remains on Canvas; the original text in each .dice-face is the
+  // accessible/low-memory fallback. No font is needed for ordinary D6 pips.
+  function quadPoint(poly,u,v){
+    return [poly[0][0]*(1-u)*(1-v)+poly[1][0]*u*(1-v)+
+        poly[2][0]*u*v+poly[3][0]*(1-u)*v,
+      poly[0][1]*(1-u)*(1-v)+poly[1][1]*u*(1-v)+
+        poly[2][1]*u*v+poly[3][1]*(1-u)*v];
+  }
+  function quadDot(ctx,poly,u,v,r){
+    var p=quadPoint(poly,u,v);
+    ctx.beginPath();ctx.arc(p[0],p[1],r,0,pi*2);ctx.fill();
+  }
+  function quadShape(ctx,poly,coords){
+    var p,i;
+    ctx.beginPath();
+    for(i=0;i<coords.length;i++){
+      p=quadPoint(poly,coords[i][0],coords[i][1]);
+      if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    }
+    ctx.closePath();ctx.fill();
+  }
+  function cubeMark(ctx,kind,face,poly,inradius){
+    var center=quadPoint(poly,.5,.5),i,mark,pairs,r,pattern,n,
+      colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
+    ctx.fillStyle=kind==='lightning'||kind==='treehouse'?'#ffffff':'#111111';
+    if(kind==='standard'){
+      pattern={
+        1:[[.5,.5]],2:[[.27,.27],[.73,.73]],
+        3:[[.27,.27],[.5,.5],[.73,.73]],
+        4:[[.27,.27],[.73,.27],[.27,.73],[.73,.73]],
+        5:[[.27,.27],[.73,.27],[.5,.5],[.27,.73],[.73,.73]],
+        6:[[.27,.23],[.73,.23],[.27,.5],[.73,.5],[.27,.77],[.73,.77]]
+      };
+      pairs=pattern[face+1];r=Math.max(.9,inradius*.19);
+      for(i=0;i<pairs.length;i++)quadDot(ctx,poly,pairs[i][0],pairs[i][1],r);
+      return;
+    }
+    if(kind==='fate'){
+      if(face>=4)return; // Two genuinely blank modern Fate faces.
+      ctx.strokeStyle='#111111';ctx.lineWidth=Math.max(1.6,inradius*.20);
+      ctx.lineCap='round';ctx.beginPath();
+      var left=quadPoint(poly,.24,.5),right=quadPoint(poly,.76,.5);
+      ctx.moveTo(left[0],left[1]);ctx.lineTo(right[0],right[1]);
+      if(face<2){
+        var top=quadPoint(poly,.5,.24),bottom=quadPoint(poly,.5,.76);
+        ctx.moveTo(top[0],top[1]);ctx.lineTo(bottom[0],bottom[1]);
+      }
+      ctx.stroke();return;
+    }
+    if(kind==='pyramid'){
+      // Same single/paired small, medium, large ordering as modern.
+      var sizes=face<3?[face+1]:face===3?[1,2]:face===4?[1,3]:[2,3];
+      for(i=0;i<sizes.length;i++){
+        var size=sizes[i]*.10,offset=sizes.length===1?0:i===0?-.24:.24;
+        quadShape(ctx,poly,[[.5+offset,.5-size*1.4],
+          [.5+offset+size*.60,.5+size], [.5+offset-size*.60,.5+size]]);
+        // Tiny white pip distinguishes sizes even when the silhouette shrinks.
+        var pip=quadPoint(poly,.5+offset,.5+size*.35);
+        ctx.fillStyle='#ffffff';ctx.beginPath();
+        ctx.arc(pip[0],pip[1],Math.max(.55,inradius*.045),0,pi*2);
+        ctx.fill();ctx.fillStyle='#111111';
+      }
+      return;
+    }
+    if(kind==='color')ctx.fillStyle=colors[face];
+    mark=kind==='lightning'?['⚡','⚛','◐','➜','▲▲','♻'][face]:
+      kind==='treehouse'?['AIM','DIG','HOP','SWAP','TIP','WILD'][face]:
+      ['♠','♥','♦','♣','★','⚛'][face];
+    n=mark.length;
+    ctx.font='bold '+Math.max(6,Math.min(kind==='treehouse'?12:17,
+      inradius*(n>3?.75:n>1?.95:1.4))).toFixed(2)+'px Arial';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(mark,center[0],center[1]);
   }
   function paint(canvas,kind,faceIndex,rollTick,fromFace){
     var m=kinds[kind],ctx,side,center,scale,rot,points,polygons=[],f,normal,
@@ -149,8 +234,14 @@
       for(var h=1;h<poly.length;h++)ctx.lineTo(poly[h][0],poly[h][1]);
       ctx.closePath();
       var shade=Math.round(218+Math.min(1,f.light)*33);
-      ctx.fillStyle='rgb('+shade+','+shade+','+shade+')';
-      ctx.fill();ctx.strokeStyle='rgba(5,5,6,0.92)';ctx.lineWidth=1.25;
+      ctx.fillStyle=cubeKinds[kind]?
+        (kind==='lightning'||kind==='treehouse'?'rgba(9,9,10,0.96)':
+         'rgba(255,255,255,0.90)'):
+        'rgb('+shade+','+shade+','+shade+')';
+      ctx.fill();ctx.strokeStyle=cubeKinds[kind]?
+        (kind==='lightning'||kind==='treehouse'?'rgba(255,255,255,0.88)':
+         'rgba(0,0,0,0.78)'):'rgba(5,5,6,0.92)';
+      ctx.lineWidth=1.25;
       ctx.lineJoin='round';ctx.stroke();
       centerX=0;centerY=0;
       for(h=0;h<poly.length;h++){centerX+=poly[h][0];centerY+=poly[h][1];}
@@ -163,6 +254,7 @@
           Math.abs((p[0]-centerX)*edgeY-(p[1]-centerY)*edgeX)/dist);
       }
       if(!isFinite(inradius)||inradius<3.6)continue;
+      if(cubeKinds[kind]){cubeMark(ctx,kind,f.index,poly,inradius);continue;}
       number=label(kind,f.index);
       fontSize=Math.min(15,inradius*1.44);
       ctx.font='bold '+fontSize.toFixed(2)+'px Arial';
