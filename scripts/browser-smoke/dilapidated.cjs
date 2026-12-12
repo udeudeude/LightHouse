@@ -505,7 +505,7 @@ async function run(name,engine,origin){
     if(recoveredLibrary.archive!==partialLibrary.raw||
        !JSON.parse(recoveredLibrary.current)['Browser recovery board']||
        Object.keys(JSON.parse(recoveredLibrary.current)).length!==1||
-       !/Recovered 1 valid saved boards/.test(recoveredLibrary.status))
+       !/Recovered 1 valid saved board/.test(recoveredLibrary.status))
       throw Error('Partially damaged library did not rescue intact saved boards: '+
         JSON.stringify(recoveredLibrary));
     await page.evaluate(old=>{
