@@ -998,6 +998,13 @@ assert.ok(Number(ui.timerSeconds.value)>190,
  'holding the long-duration stop must extend the 155-second central range');
 events['document:mouseup']();
 assert.equal(toyIntervals.size,0,'releasing the needle stops hold timer');
+// A second finger must cancel an adjustment, never leave a hold ticker.
+ui.needleDialCanvas.ontouchstart({touches:[{identifier:7,clientX:62,clientY:117}],preventDefault(){}});
+assert.ok(toyIntervals.size>0);
+ui.needleDialCanvas.ontouchmove({touches:[
+ {identifier:7,clientX:62,clientY:117},{identifier:8,clientX:150,clientY:70}
+],preventDefault(){}});
+assert.equal(toyIntervals.size,0,'second touch cancels the held needle timer');
 click('needleDialClose');
 assert.equal(ui.needleDialog.style.display,'none');
 click('sweepDialOpen');
