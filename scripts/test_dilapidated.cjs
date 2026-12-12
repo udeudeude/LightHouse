@@ -2268,6 +2268,27 @@ assert.equal(remoteBoard.applyRuntime({activeToys:[],
  eventZoneCenter:null,eventZoneRadiusMm:null,eventZoneProgress:null,
  eventZoneDismiss:0}),true);
 assert.equal(remoteBoard.remoteRuntimeState().eventZone,null);
+// Modern Constellation Draw is a transient selected-ID list, independent of
+// activeToys. Ensure the same frame also clears and rejects unknown members.
+const modernConstellationIds=exported().elements.slice(0,2).map(e=>e.id);
+assert.equal(modernConstellationIds.length,2);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ constellationElementIds:modernConstellationIds}),true);
+assert.deepEqual(Array.from(remoteBoard.remoteRuntimeState().constellationIds),
+ modernConstellationIds);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ constellationElementIds:[modernConstellationIds[0],'missing-id']}),false);
+assert.deepEqual(Array.from(remoteBoard.remoteRuntimeState().constellationIds),
+ modernConstellationIds,'rejected Constellation frames keep the previous path');
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ constellationElementIds:[modernConstellationIds[0]]}),true,
+ 'a single surviving modern ID clears an unusable constellation');
+assert.equal(remoteBoard.remoteRuntimeState().constellationIds.length,0);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ constellationElementIds:modernConstellationIds}),true);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ constellationElementIds:[]}),true);
+assert.equal(remoteBoard.remoteRuntimeState().constellationIds.length,0);
 // The modern Controller sends a continuously advancing toyClock. Preserve
 // its absolute phase across reconnects rather than restarting animations.
 assert.equal(remoteBoard.applyRuntime({activeToys:['triangleBounce','squareChase'],
