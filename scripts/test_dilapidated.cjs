@@ -993,9 +993,9 @@ assert.equal(Number(ui.timerSeconds.value),300);
 ui.needleDialCanvas.onkeydown({key:'End',preventDefault(){}});
 assert.equal(Number(ui.timerSeconds.value),10);
 ui.needleDialCanvas.onmousedown({clientX:62,clientY:117,preventDefault(){}});
-advanceToys(500);
-assert.ok(Number(ui.timerSeconds.value)>190,
- 'holding the long-duration stop must extend the 155-second central range');
+for(let needleTick=0;needleTick<7;needleTick++)advanceToys(80);
+assert.ok(Number(ui.timerSeconds.value)>155&&Number(ui.timerSeconds.value)<180,
+ 'holding the long-duration stop should extend gradually after the initial 350 ms dwell');
 events['document:mouseup']();
 assert.equal(toyIntervals.size,0,'releasing the needle stops hold timer');
 // A second finger must cancel an adjustment, never leave a hold ticker.
@@ -1013,7 +1013,7 @@ assert.equal(Number(ui.sweepSeconds.value),60);
 ui.needleDialCanvas.onkeydown({key:'End',preventDefault(){}});
 assert.equal(Number(ui.sweepSeconds.value),2);
 ui.needleDialCanvas.onmousedown({clientX:217,clientY:117,preventDefault(){}});
-advanceToys(500);
+for(let needleTick=0;needleTick<7;needleTick++)advanceToys(80);
 assert.ok(Number(ui.sweepSeconds.value)<4,
  'holding the short-duration stop must extend the 3.9-second central range');
 events['document:mouseup']();
