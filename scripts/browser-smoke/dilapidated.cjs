@@ -2091,18 +2091,21 @@ async function run(name,engine,origin){
         const timer=sent.some(m=>m.kind==='runtime'&&
           m.payload.role==='display'&&m.payload.activeToys.includes('turnTimer')&&
           m.payload.turnTimerProgress>0&&m.payload.turnTimerProgress<=1);
-        // Both clocks may run simultaneously. Observe canvas draw calls
-        // for the local 20px and remote 28px timer borders in one repaint.
+        // Modern's local Timer inset is physical (at least 19 logical
+        // pixels); the read-only Remote border is independently offset 28px.
+        // Measure BOTH paths in one actual Canvas repaint.
         const ctx=get('c').getContext('2d');
         const originalStrokeRect=ctx.strokeRect,perimeters=[];
+        const physicalInset=Math.max(19,board.dimensions().pixelsPerMm*4.5);
         ctx.strokeRect=function(x,y,w,h){
-          if(x===20||x===28)perimeters.push(x);
+          if(Math.abs(x-physicalInset)<.01)perimeters.push('local');
+          else if(Math.abs(x-28)<.01)perimeters.push('remote');
           return originalStrokeRect.apply(this,arguments);
         };
         let simultaneous=false;
         try{
           board.applyRuntime({activeToys:['turnTimer'],turnTimerProgress:.4});
-          simultaneous=perimeters.includes(20)&&perimeters.includes(28);
+          simultaneous=perimeters.includes('local')&&perimeters.includes('remote');
         }finally{ctx.strokeRect=originalStrokeRect;}
         get('stopTurnTimer').click();
         await delay(240);
@@ -3096,6 +3099,19 @@ async function run(name,engine,origin){
       let now=originalNow();
       const wait=()=>new Promise(resolve=>setTimeout(resolve,180));
       const pixels=()=>[x+80,x-80].map(px=>g.getImageData(px,y,1,1).data[0]);
+       // Read phosphor pixels beyond pyramid footprints. A 5x5 area
+       // accommodates both Chromium and Safari WebKit subpixel rasterization.
+       const radarGreen=(degrees)=>{
+         const theta=degrees*Math.PI/180;
+         const px=Math.round(x+Math.cos(theta)*140);
+         const py=Math.round(y+Math.sin(theta)*140);
+         const data=g.getImageData(px-2,py-2,5,5).data;
+         let brightest=0;
+         for(let i=0;i<data.length;i+=4)
+           if(data[i+1]>data[i]*1.6)
+             brightest=Math.max(brightest,data[i+1]);
+         return brightest;
+       };
       const active=()=>board.localRuntimeState().activeToys;
       try{
         Date.now=()=>now;
@@ -3104,11 +3120,14 @@ async function run(name,engine,origin){
         now+=100;await wait();
         const east=pixels();
         const eastLit=east[0]>180&&east[1]<30;
+         const localBeamEast=radarGreen(100*1.8/33)>65;
         now+=3300;await wait();
         const west=pixels();
         const westLit=west[0]<30&&west[1]>180;
+         const localBeamWest=radarGreen(3400*1.8/33)>65;
         document.getElementById('radar').click();
         const radarStopped=pixels().every(v=>v>180);
+         const beamStopped=radarGreen(3400*1.8/33)<20;
         document.getElementById('heartbeat').click();
         now+=500;await wait();
         const together=pixels();
@@ -3121,13 +3140,18 @@ async function run(name,engine,origin){
         board.setRemotePaired(true,'controller',false);
         const accepted=board.applyRuntime({
           activeToys:['radar'],radarAngleDegrees:0});
-        const projected=pixels(),remoteRadar=accepted&&
-          projected[0]>180&&projected[1]<30;
+        const projected=pixels(),remoteLit=g.getImageData(x+80,y,1,1).data,
+          remoteRadar=accepted&&remoteLit[1]>180&&projected[1]<30;
+        // At zero degrees the green beam crosses the white eastern pyramid,
+        // tinting its red channel. The GREEN channel must remain luminous.
+         const remoteBeam=accepted&&radarGreen(0)>65;
         const rejected=!board.applyRuntime({
           activeToys:['radar'],radarAngleDegrees:999});
         const cleared=board.applyRuntime({activeToys:[]})&&
           pixels().every(v=>v>180);
-        return {seeded:true,eastLit,westLit,radarStopped,
+        const beamCleared=radarGreen(0)<20;
+         return {seeded:true,eastLit,westLit,radarStopped,
+           localBeamEast,localBeamWest,beamStopped,remoteBeam,beamCleared,
           heartTogether,heartApart,heartStopped,remoteRadar,rejected,cleared,
           boardUnchanged:baseline===physicalSnapshot()};
       }finally{

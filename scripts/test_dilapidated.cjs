@@ -28,6 +28,7 @@ const prompts = [];
 const copies = [];
 let fakeNow = Date.now();
 const toyIntervals = new Map();
+const toyIntervalDelays = new Map();
 let toyIntervalId = 0;
 class FakeDate extends Date {
   constructor(...args) { super(...(args.length ? args : [fakeNow])); }
@@ -94,8 +95,8 @@ class FakeFileReader {
 }
 const context = {
   window, document, Date:FakeDate, FileReader:FakeFileReader,
-  setInterval(callback) { const id=++toyIntervalId;toyIntervals.set(id,callback);return id; },
-  clearInterval(id) { toyIntervals.delete(id); },
+  setInterval(callback,delay) { const id=++toyIntervalId;toyIntervals.set(id,callback);toyIntervalDelays.set(id,delay);return id; },
+  clearInterval(id) { toyIntervals.delete(id);toyIntervalDelays.delete(id); },
   navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
   localStorage:{
     setItem(key,value){saved[key]=String(value);},
@@ -1023,6 +1024,27 @@ assert.equal(toyIntervals.size,0);
 ui.timerSeconds.value='10';
 ui.timerSeconds.onchange();
 click('turnTimer');
+// Modern timer uses a physical 4.5 mm inset (at least 19 logical
+// pixels), a 12% inactive rectangle and a 72% luminous active path.
+const originalTimerRect=canvasContext.strokeRect,originalTimerStroke=canvasContext.stroke,
+ timerRectangles=[],timerBrightStrokes=[];
+canvasContext.strokeRect=function(x,y,w,h){
+ if(this.strokeStyle==='rgba(255,255,255,.12)')
+  timerRectangles.push({x,y,w,h,width:this.lineWidth});
+ return originalTimerRect.apply(this,arguments);
+};
+canvasContext.stroke=function(){
+ if(this.strokeStyle==='rgba(255,255,255,.72)')
+  timerBrightStrokes.push(this.lineWidth);
+ return originalTimerStroke.apply(this,arguments);
+};
+try{events['window:resize']();}
+finally{canvasContext.strokeRect=originalTimerRect;canvasContext.stroke=originalTimerStroke;}
+const expectedTimerInset=Math.max(19,window.DilapidatedRemoteBoard.dimensions().pixelsPerMm*4.5);
+assert.equal(timerRectangles.length,1);
+assert.ok(Math.abs(timerRectangles[0].x-expectedTimerInset)<1e-8);
+assert.equal(timerRectangles[0].width,2);
+assert.deepEqual(timerBrightStrokes,[3]);
 const initialTimerFrame=localRuntimeBoard.localRuntimeState();
 assert.deepEqual(Array.from(initialTimerFrame.activeToys),['turnTimer']);
 assert.ok(initialTimerFrame.turnTimerProgress>.99&&initialTimerFrame.turnTimerProgress<=1);
@@ -3654,13 +3676,35 @@ manualFixture([
  Object.assign(manualPiece('radar-west',0,false),{x:-30,y:0})
 ]);
 const radarBaseline=toyGeometry(exported());
+// Inspect Canvas strokes to prove that the modern 13-ray phosphor fan
+// is actually painted; a toy flag and dimming equation alone are insufficient.
+function radarBeamStrokes(){
+ const strokes=[],previous=canvasContext.stroke;
+ canvasContext.stroke=function(){
+  if(typeof this.strokeStyle==='string'&&
+     this.strokeStyle.indexOf('rgba(53,255,103,')===0)
+   strokes.push({style:this.strokeStyle,width:this.lineWidth});
+  return previous.apply(this,arguments);
+ };
+ try{events['window:resize']();}finally{canvasContext.stroke=previous;}
+ return strokes;
+}
 click('radar');
 assert.match(ui.radar.innerHTML,/Radar: on/);
 assert.equal(toyIntervals.size>0,true);
+assert.ok(Array.from(toyIntervalDelays.values()).includes(50),
+ 'Radar redraws at 20 fps so its twelve-ray afterglow does not jump between frames');
 drawing.lightAlphas=[];
 advanceToys(100);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
  'Radar starts illuminating its eastward beam, not the opposite footprint');
+const localBeamStrokes=radarBeamStrokes();
+assert.equal(localBeamStrokes.length,13,
+ 'Radar draws the modern twelve trailing phosphor rays plus the leading green ray');
+assert.equal(localBeamStrokes[12].style,'rgba(53,255,103,0.72)');
+assert.equal(localBeamStrokes[12].width,1.5);
+assert.ok(localBeamStrokes[0].width<localBeamStrokes[12].width);
+
 const radarPositionsBeforePan=JSON.stringify(exported().elements);
 if(ui.rotateMode.innerHTML!=='Two-finger: pan')
  for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
@@ -3705,6 +3749,8 @@ assert.equal(toyGeometry(exported()),radarBaseline);
 click('radar');
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1],
  'stopping Radar restores full brightness');
+assert.equal(radarBeamStrokes().length,0,'stopping Radar clears the phosphor fan');
+
 manualFixture([
  Object.assign(manualPiece('heartbeat-first',0,false),{x:-25}),
  Object.assign(manualPiece('heartbeat-second',2,false),{x:25})
@@ -3742,9 +3788,13 @@ assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
  heartbeatOddId:'heartbeat-first',heartbeatElapsedMs:8000
 }),true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().radarActive,true);
+assert.equal(radarBeamStrokes().length,13,
+ 'a paired modern Controller projects its green Radar beam to this Display');
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatActive,true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatOddId,'heartbeat-first');
 assert.ok(toyIntervals.size>0,'projected continuous lights require a live repaint timer');
+assert.ok(Array.from(toyIntervalDelays.values()).includes(50),
+ 'a projected Radar beam uses the same bounded 50 ms repaint cadence');
 const acceptedState=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
  activeToys:['radar'],radarAngleDegrees:720
@@ -3757,6 +3807,8 @@ assert.equal(toyGeometry(exported()),heartbeatBaseline,
  'projected toys must never change saved geometry');
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({activeToys:[]}),true);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,1]);
+assert.equal(radarBeamStrokes().length,0,
+ 'clearing the Remote runtime clears its previously projected phosphor beam');
 window.DilapidatedRemoteBoard.setRemotePaired(false);
 assert.equal(toyIntervals.size,0,'disconnecting Remote must stop idle repaint intervals');
 // A peer may omit optional angle data on subsequent runtime frames.
@@ -4057,8 +4109,29 @@ advanceToys(6000);
 eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.equal(eventFrame.eventZoneProgress,0);
 assert.equal(eventFrame.eventZoneDismiss,0);
-advanceToys(325);
+// Inspect the four actual dismissal rays against the modern painter's
+// radius fractions and drift, not merely the timer's state flags.
+const priorZoneMove=canvasContext.moveTo,priorZoneLine=canvasContext.lineTo,
+ zoneDismissRays=[];
+canvasContext.moveTo=function(x,y){this._zoneFrom=[x,y];return priorZoneMove.apply(this,arguments);};
+canvasContext.lineTo=function(x,y){
+ if(this.strokeStyle==='rgba(255,255,255,0.325)'&&this.lineWidth===1.5)
+  zoneDismissRays.push({start:this._zoneFrom.slice(),end:[x,y]});
+ return priorZoneLine.apply(this,arguments);
+};
+try{advanceToys(325);}finally{
+ canvasContext.moveTo=priorZoneMove;canvasContext.lineTo=priorZoneLine;
+}
 eventFrame=window.DilapidatedRemoteBoard.localRuntimeState();
+assert.equal(zoneDismissRays.length,4);
+const zonePixelScale=window.DilapidatedRemoteBoard.dimensions().pixelsPerMm,
+ zoneRadius=eventFrame.eventZoneRadiusMm*zonePixelScale*(1-.5*.18),
+ zoneX=eventFrame.eventZoneCenter.xMm*zonePixelScale,
+ zoneY=eventFrame.eventZoneCenter.yMm*zonePixelScale;
+assert.ok(Math.abs(zoneDismissRays[0].start[0]-
+ (zoneX+Math.cos(.225)*zoneRadius*.725))<1e-6);
+assert.ok(Math.abs(zoneDismissRays[0].end[1]-
+ (zoneY+Math.sin(.225)*zoneRadius*1.075))<1e-6);
 assert.ok(Math.abs(eventFrame.eventZoneDismiss-.5)<1e-8,
  'Event Zone contracts during the modern 650 ms dismissal');
 advanceToys(325);
