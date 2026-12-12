@@ -3135,6 +3135,46 @@ async function run(name,engine,origin){
     await page.evaluate(()=>window.DilapidatedLanguage.set('en'));
     if(await page.locator('#save').textContent()!=='Save')
       throw Error('Switching to English did not restore the original command');
+    // Inspect actual rendered pixels, not just mocked Canvas commands.
+    // One modern grid boundary should have the same brightness at the board
+    // edge and in its interior; checker shading should remain translucent.
+    await page.setViewportSize({width:414,height:896});
+    const rectGridPixels=await page.evaluate(()=>{
+      const ppm=document.getElementById('ppm');
+      ppm.value='4';ppm.dispatchEvent(new Event('change',{bubbles:true}));
+      const board=window.DilapidatedRemoteBoard;
+      board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Browser grid pixel comparison',underlay:'grid3x3',
+        tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
+      document.getElementById('resetView').click();
+      if(board.exportState().tableData.checkerUnderlays)
+        document.getElementById('checkerUnderlays').click();
+      // The 3x3 board has 108-pixel cells centered at (207,448):
+      // outer border x=45; inner x=153,261; right border x=369.
+      const canvas=document.getElementById('c');
+      const ctx=canvas.getContext('2d');
+      const pixel=(x,y)=>ctx.getImageData(x,y,1,1).data[0];
+      const vertical=x=>Math.max(...[-2,-1,0,1,2].map(dx=>pixel(x+dx,340)));
+      const outside=vertical(45),inside=vertical(153),right=vertical(369);
+      // Top row, middle cell is shaded; left cell is not.
+      document.getElementById('checkerUnderlays').click();
+      const shade=pixel(207,340),unshaded=pixel(99,340);
+      const saved=board.exportState();
+      board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Infinite checker parity',underlay:'infiniteSquare',
+        tableData:{checkerUnderlays:true},elements:[],structures:[]},'seed');
+      document.getElementById('resetView').click();
+      const infiniteCenter=pixel(207,448),infiniteNeighbor=pixel(315,448);
+      return {outside,inside,right,shade,unshaded,underlay:saved.underlay,
+        infiniteCenter,infiniteNeighbor};
+    });
+    if(rectGridPixels.underlay!=='grid3x3'||
+       Math.abs(rectGridPixels.outside-rectGridPixels.inside)>13||
+       Math.abs(rectGridPixels.right-rectGridPixels.inside)>13||
+       rectGridPixels.shade<rectGridPixels.unshaded+12||
+       rectGridPixels.infiniteCenter<rectGridPixels.infiniteNeighbor+12)
+      throw Error('Real Canvas grid boundaries/shading differ from modern geometry: '+
+        JSON.stringify(rectGridPixels));
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
