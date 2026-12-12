@@ -384,6 +384,17 @@ assert.deepEqual(portable.activeToys,['futureToy','wireDie'],
   'future toy flags and wireDie activation remain portable');
 assert.ok(t.boardWrites>0,'rolling a local die writes portable tableData');
 assert.equal(portable.dice.rollSerial,5);
+t.click('diceClose');
+assert.equal(portable.diceBubbleCount,3,
+  'closing first of two bubbles must retain second-only mode');
+assert.equal(t.nodes.diceBubble.style.display,'block',
+  'remaining second bubble must become visible instead of disappearing');
+assert.equal(t.nodes.diceFaces.children[0].textContent,'♥');
+t.click('diceClose');
+assert.equal(portable.diceBubbleCount,0);
+assert.equal(t.nodes.diceBubble.style.display,'none');
+t.remote.loadBoardState(portable);
+
 const afterRoll=JSON.parse(JSON.stringify(portable.dice));
 const writesBeforeRestore=t.boardWrites,notificationsBeforeRestore=t.notifications;
 t.remote.loadBoardState({
@@ -418,6 +429,20 @@ t.click('diceClose');
 assert.equal(portableSecondOnly.diceBubbleCount,0,
   'closing portableSecond-only bubble removes its active toy, preserving snapshots');
 assert.deepEqual(portableSecondOnly.dice,portableFirst);
+// Replacing an older board with no dice metadata must also clear the
+// former device-only visible tray across a subsequent reload.
+store['dilapidated-dice-bubble-v1']=JSON.stringify({
+ version:1,kinds:['d20'],results:[19],xFraction:.4,yFraction:.3,visible:true
+});
+t=mount(false,{activeToys:[]});
+assert.equal(t.nodes.diceBubble.style.display,'block',
+ 'legacy users must retain device-local dice before importing another board');
+t.remote.loadBoardState({activeToys:[]});
+assert.equal(t.nodes.diceBubble.style.display,'none');
+assert.equal(t.saved().visible,false,'empty-board import clears old visible preference');
+t=mount(false,{activeToys:[]});
+assert.equal(t.nodes.diceBubble.style.display,'none',
+ 'the empty imported board must remain free of old dice after reload');
 t=mount(false,{diceBubbleCount:0,dice:portableFirst,activeToys:[]});
 assert.equal(t.nodes.diceBubble.style.display,'none');
 assert.deepEqual(t.remote.modernSnapshot().selectedIds,['standard#1','standard#2'],
