@@ -749,10 +749,10 @@ assert.ok(Math.hypot(distantHex.x-97,distantHex.y-61)<17,
   'infinite hex must choose the nearest center even outside the old 10 mm halo');
 // Four more modern underlays use custom drawing, not plain 3x3 grids.
 const moreLayouts = [
-  {name:'launchpad23',minLines:12,minLabels:9,minCircles:0,minRects:8},
+  {name:'launchpad23',minLines:12,minLabels:9,minCircles:0,minRects:0},
   {name:'twinWin',minLines:22,minLabels:0,minCircles:9,minRects:0},
-  {name:'looneyLudo1',minLines:30,minLabels:0,minCircles:1,minRects:12},
-  {name:'looneyLudo4',minLines:120,minLabels:0,minCircles:4,minRects:48}
+  {name:'looneyLudo1',minLines:30,minLabels:0,minCircles:1,minRects:3},
+  {name:'looneyLudo4',minLines:120,minLabels:0,minCircles:4,minRects:12}
 ];
 for(const layout of moreLayouts){
   drawing.lines=0;drawing.labels=0;drawing.circles=0;drawing.strokes=0;
@@ -785,12 +785,18 @@ for(const layout of [
 // stroke/fill time so later Canvas state changes cannot mask regressions.
 function traceSpecialUnderlay(name){
   const records={strokes:[],fills:[],rects:[]};
-  const stroke=canvasContext.stroke,fill=canvasContext.fill,
-    fillRect=canvasContext.fillRect;
+  const stroke=canvasContext.stroke,strokeRect=canvasContext.strokeRect,
+    fill=canvasContext.fill,fillRect=canvasContext.fillRect;
   canvasContext.stroke=function(){
     records.strokes.push({style:this.strokeStyle,width:this.lineWidth,
       cap:this.lineCap,join:this.lineJoin});
     return stroke.apply(this,arguments);
+  };
+  // Rectangles are also real stroked lines; count them in opacity tests.
+  canvasContext.strokeRect=function(){
+    records.strokes.push({style:this.strokeStyle,width:this.lineWidth,
+      cap:this.lineCap,join:this.lineJoin});
+    return strokeRect.apply(this,arguments);
   };
   canvasContext.fill=function(){
     records.fills.push(this.fillStyle);
@@ -804,6 +810,7 @@ function traceSpecialUnderlay(name){
     ui.grid.value=name;ui.grid.onchange();
   } finally {
     canvasContext.stroke=stroke;
+    canvasContext.strokeRect=strokeRect;
     canvasContext.fill=fill;
     canvasContext.fillRect=fillRect;
   }
@@ -811,6 +818,23 @@ function traceSpecialUnderlay(name){
 }
 function strokesIn(trace,alpha){
   return trace.strokes.filter(x=>x.style==='rgba(255,255,255,'+alpha+')');
+}
+// Independent modern-source opacity layers, not merely nonempty geometry.
+// This covers the remaining named illustrated boards after #209.
+for(const data of [
+  {name:'wheel',layers:[['.24',1],['.38',7]]},
+  {name:'launchpad23',layers:[['.42',12],['.62',1],['.64',4],['.40',4],['.52',4]]},
+  {name:'twinWin',layers:[['.42',12],['.48',24],['.66',1]]},
+  {name:'lunarInvaders1',layers:[['.46',1],['.28',8],['.26',4],['.64',1],['.50',4]]},
+  {name:'lunarInvaders2',layers:[['.46',2],['.28',16],['.26',8],['.64',2],['.50',8]]},
+  {name:'petalBattle',layers:[['.46',10],['.24',1]]},
+  {name:'looneyLudo1',layers:[['.22',1],['.34',9],['.52',20],['.46',3]]},
+  {name:'looneyLudo4',layers:[['.22',4],['.34',36],['.52',80],['.46',12]]}
+]){
+  const trace=traceSpecialUnderlay(data.name);
+  for(const [alpha,count] of data.layers)assert.ok(
+    strokesIn(trace,alpha).length>=count,
+    data.name+' modern opacity layer '+alpha+' has too few strokes');
 }
 const sandshipsTrace=traceSpecialUnderlay('sandships');
 assert.ok(strokesIn(sandshipsTrace,'.30').length>=8,
