@@ -194,7 +194,7 @@ async function run(name,engine,origin){
       const original=board('Original'),newer=board('Other');
       localStorage.setItem(key,JSON.stringify({Existing:original}));
       window.__archiveSmoke={before,original,newer};
-      return {original,newer};
+      return {before,original,newer};
     });
     await page.evaluate(()=>{window.__archiveOriginalConfirm=window.confirm;window.confirm=()=>true;});
     await page.locator('#namedArchiveFile').setInputFiles({
@@ -208,22 +208,50 @@ async function run(name,engine,origin){
     const archiveResult=await page.evaluate(()=>{
       const entries=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
       const saved=window.__archiveSmoke;
-      const result={
+      return {
         preserved:entries.Existing===saved.original,
         conflictRenamed:entries['Existing (imported 2)']===saved.newer,
         imported:entries.NewBoard===saved.original,
         listed:document.getElementById('namedPicker').innerHTML.includes('NewBoard')
       };
-      if(saved.before===null)localStorage.removeItem('dilapidated-named-boards-v1');
-      else localStorage.setItem('dilapidated-named-boards-v1',saved.before);
-      delete window.__archiveSmoke;
-      window.confirm=window.__archiveOriginalConfirm;
-      delete window.__archiveOriginalConfirm;
-      return result;
     });
     if(Object.values(archiveResult).some(value=>!value))
       throw Error('Real-browser named archive import lost saved data: '+
         JSON.stringify(archiveResult));
+    // Download a real portable file in each browser. A green FileReader test
+    // alone cannot establish that the exported file is actually restorable.
+    const downloadReady=page.waitForEvent('download',{timeout:10000});
+    await page.locator('#exportNamedArchive').click();
+    const downloaded=await downloadReady;
+    const archiveFile=JSON.parse(fs.readFileSync(await downloaded.path(),'utf8'));
+    if(downloaded.suggestedFilename()!=='dilapidated-saved-boards.json'||
+       Object.keys(archiveFile).length!==3||
+       archiveFile.Existing!==archiveBrowser.original||
+       archiveFile['Existing (imported 2)']!==archiveBrowser.newer||
+       archiveFile.NewBoard!==archiveBrowser.original)
+      throw Error('Downloaded saved-board archive is not a faithful portable library');
+    // Reload must retain the imported library, not merely update a picker in
+    // memory. Verify the real select control and restore the prior test data.
+    await page.reload({waitUntil:'load'});
+    const archivedAfterReload=await page.evaluate(()=>{
+      const stored=JSON.parse(localStorage.getItem('dilapidated-named-boards-v1'));
+      document.getElementById('namedRefresh').click();
+      const choices=[...document.getElementById('namedPicker').options]
+        .map(option=>option.value);
+      return {existing:stored.Existing,copy:stored['Existing (imported 2)'],
+        newBoard:stored.NewBoard,choices};
+    });
+    if(archivedAfterReload.existing!==archiveBrowser.original||
+       archivedAfterReload.copy!==archiveBrowser.newer||
+       archivedAfterReload.newBoard!==archiveBrowser.original||
+       !archivedAfterReload.choices.includes('NewBoard'))
+      throw Error('Saved-board archive did not survive a real browser reload: '+
+        JSON.stringify(archivedAfterReload));
+    await page.evaluate(before=>{
+      if(before===null)localStorage.removeItem('dilapidated-named-boards-v1');
+      else localStorage.setItem('dilapidated-named-boards-v1',before);
+      document.getElementById('namedRefresh').click();
+    },archiveBrowser.before);
 
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
