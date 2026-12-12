@@ -868,10 +868,10 @@ async function run(name,engine,origin){
       if(!board.applyProposal(seed,'seed'))return {seeded:false};
       const before=board.exportState();
       const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
-      const send=(type,touches)=>{
+      const send=(type,touches,changed)=>{
         const ev=new Event(type,{bubbles:true,cancelable:true});
         Object.defineProperty(ev,'touches',{value:touches});
-        Object.defineProperty(ev,'changedTouches',{value:touches});
+        Object.defineProperty(ev,'changedTouches',{value:changed||touches});
         canvas.dispatchEvent(ev);
       };
       const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
@@ -888,7 +888,8 @@ async function run(name,engine,origin){
         25.4/2-1)*ppm),probeY=Math.round(center.yMm*ppm);
       const ctx=canvas.getContext('2d');
       const duringPixel=ctx.getImageData(probeX,probeY,1,1).data[0];
-      send('touchend',[]);
+      send('touchend',[],[finger(91,cx+8*ppm,cy),
+        finger(92,cx+10+8*ppm,cy)]);
       const after=board.exportState();
       document.getElementById('undo').click();
       const undone=board.exportState();
