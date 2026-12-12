@@ -2998,6 +2998,37 @@ async function run(name,engine,origin){
        tipVisual.exported!==true)
       throw Error('Sharp-tip setting did not change real Canvas pixels and portable metadata: '+
         JSON.stringify(tipVisual));
+    // A selected flat pyramid occupies a triangle, not its enclosing box.
+    // Sample a former bright top-corner halo pixel on real Canvas, far from
+    // the triangle apex. This catches a spurious rectangular selection frame
+    // that element serialization and button-based checks cannot detect.
+    const triangleSelectionPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const element=board.exportState().elements[0];
+      const canvas=document.getElementById('c');
+      const g=canvas.getContext('2d');
+      const ppm=board.dimensions().pixelsPerMm;
+      const x=element.position.xMm*ppm;
+      const y=element.position.yMm*ppm;
+      const half=14.2875*ppm/2;
+      const length=25.4*ppm;
+      const peak=(px,py)=>{
+        let brightness=0;
+        for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+          const q=g.getImageData(Math.round(px+dx),Math.round(py+dy),1,1).data;
+          brightness=Math.max(brightness,q[0]);
+        }
+        return brightness;
+      };
+      return {kind:element.kind,pose:element.pose,
+        selected:board.selectedId()===element.id,
+        halo:peak(x+half*.7,y-length/2-3),
+        center:peak(x,y+length*.25)};
+    });
+    if(triangleSelectionPixels.pose!=='flat'||!triangleSelectionPixels.selected||
+       triangleSelectionPixels.halo>16||triangleSelectionPixels.center<180)
+      throw Error('Selected flat triangle rendered a false rectangular halo: '+
+        JSON.stringify(triangleSelectionPixels));
     // Exercise the real select/list controls, escaping and direct management
     // in both browsers. Preserve existing named-board data after the test.
     const libraryBrowser=await page.evaluate(()=>{
