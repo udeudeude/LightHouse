@@ -3279,6 +3279,16 @@ async function run(name,engine,origin){
         document.getElementById('triangleBounce').click();
         const restored=pixel(x,y)>180;
         const unchanged=baseline===physicalSnapshot();
+        // Modern Controller transmits the *absolute* toyClock; a newly
+        // connected Display must show the sender's current light band.
+        board.setRemotePaired(true,'display');
+        const remoteTriangleZero=board.applyRuntime({
+          activeToys:['triangleBounce'],toyClock:0})&&pixel(x,y)<60;
+        const remoteTrianglePhase=board.applyRuntime({
+          activeToys:['triangleBounce'],toyClock:.556})&&pixel(x,y)>150;
+        const remoteTriangleOff=board.applyRuntime({
+          activeToys:[]})&&pixel(x,y)>180;
+        board.setRemotePaired(false);
         if(!seed([element('hollow','pyramid','upright','wall',0),
                   element('solid','pyramid','upright','full',-30)]))
           return {seeded:false};
@@ -3305,9 +3315,23 @@ async function run(name,engine,origin){
         document.getElementById('squareChase').click();
         const stopped=sample().every(v=>v>150);
         const squareUnchanged=squareBaseline===physicalSnapshot();
+        board.setRemotePaired(true,'display');
+        const remoteSquareStarted=board.applyRuntime({
+          activeToys:['squareChase'],toyClock:0});
+        const remoteSquareFirst=sample();
+        const remoteSquareUpdated=board.applyRuntime({
+          activeToys:['squareChase'],toyClock:1.2});
+        const remoteSquareNext=sample();
+        const remoteSquareMoves=remoteSquareFirst.some((v,i)=>
+          Math.abs(v-remoteSquareNext[i])>100);
+        const remoteSquareOff=board.applyRuntime({
+          activeToys:[]})&&sample().every(v=>v>150);
+        board.setRemotePaired(false);
         return {seeded:true,dark,wedgeStaysLit,bright,darkAgain,restored,
-          unchanged,chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,
-          chaseMoves,stopped,squareUnchanged};
+          unchanged,remoteTriangleZero,remoteTrianglePhase,remoteTriangleOff,
+          chaseHasLitBand,chaseDimsOtherWalls,solidStaysLit,chaseMoves,
+          stopped,squareUnchanged,remoteSquareStarted,remoteSquareUpdated,
+          remoteSquareMoves,remoteSquareOff};
       }finally{
         Date.now=originalNow;
         if(active().includes('triangleBounce'))document.getElementById('triangleBounce').click();
