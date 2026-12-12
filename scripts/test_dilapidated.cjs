@@ -785,12 +785,18 @@ for(const layout of [
 // stroke/fill time so later Canvas state changes cannot mask regressions.
 function traceSpecialUnderlay(name){
   const records={strokes:[],fills:[],rects:[]};
-  const stroke=canvasContext.stroke,fill=canvasContext.fill,
-    fillRect=canvasContext.fillRect;
+  const stroke=canvasContext.stroke,strokeRect=canvasContext.strokeRect,
+    fill=canvasContext.fill,fillRect=canvasContext.fillRect;
   canvasContext.stroke=function(){
     records.strokes.push({style:this.strokeStyle,width:this.lineWidth,
       cap:this.lineCap,join:this.lineJoin});
     return stroke.apply(this,arguments);
+  };
+  // Rectangles are also real stroked lines; count them in opacity tests.
+  canvasContext.strokeRect=function(){
+    records.strokes.push({style:this.strokeStyle,width:this.lineWidth,
+      cap:this.lineCap,join:this.lineJoin});
+    return strokeRect.apply(this,arguments);
   };
   canvasContext.fill=function(){
     records.fills.push(this.fillStyle);
@@ -804,6 +810,7 @@ function traceSpecialUnderlay(name){
     ui.grid.value=name;ui.grid.onchange();
   } finally {
     canvasContext.stroke=stroke;
+    canvasContext.strokeRect=strokeRect;
     canvasContext.fill=fill;
     canvasContext.fillRect=fillRect;
   }
