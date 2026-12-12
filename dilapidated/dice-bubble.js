@@ -206,11 +206,33 @@
     if(remoteBox)remoteBox.style.display='none';
     if(remoteFaces)while(remoteFaces.firstChild)remoteFaces.removeChild(remoteFaces.firstChild);
   }
+  // On browsers with Canvas, render the actual oriented polyhedron. The
+  // old text-only face remains available to screen readers and low-end
+  // browsers where Canvas creation fails or has been disabled.
+  function decoratePolyhedron(node,kind,face,tick){
+    var art=window.DilapidatedDiceArt,canvas;
+    if(!art||typeof art.paint!=='function')return;
+    try{
+      canvas=document.createElement('canvas');
+      canvas.width=65;canvas.height=65;
+      if(!art.paint(canvas,kind,face,tick||0))return;
+      canvas.style.display='block';canvas.style.width='65px';canvas.style.height='65px';
+      node.style.fontSize='0';
+      node.style.background='transparent';
+      node.style.border='0';
+      node.style.boxShadow='none';
+      if(node.setAttribute)node.setAttribute('aria-label',byKind[kind][1]+': '+format(kind,face));
+      node.appendChild(canvas);
+    }catch(e){
+      // Text display is always usable even without a Canvas 2D context.
+    }
+  }
   function remoteFace(kind,face){
     var node=document.createElement('div');
     node.className=faceClass(kind);
     node.textContent=format(kind,face);
     node.title=byKind[kind][1];
+    decoratePolyhedron(node,kind,face,0);
     if(kind==='color'){
       var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
       node.style.backgroundColor='#f2f2f2';node.style.color=colors[face];
@@ -260,6 +282,7 @@
       node.className=faceClass(kind);
       node.textContent=format(kind,face);
       node.title=byKind[kind][1];
+      decoratePolyhedron(node,kind,face,timer!==null?rollTicks+1:0);
       if(kind==='color'){
         var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
         // Modern Pyramid Love has colored marks on a light die, not colored faces.
@@ -314,7 +337,7 @@
     rollSuspended=false;
     rollTicks=0;
     el('diceRoll').disabled=false;
-    if(wasRunning)save();
+    if(wasRunning){render();save();}
   }
   function toss(){
     for(var i=0;i<kinds.length;i++) results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
