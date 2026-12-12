@@ -1420,6 +1420,23 @@ function drawLotteryRing(id,age,isRemote,showChoosing){
  g.arc(c.width/2+ox+a.x*ppm,c.height/2+oy+a.y*ppm,radius,0,Math.PI*2);
  g.stroke();
 }
+// Modern ToyOverlayPainter paints a phosphor persistence trail, not merely
+// Radar-dependent pyramid dimming. One bright green ray follows twelve
+// progressively fainter rays, using only old Safari Canvas operations.
+function drawRadarBeam(degrees){
+ var cx=c.width/2,cy=c.height/2,reach=Math.sqrt(c.width*c.width+c.height*c.height),i,a,alpha;
+ g.save();
+ for(i=12;i>=0;i--){
+  a=(degrees-i*2.4)*Math.PI/180;
+  alpha=i===0?.72:.025+(1-i/12)*.23;
+  g.beginPath();g.moveTo(cx,cy);
+  g.lineTo(cx+Math.cos(a)*reach,cy+Math.sin(a)*reach);
+  g.strokeStyle='rgba(53,255,103,'+alpha+')';
+  g.lineWidth=i===0?1.5:1.1;
+  g.stroke();
+ }
+ g.restore();
+}
 function drawTimerBorder(progress,inset,isRemote){
  var w=Math.max(1,c.width-2*inset),h=Math.max(1,c.height-2*inset);
  var length=2*(w+h)*Math.max(0,Math.min(1,progress));
@@ -1458,7 +1475,12 @@ function drawToyOverlay(){
  if(toyTimer)
   drawTimerBorder(Math.max(0,Math.min(1,(toyTimer.end-now)/
    (toyTimer.seconds*1000))),20,false);
- if(remote&&remote.redSweepY!==null)drawSweepLine(remote.redSweepY,true);
+ // Local Radar takes visual precedence over a projected Remote beam.
+  // A Remote-only beam animates as a read-only overlay on the Display.
+  if(toyRadarAt)drawRadarBeam(radarPosition(now,toyRadarAt,toyRadarOffset));
+  else if(remote&&remote.radarActive)
+   drawRadarBeam(radarPosition(now,remote.radarAt,remote.radarOffset));
+  if(remote&&remote.redSweepY!==null)drawSweepLine(remote.redSweepY,true);
  if(toySweepAt)
   drawSweepLine(redSweepPosition(now),false);
   if(remote&&remote.eventZone)drawEventZone(remote.eventZone,true);
