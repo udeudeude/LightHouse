@@ -28,6 +28,7 @@ const prompts = [];
 const copies = [];
 let fakeNow = Date.now();
 const toyIntervals = new Map();
+const toyIntervalDelays = new Map();
 let toyIntervalId = 0;
 class FakeDate extends Date {
   constructor(...args) { super(...(args.length ? args : [fakeNow])); }
@@ -94,8 +95,8 @@ class FakeFileReader {
 }
 const context = {
   window, document, Date:FakeDate, FileReader:FakeFileReader,
-  setInterval(callback) { const id=++toyIntervalId;toyIntervals.set(id,callback);return id; },
-  clearInterval(id) { toyIntervals.delete(id); },
+  setInterval(callback,delay) { const id=++toyIntervalId;toyIntervals.set(id,callback);toyIntervalDelays.set(id,delay);return id; },
+  clearInterval(id) { toyIntervals.delete(id);toyIntervalDelays.delete(id); },
   navigator:{userAgent:'Mozilla/5.0 (iPad; CPU OS 9_3_5 like Mac OS X)'},
   localStorage:{
     setItem(key,value){saved[key]=String(value);},
@@ -3670,6 +3671,8 @@ function radarBeamStrokes(){
 click('radar');
 assert.match(ui.radar.innerHTML,/Radar: on/);
 assert.equal(toyIntervals.size>0,true);
+assert.ok(Array.from(toyIntervalDelays.values()).includes(50),
+ 'Radar redraws at 20 fps so its twelve-ray afterglow does not jump between frames');
 drawing.lightAlphas=[];
 advanceToys(100);
 assert.deepEqual(drawing.lightAlphas.slice(-2),[1,.035],
@@ -3769,6 +3772,8 @@ assert.equal(radarBeamStrokes().length,13,
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatActive,true);
 assert.equal(window.DilapidatedRemoteBoard.remoteRuntimeState().heartbeatOddId,'heartbeat-first');
 assert.ok(toyIntervals.size>0,'projected continuous lights require a live repaint timer');
+assert.ok(Array.from(toyIntervalDelays.values()).includes(50),
+ 'a projected Radar beam uses the same bounded 50 ms repaint cadence');
 const acceptedState=JSON.stringify(window.DilapidatedRemoteBoard.remoteRuntimeState());
 assert.equal(window.DilapidatedRemoteBoard.applyRuntime({
  activeToys:['radar'],radarAngleDegrees:720
