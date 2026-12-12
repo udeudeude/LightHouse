@@ -1908,12 +1908,15 @@ async function run(name,engine,origin){
     if(Object.values(remoteRuntime).some(value=>!value))
       throw Error('Real-board Remote runtime projection failed: '+
         JSON.stringify(remoteRuntime));
-    // Real-browser local toy clocks must expose transient normalized frames,
-    // without storing them or mutating the authoritative board export.
+    // Real-browser local toy clocks expose transient runtime frames while
+    // persisting only selected continuous modes and duration metadata.
+    // Visual animations must never mutate physical pieces or structures.
     const localToyFrames=await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const button=id=>document.getElementById(id);
-      const before=JSON.stringify(board.exportState());
+      const geometry=doc=>JSON.stringify({elements:doc.elements,
+        structures:doc.structures,underlay:doc.underlay});
+      const before=geometry(board.exportState());
       button('timerSeconds').value='10';
       button('timerSeconds').dispatchEvent(new Event('change',{bubbles:true}));
       button('turnTimer').click();
@@ -1938,7 +1941,9 @@ async function run(name,engine,origin){
         lottery:lottery.activeToys.includes('lightLottery')&&
           lottery.lotteryChoiceId===null&&lottery.lotteryWinnerAge===null,
         lotteryClear:lotteryEnd.activeToys.length===0,
-        boardUntouched:before===JSON.stringify(board.exportState())
+        boardUntouched:before===geometry(board.exportState()),
+        timerDurationSaved:board.exportState().tableData.turnTimerDurationSeconds===10,
+        stoppedSweepMetadata:!((board.exportState().tableData.activeToys||[]).includes('redSweep'))
       };
     });
     if(Object.values(localToyFrames).some(value=>!value))
