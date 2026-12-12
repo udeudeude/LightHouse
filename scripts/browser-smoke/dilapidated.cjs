@@ -9,6 +9,7 @@ const {chromium,webkit}=require('playwright');
 const file=path.resolve(process.argv[2]||'build/web/dilapidated/board.html');
 const html=fs.readFileSync(file,'utf8');
 const diagnosticsHtml=fs.readFileSync(path.join(path.dirname(file),'index.html'),'utf8');
+const diceGeometryAsset=fs.readFileSync(path.join(path.dirname(file),'dice-geometry.js'),'utf8');
 const diceAsset=fs.readFileSync(path.join(path.dirname(file),'dice-bubble.js'),'utf8');
 const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js'),'utf8');
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
@@ -24,6 +25,10 @@ const server=http.createServer((req,res)=>{
   if(req.url==='/menu-navigation.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(menuAsset);return;
+  }
+  if(req.url==='/dice-geometry.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(diceGeometryAsset);return;
   }
   if(req.url==='/dice-bubble.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
@@ -361,6 +366,7 @@ async function run(name,engine,origin){
         });
         const groups=[...document.querySelectorAll('#remoteDiceFaces .remote-dice-group')];
         return {applied,groups:groups.map(node=>[...node.children].map(c=>c.textContent)),
+          polyCanvases:groups.length?groups[0].querySelectorAll('canvas').length:0,
           visible:document.getElementById('remoteDiceBubble').style.display==='block',
           unchanged:JSON.stringify(adapter.exportState())===before};
       }finally{
@@ -368,7 +374,7 @@ async function run(name,engine,origin){
         adapter.clearRemoteRuntime();
       }
     });
-    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||
+    if(!wireDice.applied||!wireDice.visible||!wireDice.unchanged||wireDice.polyCanvases!==1||
        wireDice.groups.length!==2||
        wireDice.groups[0].join('|')!=='6|20'||
        wireDice.groups[1].join('|')!=='♥')
@@ -800,6 +806,30 @@ async function run(name,engine,origin){
     await page.locator('#diceAdd').click();
     if(await page.locator('#diceFaces .dice-face').count()!==3)
       throw Error('Dice Bubble failed to add three dice');
+    // Modern has true multi-face polyhedral dice, rather than identical
+    // rounded rectangles with a numeral. Assert the actual WebKit/Chromium
+    // canvas has opaque facets, dark outlines and a bubble highlight.
+    const polyArt=await page.evaluate(()=>{
+      const node=document.querySelector('#diceFaces .dice-face:nth-child(2)');
+      const canvas=node&&node.querySelector('canvas');
+      if(!canvas||canvas.width!==65)return {loaded:false};
+      const ctx=canvas.getContext('2d');
+      const data=ctx.getImageData(0,0,65,65).data;
+      let bright=0,dark=0,ring=0;
+      for(let y=0;y<65;y++)for(let x=0;x<65;x++){
+        const offset=(y*65+x)*4,alpha=data[offset+3];
+        const light=(data[offset]+data[offset+1]+data[offset+2])/3;
+        if(x>14&&x<51&&y>14&&y<51&&alpha>180){
+          if(light>190)bright++;
+          if(light<95)dark++;
+        }
+        if(x<7&&y>23&&y<42&&alpha>70)ring++;
+      }
+      return {loaded:true,bright,dark,ring,aria:node.getAttribute('aria-label')};
+    });
+    if(!polyArt.loaded||polyArt.bright<65||polyArt.dark<8||
+       polyArt.ring<2||!polyArt.aria.includes('D20'))
+      throw Error('D20 polyhedral Canvas facets/edges/label missing: '+JSON.stringify(polyArt));
     if(await page.locator('#diceAdd').isEnabled())
       throw Error('Dice Bubble exceeded its three-die limit');
     await page.locator('#diceRoll').click();
@@ -967,7 +997,15 @@ async function run(name,engine,origin){
         x=>x.textContent).join('|');
       const pixelStyle=getComputedStyle(
         document.querySelector('#diceFacesSecond .dice-face'));
-      const visual=pixelStyle.width!=='0px'&&pixelStyle.backgroundColor!=='rgba(0, 0, 0, 0)';
+      const secondFace=document.querySelector('#diceFacesSecond .dice-face');
+      const secondCanvas=secondFace.querySelector('canvas');
+      let painted=false;
+      if(secondCanvas){
+        const pixels=secondCanvas.getContext('2d').getImageData(0,0,secondCanvas.width,secondCanvas.height).data;
+        for(let i=3;i<pixels.length;i+=4){if(pixels[i]>80){painted=true;break;}}
+      }
+      const visual=pixelStyle.width!=='0px'&&
+        (secondCanvas?painted:pixelStyle.backgroundColor!=='rgba(0, 0, 0, 0)');
       document.getElementById('diceRollSecond').click();
       await new Promise(resolve=>setTimeout(resolve,850));
       const afterRoll=board.exportState().tableData;
