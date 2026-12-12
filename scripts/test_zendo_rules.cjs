@@ -154,5 +154,7 @@ assert.equal(node('zendoRuleCard').style.display,'none',
  'Remote-locked displays must not show a previously visible secret card');
 assert.equal(node('zendoRuleCardText').textContent,'',
  'Remote lock must erase cached secret text from the visible DOM');
+assert.equal(node('zendoRuleText').textContent,'Secret rule hidden.',
+ 'Remote lock must also erase secret text in the closed picker');
 window.dilapidatedZendoBridge.canManage=()=>true;
 console.log('Zendo rules: source deck, difficulty, classic/2.0, secrecy and board metadata passed.');
