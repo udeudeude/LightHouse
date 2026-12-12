@@ -831,7 +831,7 @@ assert.ok(backgammonTrace.rects.filter(x=>x==='rgba(255,255,255,.48)').length>=3
   'Martian Backgammon needs the three modern blocker fills');
 assert.ok(backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.62)').length>=2 &&
           backgammonTrace.fills.filter(x=>x==='rgba(255,255,255,.34)').length>=2,
-  'Martian Backgammon starting circles and arrowheads must be solid, not outlines');
+  'Martian Backgammon starting circles and arrowheads must be solid, not outlines: '+JSON.stringify(backgammonTrace.fills.filter(x=>x!=='rgba(255,255,255,.38)').slice(-30)));
 assert.ok(strokesIn(backgammonTrace,'.46').length>=2,
   'Martian Backgammon needs both independently stroked corner triangles');
 assert.ok(strokesIn(backgammonTrace,'.62').some(x=>x.cap==='round') &&
