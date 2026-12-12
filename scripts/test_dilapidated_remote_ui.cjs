@@ -507,6 +507,23 @@ async function main(){
  assert.equal(messages.at(-1).kind,'runtimeProposal');
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.diceFaces)),
   {kinds:['d20','color'],results:[19,4]});
+ const modernFirst={revision:2,rollSerial:3,selectedIds:['d20#1'],
+  faces:{'d20#1':19},xFraction:.12,yFraction:.14,sizeScale:1};
+ const modernSecond={revision:4,rollSerial:6,selectedIds:['color#1'],
+  faces:{'color#1':1},xFraction:.78,yFraction:.14,sizeScale:1};
+ localToyFrame={activeToys:['diceBubble','wireDie'],diceBubbleCount:2,
+  diceFaces:{kinds:['d20'],results:[19]},
+  dice:modernFirst,secondDice:modernSecond};
+ root.DilapidatedRemoteUI.notifyLocalRuntimeChanged();
+ await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ const dualPacket=messages.at(-1).payload;
+ assert.equal(dualPacket.diceBubbleCount,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(dualPacket.dice)),modernFirst);
+ assert.deepEqual(JSON.parse(JSON.stringify(dualPacket.secondDice)),modernSecond);
+ assert.deepEqual(JSON.parse(JSON.stringify(dualPacket.diceFaces)),
+  {kinds:['d20'],results:[19]},
+  'old compact dice receivers remain supported alongside both modern snapshots');
  const lastDiceCount=messages.length;
  root.DilapidatedRemoteUI.notifyLocalRuntimeChanged();
  await fireTimers();
