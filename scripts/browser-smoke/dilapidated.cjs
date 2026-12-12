@@ -939,12 +939,28 @@ async function run(name,engine,origin){
       document.getElementById('add').click();
       const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
       const a=b.shapes[b.shapes.length-1];
-      return {size:a.size,kind:a.kind,x:innerWidth/2+b.ox+a.x*b.ppm,
-        y:innerHeight/2+b.oy+a.y*b.ppm};
+      const x=innerWidth/2+b.ox+a.x*b.ppm;
+      const y=innerHeight/2+b.oy+a.y*b.ppm;
+      // Three Zendo marking stones start near the center of this narrow
+      // viewport. They correctly own pointer events above the canvas;
+      // double-tapping one is NOT a pyramid gesture. Target the visible
+      // exposed area of the medium pyramid instead of a covering stone.
+      let tap=null;
+      for(const dx of [.35,-.35,.25,-.25]){
+        const px=x+dx*19.84375*b.ppm;
+        if(px>2&&px<innerWidth-2&&
+            document.elementFromPoint(px,y)===document.getElementById('c')){
+          tap={x:px,y};break;
+        }
+      }
+      return {size:a.size,kind:a.kind,tap};
     });
     if(zendoNewPiece.kind!=='pyramid'||zendoNewPiece.size!==1)
       throw Error('Zendo 2.0 must create a Medium upright pyramid');
-    await page.mouse.click(zendoNewPiece.x,zendoNewPiece.y,{clickCount:2,delay:65});
+    if(!zendoNewPiece.tap)
+      throw Error('Zendo 2.0 piece has no exposed canvas target between marking stones');
+    await page.mouse.click(zendoNewPiece.tap.x,zendoNewPiece.tap.y,
+      {clickCount:2,delay:65});
     const zendoWedge=await page.evaluate(()=>{
       const b=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
       return b.shapes[b.shapes.length-1];
