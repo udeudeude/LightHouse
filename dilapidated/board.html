@@ -1275,7 +1275,7 @@ function resumeToyAnimation(){
 if(document.addEventListener)document.addEventListener('visibilitychange',function(){
  // A hidden Safari tab may not dispatch touchcancel or blur. Never allow a
  // half-finished move/rotation to survive suspension and later autosave.
- if(document.hidden){cancelGesture();cancelGunGesture();suspendToyAnimation();}else resumeToyAnimation();
+ if(document.hidden){cancelGesture();cancelGunGesture();needleStopDrag();suspendToyAnimation();}else resumeToyAnimation();
 },false);
 if(window.addEventListener){
  window.addEventListener('pagehide',function(){cancelGesture();cancelGunGesture();suspendToyAnimation();},false);
@@ -3218,9 +3218,6 @@ needleCanvas.onkeydown=function(e){
  else return;
  needleSetSeconds(next);if(e.preventDefault)e.preventDefault();
 };
-document.addEventListener('visibilitychange',function(){
- if(document.hidden)needleStopDrag();
-},false);
 
 bind('legacyExport',function(){prompt('Copy legacy backup JSON:',snapshot());});
 E('downloadDamaged').onclick=function(){
