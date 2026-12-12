@@ -2396,13 +2396,38 @@ async function run(name,engine,origin){
       const seed=name=>board.applyProposal({format:'lighthouse-board',
         version:4,title:'Special board pixel test',underlay:name,
         structures:[],elements:[]},'seed');
-      let result={calibrated:false,sandships:false,martian:false,war:false};
+      let result={calibrated:false,sandships:false,martian:false,war:false,wheel:false,launchpad:false,twin:false,petal:false};
       try {
         // Use an explicit physical scale so the 5x5 board fits a phone width.
         input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
         const ppm=board.dimensions().pixelsPerMm;
         result.calibrated=Math.abs(ppm-2)<.02;
         const cx=canvas.width/2,cy=canvas.height/2,cell=27*ppm;
+        if(seed('wheel')){
+          // Sample away from joins and diameter crossings.
+          const scale=127*ppm/141.2275;
+          const map=(x,y)=>[cx+(x-147.6495)*scale,cy+(y-146.4045)*scale];
+          const outer=map((192.044+104.76)/2,(280.474+280.964)/2);
+          const inner=map((123.665+170.458)/2,(74.585+74.203)/2);
+          result.wheel=scan(inner[0],inner[1])>scan(outer[0],outer[1])+12;
+        }
+        if(seed('launchpad23')){
+          const gap=cell*1.08,node=cell*.70;
+          const pad=scan(cx-gap,cy-gap-node/2);
+          const depot=scan(cx,cy-gap-node/2);
+          result.launchpad=pad>depot+20&&depot>50;
+        }
+        if(seed('twinWin')){
+          const gap=cell*1.02,radius=cell*.27;
+          const factory=scan(cx+radius,cy);
+          const edge=scan(cx-gap+radius,cy-gap);
+          result.twin=factory>edge+12&&edge>45;
+        }
+        if(seed('petalBattle')){
+          const centerRing=scan(cx+13.5*ppm,cy);
+          const tip=scan(cx,cy-(40+31.3/2)*ppm);
+          result.petal=tip>centerRing+15&&centerRing>40;
+        }
         if(seed('sandships')){
           const centerCity=scan(cx+15*ppm,cy);
           const cornerCity=scan(cx-58*ppm+15*ppm,cy-48*ppm);
