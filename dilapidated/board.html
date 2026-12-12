@@ -352,9 +352,9 @@ function drawEventZone(frame,isRemote){
  g.beginPath();g.arc(x,y,radius,angle-Math.PI/16,angle+Math.PI/16);
  g.strokeStyle='#000';g.lineWidth=5;g.stroke();
  if(fade>0){g.strokeStyle='rgba(255,255,255,'+(.65*strength)+')';g.lineWidth=1.5;
-  for(i=0;i<4;i++){angle=i*Math.PI/2+Math.PI/4;
-   g.beginPath();g.moveTo(x+Math.cos(angle)*radius*.85,y+Math.sin(angle)*radius*.85);
-   g.lineTo(x+Math.cos(angle)*radius*(1+fade*.28),y+Math.sin(angle)*radius*(1+fade*.28));g.stroke();
+  for(i=0;i<4;i++){angle=i*Math.PI/2+fade*.45;
+   g.beginPath();g.moveTo(x+Math.cos(angle)*radius*(.65+fade*.15),y+Math.sin(angle)*radius*(.65+fade*.15));
+   g.lineTo(x+Math.cos(angle)*radius*(.90+fade*.35),y+Math.sin(angle)*radius*(.90+fade*.35));g.stroke();
   }
  }
  g.restore();
@@ -1444,7 +1444,7 @@ function drawTimerBorder(progress,inset,isRemote){
  var length=2*(w+h)*Math.max(0,Math.min(1,progress));
  var parts=[[w,1,0],[h,0,1],[w,-1,0],[h,0,-1]];
  var x=inset,y=inset,j,remaining;
- g.strokeStyle=isRemote?'rgba(255,255,255,.12)':'rgba(255,255,255,.16)';
+ g.strokeStyle='rgba(255,255,255,.12)';
  g.lineWidth=isRemote?1.5:2;
  g.strokeRect(inset,inset,w,h);
  g.beginPath();g.moveTo(x,y);
@@ -1453,7 +1453,7 @@ function drawTimerBorder(progress,inset,isRemote){
   x+=parts[j][1]*remaining;y+=parts[j][2]*remaining;
   g.lineTo(x,y);length-=remaining;
  }
- g.strokeStyle=isRemote?'rgba(255,255,255,.42)':'rgba(255,255,255,.8)';
+ g.strokeStyle=isRemote?'rgba(255,255,255,.42)':'rgba(255,255,255,.72)';
  g.lineWidth=isRemote?2:3;g.stroke();
 }
 function drawSweepLine(progress,isRemote){
@@ -1476,7 +1476,7 @@ function drawToyOverlay(){
   drawTimerBorder(remote.turnTimerProgress,28,true);
  if(toyTimer)
   drawTimerBorder(Math.max(0,Math.min(1,(toyTimer.end-now)/
-   (toyTimer.seconds*1000))),20,false);
+   (toyTimer.seconds*1000))),Math.max(19,ppm*4.5),false);
  // Local Radar takes visual precedence over a projected Remote beam.
   // A Remote-only beam animates as a read-only overlay on the Display.
   if(toyRadarAt)drawRadarBeam(radarPosition(now,toyRadarAt,toyRadarOffset));
