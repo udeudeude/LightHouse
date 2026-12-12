@@ -1655,7 +1655,7 @@ click('collision');
 // Modern BoardController.transformBy resolves collision contact on every
 // touch frame, even without an optional legacy Move-mode pushing switch.
 // Rotation-only gestures and Shift-mouse rotation likewise push atomically.
-assert.match(ui.collision.textContent,/One-finger push: off/);
+assert.match(ui.collision.innerHTML,/One-finger push: off/);
 const modernFinger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
 const modernTouch=(type,touches,changed=touches)=>events[type]({
   preventDefault(){},touches,changedTouches:changed
