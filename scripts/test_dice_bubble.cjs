@@ -356,30 +356,30 @@ assert.deepEqual(t.saved(),committed,'Blur must roll back an interrupted drag');
 assert.equal(Object.keys(store).filter(k=>k==='dilapidated-lighthouse-v1').length,0,
  'Dice gesture and suspension handling cannot change the pyramid board');
 // Modern board tableData is portable. An imported board must override stale
-// device preferences, including duplicated die kinds and the second snapshot,
+// device preferences, including duplicated die kinds and the portableSecond snapshot,
 // without publishing an imported roll or rewriting another Remote board.
 assert.match(html,/patchDiceState:function/);
 assert.match(html,/DilapidatedDiceBubble\.loadBoardState\(tableData\)/);
-const first={
+const portableFirst={
   revision:6,rollSerial:4,selectedIds:['standard#1','standard#2'],
   faces:{'standard#1':1,'standard#2':5},xFraction:.43,yFraction:.31,sizeScale:1.4
 };
-const second={
+const portableSecond={
   revision:8,rollSerial:3,selectedIds:['d20#1'],
   faces:{'d20#1':19},xFraction:.66,yFraction:.24,sizeScale:1.2
 };
 const portable={diceBubbleCount:2,activeToys:['wireDie','futureToy'],
-  dice:JSON.parse(JSON.stringify(first)),secondDice:JSON.parse(JSON.stringify(second))};
+  dice:JSON.parse(JSON.stringify(portableFirst)),secondDice:JSON.parse(JSON.stringify(portableSecond))};
 t=mount(false,portable);
 assert.equal(t.boardWrites,0,'imported board metadata must not trigger autosave');
 assert.equal(t.notifications,0,'board seeding must not echo a Remote dice frame');
 assert.equal(t.nodes.diceBubble.style.display,'block');
 assert.deepEqual(t.nodes.diceFaces.children.map(x=>x.textContent),['2','6']);
-assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),first,
+assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),portableFirst,
   'initial imported modern die identifiers, faces and position survive');
 t.click('diceRoll');t.ticks(8);
-assert.equal(portable.diceBubbleCount,2,'editing first die preserves both bubble mode');
-assert.deepEqual(portable.secondDice,second,'editing first die cannot erase second');
+assert.equal(portable.diceBubbleCount,2,'editing portableFirst die preserves both bubble mode');
+assert.deepEqual(portable.secondDice,portableSecond,'editing portableFirst die cannot erase portableSecond');
 assert.deepEqual(portable.activeToys,['futureToy','wireDie'],
   'future toy flags and wireDie activation remain portable');
 assert.ok(t.boardWrites>0,'rolling a local die writes portable tableData');
@@ -387,7 +387,7 @@ assert.equal(portable.dice.rollSerial,5);
 const afterRoll=JSON.parse(JSON.stringify(portable.dice));
 const writesBeforeRestore=t.boardWrites,notificationsBeforeRestore=t.notifications;
 t.remote.loadBoardState({
-  diceBubbleCount:1,dice:first,activeToys:['wireDie']});
+  diceBubbleCount:1,dice:portableFirst,activeToys:['wireDie']});
 assert.equal(t.boardWrites,writesBeforeRestore,
   'file import must never rewrite the board it is loading');
 assert.equal(t.notifications,notificationsBeforeRestore,
@@ -396,15 +396,15 @@ assert.equal(t.nodes.diceFaces.children[0].textContent,'2');
 t.remote.loadBoardState(portable);
 assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),afterRoll,
   'importing the prior board restores all its rolled faces');
-const secondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:first,
-  secondDice:JSON.parse(JSON.stringify(second))};
+const secondOnly={diceBubbleCount:3,activeToys:['wireDie'],dice:portableFirst,
+  secondDice:JSON.parse(JSON.stringify(portableSecond))};
 t=mount(false,secondOnly);
 assert.equal(t.nodes.diceFaces.children[0].textContent,'20',
-  'second-only modern mode opens its second dice snapshot');
+  'portableSecond-only modern mode opens its portableSecond dice snapshot');
 t.nodes.diceChoice.value='fate';t.click('diceAdd');
 assert.equal(secondOnly.diceBubbleCount,3);
-assert.deepEqual(secondOnly.dice,first,
-  'second-only editing must leave the first die untouched');
+assert.deepEqual(secondOnly.dice,portableFirst,
+  'portableSecond-only editing must leave the portableFirst die untouched');
 assert.deepEqual(secondOnly.secondDice.selectedIds,['d20#1','fate#1']);
 t.setReadOnly(true);
 const beforeLocked=JSON.stringify(secondOnly),lockedWrites=t.boardWrites;
@@ -416,12 +416,12 @@ assert.equal(t.nodes.diceBubble.style.display,'block');
 t.setReadOnly(false);
 t.click('diceClose');
 assert.equal(secondOnly.diceBubbleCount,0,
-  'closing second-only bubble removes its active toy, preserving snapshots');
-assert.deepEqual(secondOnly.dice,first);
-t=mount(false,{diceBubbleCount:0,dice:first,activeToys:[]});
+  'closing portableSecond-only bubble removes its active toy, preserving snapshots');
+assert.deepEqual(secondOnly.dice,portableFirst);
+t=mount(false,{diceBubbleCount:0,dice:portableFirst,activeToys:[]});
 assert.equal(t.nodes.diceBubble.style.display,'none');
 assert.deepEqual(t.remote.modernSnapshot().selectedIds,['standard#1','standard#2'],
   'a hidden modern bubble retains its selection for later opening');
-console.log('Dice Bubble: modern board import, local portable rolls, second-only preservation, Remote lock and silent replacement passed.');
+console.log('Dice Bubble: modern board import, local portable rolls, portableSecond-only preservation, Remote lock and silent replacement passed.');
 console.log('Dice Bubble: interrupted drags roll back, legitimate touches commit, and Safari ghost mice are ignored.');
 console.log('Dice Bubble: 12 kinds, limits, rolls, animation, persistence, dragging, storage failure and isolation passed.');
