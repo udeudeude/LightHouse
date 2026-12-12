@@ -662,7 +662,8 @@ for(const [name, minCircles, minCurves] of specialExpected){
   assert.equal(ui.unrendered.style.display,'none');
   assert.ok(drawing.circles>=minCircles,'missing circle geometry on '+name);
   assert.ok(drawing.curves>=minCurves,'missing petal geometry on '+name);
-  if(name==='volcano') assert.ok(drawing.strokes>=26,'missing Volcano 5x5 cells');
+  if(name==='volcano') assert.equal(drawing.strokes,2,
+     'Volcano uses one shared 5x5 grid path plus its perimeter and shrine accents');
 }
 // Modern Lighthouse snaps every finished translated gesture to the nearest
 // supported underlay location. Off-board movement remains available with
@@ -4628,6 +4629,10 @@ assert.equal(drawnGrid.length,10);
 assert.equal(gridShades.length,8,'a 4x4 checker has exactly eight semi-transparent dark-board tiles');
 assert.equal(gridRectangleStrokes,0,'checker shading must not double-stroke grid edges');
 assert.equal(exported().tableData.checkerUnderlays,true,'checker overlay preference is portable');
+drawnGrid=sampleRectGrid('volcano');
+assert.equal(gridRectangleStrokes,2,'Volcano adds only perimeter and shrine accent rectangles');
+assert.ok(drawnGrid.length>=12,'Volcano's five-by-five shared boundaries remain visible');
+assert.equal(gridShades.length,12,'Volcano checker has twelve shaded cells');
 drawnGrid=sampleRectGrid('square');
 assert.ok(drawnGrid.length>4&&drawnGrid.length<90,
   'infinite square grid uses a viewport-bounded number of lines');
