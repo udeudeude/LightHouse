@@ -110,8 +110,20 @@ const context = {
   alert(message){throw Error('Unexpected alert: '+message);}
 };
 vm.runInNewContext(script,context,{filename:'dilapidated/board.html'});
+function clickOneFingerMove(){
+  assert.equal(typeof ui.gestureMode.onclick,'function');
+  ui.gestureMode.onclick();
+}
 assert.equal(canvas.width,320);
 assert.equal(canvas.height,480);
+// Modern Lighthouse reserves one-finger cross-edge gestures for tipping and
+// standing. The historical one-finger move remains an explicit device-local
+// convenience, not the default or a portable board option.
+assert.equal(ui.gestureMode.innerHTML,'One-finger: tip / stand');
+assert.equal(saved['dilapidated-onefinger-mode-v1'],undefined);
+clickOneFingerMove();
+assert.equal(ui.gestureMode.innerHTML,'One-finger: move');
+assert.equal(saved['dilapidated-onefinger-mode-v1'],'move');
 function click(id){assert.equal(typeof ui[id].onclick,'function',id+' click');ui[id].onclick();}
 function exported(){click('export');return JSON.parse(copies.pop());}
 function board(){return JSON.parse(saved['dilapidated-lighthouse-v1']);}
