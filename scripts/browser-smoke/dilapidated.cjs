@@ -1290,6 +1290,80 @@ async function run(name,engine,origin){
           Math.abs(value-[0,.5,1,.5,0,.5][i])>.002))
       throw Error('Browser Red Sweep must move down and back without a jump: '+
         JSON.stringify(redSweepMotion));
+    // Real browser reload, storage and Canvas acceptance for portable toy
+    // activation. A loaded table must resume visual effects, not merely keep
+    // a checked menu label or leak clocks from the previously opened board.
+    const toyPersistSeed=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ppm=board.dimensions().pixelsPerMm;
+      const x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const imported={format:'lighthouse-board',version:4,title:'Toy reload fidelity',
+        underlay:'none',tableData:{},structures:[],
+        elements:[{id:'toy-reload-pyramid',size:'medium',kind:'pyramid',
+          pose:'upright',position:{xMm:x/ppm,yMm:y/ppm},
+          headingDegrees:0,illumination:'full'}]};
+      if(!board.applyProposal(imported,'seed'))return false;
+      document.getElementById('breathing').click();
+      const saved=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'));
+      return saved.tableData.activeToys.includes('breathing');
+    });
+    if(!toyPersistSeed)throw Error('Breathing did not persist in a real browser autosave');
+    await page.reload({waitUntil:'load'});
+    const resumedBreath=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),g=canvas.getContext('2d');
+      const x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const original=Date.now,epoch=original();
+      let offset=0,levels=[];
+      try{
+        Date.now=()=>epoch+offset;
+        for(let i=0;i<6;i++){
+          offset+=525;
+          await new Promise(resolve=>setTimeout(resolve,130));
+          levels.push(g.getImageData(x,y,1,1).data[0]);
+        }
+      }finally{Date.now=original;}
+      return {
+        active:board.localRuntimeState().activeToys.includes('breathing'),
+        running:document.getElementById('breathing').textContent.includes('on'),
+        animated:Math.max(...levels)-Math.min(...levels)>45,
+        levels
+      };
+    });
+    if(!resumedBreath.active||!resumedBreath.running||!resumedBreath.animated)
+      throw Error('Reload failed to resume real Canvas Breathing: '+
+        JSON.stringify(resumedBreath));
+    const persistedCombo=await page.evaluate(()=>{
+      document.getElementById('redSweep').click();
+      document.getElementById('squareChase').click();
+      return JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'))
+        .tableData.activeToys;
+    });
+    if(!['breathing','redSweep','squareChase'].every(x=>persistedCombo.includes(x)))
+      throw Error('Continuous toy combination missing in saved board: '+
+        JSON.stringify(persistedCombo));
+    await page.reload({waitUntil:'load'});
+    const restoredCombo=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const active=board.localRuntimeState().activeToys;
+      ['breathing','redSweep','squareChase'].forEach(id=>
+        document.getElementById(id).click());
+      return {active,stopped:board.localRuntimeState().activeToys,
+        saved:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1'))
+          .tableData.activeToys};
+    });
+    if(!['breathing','redSweep','squareChase'].every(x=>
+        restoredCombo.active.includes(x))||
+      restoredCombo.stopped.length||restoredCombo.saved.some(x=>
+        ['breathing','redSweep','squareChase'].includes(x)))
+      throw Error('Browser toy reload/stop round trip failed: '+
+        JSON.stringify(restoredCombo));
+    await page.reload({waitUntil:'load'});
+    const noGhostToys=await page.evaluate(()=>
+      window.DilapidatedRemoteBoard.localRuntimeState().activeToys);
+    if(noGhostToys.length)
+      throw Error('Reload resurrected stopped toys: '+JSON.stringify(noGhostToys));
     // The Zendo/Toys category controls above intentionally navigate away
     // from Edit; restore the full menu for the pre-existing mixed-workflow
     // regression checks below (rotation, file import, and structures).
