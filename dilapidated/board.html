@@ -1641,12 +1641,12 @@ function drawRectUnderlay(cx,cy,columns,rows,checker){
  g.beginPath();
  for(i=firstColumn;i<=lastColumn;i++){
   x=left+i*cell;
-  if(x<-.5||x>c.width+.5)continue;
+  if(!finite&&(x<-.5||x>c.width+.5))continue;
   g.moveTo(x,y0);g.lineTo(x,y1);
  }
  for(j=firstRow;j<=lastRow;j++){
   y=top+j*cell;
-  if(y<-.5||y>c.height+.5)continue;
+  if(!finite&&(y<-.5||y>c.height+.5))continue;
   g.moveTo(x0,y);g.lineTo(x1,y);
  }
  g.stroke();
