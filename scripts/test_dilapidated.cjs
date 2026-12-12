@@ -2642,8 +2642,8 @@ events.touchend({preventDefault(){},touches:[],
   changedTouches:[{clientX:remoteAt.x-12,clientY:remoteAt.y}]});
 assert.equal(remotePublications.length,1,'finished two-finger rotation must notify Remote');
 remotePublications.length=0;
-for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';mode++)click('rotateMode');
-assert.equal(ui.rotateMode.innerHTML,'Two-finger: pan');
+for(let mode=0;mode<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';mode++)click('rotateMode');
+assert.equal(ui.rotateMode.innerHTML,'Two-finger: direct');
 remotePublications.length=0;
 remoteAt=remoteScreenPosition();
 function remoteTwoFinger(x,y){return {preventDefault(){},touches:[
@@ -2750,7 +2750,7 @@ events.touchmove(touchTargets([[lastLeft.x+28,lastLeft.y-8],[lastLeft.x+28,lastL
 events.touchcancel();
 assert.equal(JSON.stringify(board()),beforeCanceledTarget,
  'touchcancel must restore moved and rotated pyramid without an Undo entry');
-for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';t++)click('rotateMode');
 // Safari may background the page without touchcancel or blur. Treat both
 // visibility loss and pagehide as interrupted gestures, never as commits.
 const backgroundGestureBefore=JSON.stringify(board());
@@ -2787,7 +2787,7 @@ events['window:pagehide']();
 assert.equal(JSON.stringify(board()),backgroundGestureBefore,
  'pagehide must roll back unfinished two-finger rotation');
 events['window:pageshow']();
-for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';t++)click('rotateMode');
+for(let t=0;t<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';t++)click('rotateMode');
 console.log('Dilapidated Lighthouse: Safari visibility loss/pagehide roll back unfinished gestures.');
 
 console.log('Dilapidated Lighthouse: two-finger gesture target, blank-space pan, simultaneous starts, Undo and cancellation passed.');
@@ -3630,7 +3630,7 @@ manualFixture([manualPiece('resize-gesture-atomic',0,false)]);
 assert.equal(window.DilapidatedRemoteBoard.controlState().displayInteractionsEnabled,true,
  'resize test requires local board input to be unlocked');
 if(ui.gestureMode.innerHTML!=='One-finger: move')click('gestureMode');
-for(let attempt=0;attempt<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';attempt++)click('rotateMode');
+for(let attempt=0;attempt<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';attempt++)click('rotateMode');
 const resizeInitial=JSON.stringify(exported().elements);
 const resizeHistory=JSON.stringify(board());
 const resizeAnnouncements=[];
@@ -3843,8 +3843,8 @@ assert.equal(localBeamStrokes[12].width,1.5);
 assert.ok(localBeamStrokes[0].width<localBeamStrokes[12].width);
 
 const radarPositionsBeforePan=JSON.stringify(exported().elements);
-if(ui.rotateMode.innerHTML!=='Two-finger: pan')
- for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: pan';i++)click('rotateMode');
+if(ui.rotateMode.innerHTML!=='Two-finger: direct')
+ for(let i=0;i<3&&ui.rotateMode.innerHTML!=='Two-finger: direct';i++)click('rotateMode');
 events.touchstart(panTouches(40,40));
 events.touchmove(panTouches(70,45));
 events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:70,clientY:45}]});
