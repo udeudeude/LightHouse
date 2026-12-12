@@ -30,10 +30,10 @@ assert.equal(api.rules.length,122,'Rule order must match modern Lighthouse');
 // A changed translation, difficulty or size/pips flag can silently corrupt
 // saved rule indexes and reveal ineligible Zendo 2.0 cards.
 const modern=fs.readFileSync('lib/ui/zendo_rule_library.dart','utf8');
-const modernRules=[...modern.matchAll(/ZendoRule\\(\\s*text:\\s*'((?:\\\\'|[^'])*)',\\s*difficulty:\\s*ZendoRuleDifficulty\\.(\\w+),\\s*source:\\s*(\\w+),([\\s\\S]*?)\\),/g)].map(m=>({
- text:m[1].replace(/\\\\'/g,"'"),difficulty:m[2],
+const modernRules=[...modern.matchAll(/ZendoRule\(\s*text:\s*'((?:\\'|[^'])*)',\s*difficulty:\s*ZendoRuleDifficulty\.(\w+),\s*source:\s*(\w+),([\s\S]*?)\),/g)].map(m=>({
+ text:m[1].replace(/\\'/g,"'"),difficulty:m[2],
  source:m[3]==='_induction'?'Induction':'Zendo Cards',
- usesSize:/usesSize:\\s*true/.test(m[4]),usesPips:/usesPips:\\s*true/.test(m[4])
+ usesSize:/usesSize:\s*true/.test(m[4]),usesPips:/usesPips:\s*true/.test(m[4])
 }));
 assert.equal(modernRules.length,122,'Modern rule parser must match all source cards');
 assert.deepEqual(Array.from(api.rules,r=>({text:r.text,difficulty:r.difficulty,
