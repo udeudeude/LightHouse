@@ -47,7 +47,7 @@ const canvasContext = {
   closePath(){}, fill(){if(this.fillStyle==='rgba(255,255,255,.90)')drawing.ricochetDraws++;if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
   save(){alphaStack.push([this.globalAlpha,!!this._clipped]);}, restore(){const state=alphaStack.pop();this.globalAlpha=state[0];this._clipped=state[1];},
   translate(){drawing.transforms++;}, rotate(){},
-  arc(){drawing.circles++;},
+  arc(){drawing.circles++;}, clearRect(){},
   bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
 };
 const canvas = {
@@ -62,6 +62,12 @@ const document = {
   createElement(){return {style:{},click(){}};},
   getElementById(id) {
     if(id==='c') return canvas;
+    if(id==='needleDialCanvas') {
+      if(!ui[id])ui[id]={style:{},getContext(){return canvasContext;},
+        setAttribute(name,value){this[name]=value;},focus(){this.focused=true;},
+        getBoundingClientRect(){return {left:0,top:0,width:280,height:200};}};
+      return ui[id];
+    }
     if(!ui[id]) {
       assert.ok(html.includes('id="'+id+'"'), 'Missing control '+id);
       ui[id]={style:{},value:'',innerHTML:'',onclick:null,onchange:null,
@@ -971,6 +977,42 @@ assert.ok(localRuntimeUpdates>0,'lottery selection and result notify the Remote 
 click('stopLottery');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
  'stopping lottery publishes an empty visual frame');
+
+// Timer and Sweep have source-matched logarithmic dials with real
+// end-stop holds; the visible numeric controls remain a keyboard fallback.
+const modernNeedle=fs.readFileSync('lib/ui/toy_needle_dial.dart','utf8');
+assert.match(modernNeedle,/startAngle\s*=\s*math\.pi \* 1\.12/);
+assert.match(modernNeedle,/sweepAngle\s*=\s*math\.pi \* 0\.76/);
+assert.match(modernNeedle,/timerCenterSeconds\s*=\s*55/);
+assert.match(modernNeedle,/sweepCenterSeconds\s*=\s*11/);
+click('timerDialOpen');
+assert.equal(ui.needleDialog.style.display,'block');
+assert.ok(ui.needleDialCanvas.focused,'dial must be keyboard focusable');
+ui.needleDialCanvas.onkeydown({key:'Home',preventDefault(){}});
+assert.equal(Number(ui.timerSeconds.value),300);
+ui.needleDialCanvas.onkeydown({key:'End',preventDefault(){}});
+assert.equal(Number(ui.timerSeconds.value),10);
+ui.needleDialCanvas.onmousedown({clientX:62,clientY:117,preventDefault(){}});
+advanceToys(500);
+assert.ok(Number(ui.timerSeconds.value)>190,
+ 'holding the long-duration stop must extend the 155-second central range');
+events['document:mouseup']();
+assert.equal(toyIntervals.size,0,'releasing the needle stops hold timer');
+click('needleDialClose');
+assert.equal(ui.needleDialog.style.display,'none');
+click('sweepDialOpen');
+ui.needleDialCanvas.onkeydown({key:'Home',preventDefault(){}});
+assert.equal(Number(ui.sweepSeconds.value),60);
+ui.needleDialCanvas.onkeydown({key:'End',preventDefault(){}});
+assert.equal(Number(ui.sweepSeconds.value),2);
+ui.needleDialCanvas.onmousedown({clientX:217,clientY:117,preventDefault(){}});
+advanceToys(500);
+assert.ok(Number(ui.sweepSeconds.value)<4,
+ 'holding the short-duration stop must extend the 3.9-second central range');
+events['document:mouseup']();
+ui.needleDialCanvas.onkeydown({key:'End',preventDefault(){}});
+click('needleDialClose');
+assert.equal(toyIntervals.size,0);
 ui.timerSeconds.value='10';
 ui.timerSeconds.onchange();
 click('turnTimer');
