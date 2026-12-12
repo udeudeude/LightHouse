@@ -294,6 +294,24 @@ events.touchend({preventDefault(){},touches:[],
 assert.notEqual(JSON.stringify(board()),before);
 click('undo');
 assert.equal(JSON.stringify(board()),before);
+// Two fingers on a pyramid directly rotate AND translate it in default Move
+// mode. Blank-space two-finger gestures continue to pan the board.
+const finger=(identifier,clientX,clientY)=>({identifier,clientX,clientY});
+const touchEvent=(touches,changedTouches=touches)=>({preventDefault(){},touches,changedTouches});
+const beforeDirect=exported().elements[0];
+events.touchstart(touchEvent([finger(41,160,240)]));
+events.touchstart(touchEvent([finger(41,160,240),finger(42,190,240)]));
+events.touchmove(touchEvent([finger(42,180,290),finger(41,180,260)]));
+events.touchend(touchEvent([], [finger(41,180,260),finger(42,180,290)]));
+const afterDirect=exported().elements[0];
+assert.ok(Math.abs(afterDirect.angle-beforeDirect.angle)>30,
+  'default two-finger manipulation rotates the touched pyramid');
+assert.ok(Math.abs(afterDirect.x-beforeDirect.x)>1||
+  Math.abs(afterDirect.y-beforeDirect.y)>1,
+  'default two-finger manipulation translates the touched pyramid');
+click('undo');
+assert.equal(JSON.stringify(exported().elements[0]),JSON.stringify(beforeDirect),
+  'combined move and rotate undo together');
 // Named boards are independent, and restored pieces retain kind and shape.
 advanceToys(500); // Separate this selection from the previous tap for double-tap timing.
 canvas.onmousedown({clientX:160,clientY:240,shiftKey:false});
