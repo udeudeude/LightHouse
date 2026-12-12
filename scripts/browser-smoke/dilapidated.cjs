@@ -281,6 +281,18 @@ async function run(name,engine,origin){
       else localStorage.setItem('dilapidated-named-boards-v1',before);
       document.getElementById('namedRefresh').click();
     },archiveBrowser.before);
+    // The optional All tab restores the legacy complete-menu workflow for
+    // power users. Its local preference persists across subsequent reloads.
+    await page.locator('#lhJump-all').click();
+    if(!(await page.locator('#add').isVisible())||
+      !(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#lhJump-all').getAttribute('aria-pressed'))!=='true')
+      throw Error('All-controls mode does not reveal every menu category');
+    await page.reload({waitUntil:'load'});
+    await page.locator('#menu').click();
+    if(!(await page.locator('#add').isVisible())||
+      !(await page.locator('#diceToggle').isVisible()))
+      throw Error('Saved All-controls preference was not restored after reload');
 
     // Remote assets load on the real board, but this invalid-code smoke
     // check never reaches the external broker.
