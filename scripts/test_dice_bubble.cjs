@@ -389,7 +389,7 @@ assert.equal(portable.diceBubbleCount,3,
   'closing first of two bubbles must retain second-only mode');
 assert.equal(t.nodes.diceBubble.style.display,'block',
   'remaining second bubble must become visible instead of disappearing');
-assert.equal(t.nodes.diceFaces.children[0].textContent,'♥');
+assert.equal(t.nodes.diceFaces.children[0].textContent,'20');
 t.click('diceClose');
 assert.equal(portable.diceBubbleCount,0);
 assert.equal(t.nodes.diceBubble.style.display,'none');
