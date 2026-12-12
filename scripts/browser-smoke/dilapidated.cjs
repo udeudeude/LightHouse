@@ -885,7 +885,7 @@ async function run(name,engine,origin){
       // At the far edge of the displaced LARGE solid, the actual Canvas
       // must be illuminated during the gesture, then dark after Undo.
       const probeX=Math.round((during.elements[1].position.xMm+
-        14.2875/2-1)*ppm),probeY=Math.round(center.yMm*ppm);
+        25.4/2-1)*ppm),probeY=Math.round(center.yMm*ppm);
       const ctx=canvas.getContext('2d');
       const duringPixel=ctx.getImageData(probeX,probeY,1,1).data[0];
       send('touchend',[]);
