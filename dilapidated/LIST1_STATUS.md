@@ -10,6 +10,9 @@
 
 **Recent material improvements:** #200–#213 are merged and publicly published, with #212 and #213 independently verified on actual Chromium/WebKit and the public board. M10 Zendo mode, rule and marking-stone software workflow is now accepted; broader toy animations and resource behavior are not. List 1 item 5 file workflows remain accepted on published #206 with real browser file round trips, named-board management, recoverable backups and failure injection. All physical older-iPad tests remain separate.
 
+
+**Current in-progress target (List 1 item 7, M06):** [#215](https://github.com/udeudeude/LightHouse/pull/215) adds modern-source-matched, logarithmic Turn Timer and Red Sweep touch/mouse/keyboard needle dials (including held end stops) to the historical board. Acceptance requires exact-head deterministic and Chromium/WebKit visual/gesture checks, merge and **exact public revision**. Until those pass this is not a completed release, and even afterwards it does not close all remaining non-Zendo toy animation and Remote parity. List 1 remains **3/10**, M06 remains open; H01–H03 remain physical-only.
+
 **Material-gap register:** [PARITY.md](PARITY.md) tracks **8 remaining material software gaps** (M01–M03 and M05–M09). M04 file/recovery was software-accepted on published #206; M10 Zendo software was accepted on published #213. Three hardware-only gates (H01–H03) remain untested. Original List 1 has **3 of 10 software-complete items** (1, 2 and 5): item 7 still includes non-Zendo toys.
 
 | List 1 | Software status, evidence and remaining condition |
