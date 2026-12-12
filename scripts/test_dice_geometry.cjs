@@ -75,8 +75,11 @@ for(const [kind,labels] of Object.entries(cubeMarks)){
     }
     if(kind==='standard')assert.equal(marks.arcs.length-2,face+1,
       'The selected face must use true 1-6 pips, not flat numerals');
-    if(kind==='pyramid')assert.ok(marks.fills>=3,
-      'Pyramid Love faces must have their silhouette geometry');
+    if(kind==='pyramid'){
+      assert.equal(marks.arcs.length-2,[1,2,3,3,4,5][face],
+        'Modern Pyramid Love faces need their precise size-associated pip counts');
+      assert.ok(marks.strokes>3,'Pyramid silhouettes must be outlined, not filled');
+    }
     if(kind==='fate')assert.equal(marks.labels.length,0,
       'Fate plus/minus/blank faces use painted strokes, not glyphs');
     assert.ok(marks.labels.every(m=>
