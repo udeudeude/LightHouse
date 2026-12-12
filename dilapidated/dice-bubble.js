@@ -187,6 +187,14 @@
       root.style.display=visible?'block':'none';
       toggle.textContent='Dice Bubble: '+(visible?'hide':'show');
       render();if(visible)place();
+      // A board without Dice Bubble must stay empty after a full reload,
+      // even when this device previously had a separate legacy dice tray.
+      // This updates only the old device preference, not the imported board.
+      if(!initial&&count===0){
+        try{localStorage.setItem(key,JSON.stringify({version:1,kinds:kinds,
+          results:results,xFraction:xFraction,yFraction:yFraction,
+          visible:false}));}catch(e){}
+      }
     }finally{loadingBoard=false;}
     return true;
   }
@@ -276,6 +284,14 @@
     if(visible){render();place();}
     if(!visible)stopRoll();
     save();
+    // Modern's two-bubble mode leaves the second bubble open when the first
+    // closes. The reduced one-panel edition must show that remaining bubble
+    // rather than claiming it is active but displaying nothing.
+    if(!visible){
+      var b=board(),data=null;
+      try{data=b&&b.exportState&&b.exportState().tableData;}catch(e){}
+      if(data&&data.diceBubbleCount===3)loadBoardState(data);
+    }
   }
   function stopRoll(){
     var wasRunning=timer!==null||rollSuspended;
