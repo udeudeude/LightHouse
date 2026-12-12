@@ -197,7 +197,7 @@
       ['♠','♥','♦','♣','★','⚛'][face];
     n=mark.length;
     ctx.font='bold '+Math.max(6,Math.min(kind==='treehouse'?12:17,
-      inradius*(n>3?.75:n>1?.95:1.4))).toFixed(2)+'px Arial';
+      inradius*(n>3 ? 0.75 : n>1 ? 0.95 : 1.4))).toFixed(2)+'px Arial';
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(mark,center[0],center[1]);
   }
