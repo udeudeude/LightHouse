@@ -149,20 +149,45 @@ async function run(name,engine,origin){
     if((await page.locator('#panel').getAttribute('data-lh-nav'))!=='ready')
       throw Error('Compact menu was not initialized');
     await page.locator('#lhJump-toys').click();
-    const toyJump=await page.evaluate(()=>({
-      scroll:document.getElementById('panel').scrollTop,
-      bottom:document.getElementById('lhMenuSection-toys').getBoundingClientRect().top,
-      viewport:document.getElementById('panel').getBoundingClientRect().bottom
-    }));
-    if(toyJump.scroll<10||toyJump.bottom>=toyJump.viewport)
-      throw Error('Toys shortcut did not navigate to its section: '+JSON.stringify(toyJump));
+    const toyTab=await page.evaluate(()=>{
+      const panel=document.getElementById('panel');
+      const toy=document.getElementById('lhMenuSection-toys');
+      const nav=document.getElementById('lhMenuNavigation');
+      const dice=document.getElementById('diceToggle').getBoundingClientRect();
+      const zendo=document.getElementById('zendoToggle').getBoundingClientRect();
+      return {
+        scroll:panel.scrollTop,
+        toyTop:toy.getBoundingClientRect().top,
+        navBottom:nav.getBoundingClientRect().bottom,
+        panelBottom:panel.getBoundingClientRect().bottom,
+        dice:{left:dice.left,right:dice.right,height:dice.height,bottom:dice.bottom},
+        zendo:{left:zendo.left,right:zendo.right,height:zendo.height,bottom:zendo.bottom},
+        selected:document.getElementById('lhJump-toys').getAttribute('aria-pressed')
+      };
+    });
+    if(toyTab.scroll!==0||toyTab.selected!=='true'||
+      toyTab.toyTop<toyTab.navBottom-5||toyTab.toyTop>=toyTab.panelBottom||
+      toyTab.dice.height<44||toyTab.zendo.height<44||
+      toyTab.dice.left<0||toyTab.zendo.right>320)
+      throw Error('Toys tab must fit and expose touch-sized controls on narrow screens: '+JSON.stringify(toyTab));
+    if(!(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#add').isVisible()))
+      throw Error('Single-category Toys tab includes unrelated File commands');
     await page.locator('#lhMenuSearch').fill('Dice Bubble');
     if(!(await page.locator('#diceToggle').isVisible())||
       (await page.locator('#add').isVisible()))
-      throw Error('Menu search did not isolate the requested toy command');
+      throw Error('Cross-category search did not isolate the requested toy command');
+    await page.locator('#lhMenuSearch').fill('Save named board');
+    if(!(await page.locator('#saveNamed').isVisible())||
+      (await page.locator('#diceToggle').isVisible()))
+      throw Error('Cross-category search cannot find File commands from Toys');
+    await page.locator('#lhMenuSearch').fill('command that does not exist anywhere');
+    if(!(await page.locator('#lhMenuSearchStatus').textContent()).includes('No commands match'))
+      throw Error('No-result search must explain why the menu is empty');
     await page.locator('#lhMenuSearch').fill('');
-    if(!(await page.locator('#add').isVisible()))
-      throw Error('Clearing menu search failed to restore all controls');
+    if(!(await page.locator('#diceToggle').isVisible())||
+      (await page.locator('#add').isVisible()))
+      throw Error('Clearing search failed to restore the chosen Toys tab');
     await page.locator('#lhJump-display').click();
     if(!(await page.locator('#sharpTips').isVisible()))
       throw Error('Display section is missing the sharp triangle control');
