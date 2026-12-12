@@ -38,7 +38,7 @@
     return {revision:revision,rollSerial:rollSerial,selectedIds:ids.slice(0),
       faces:faces,xFraction:xFraction,yFraction:yFraction,sizeScale:sizeScale};
   }
-  var timer=null, drag=null, rollTicks=0, rollSuspended=false, lastTouch=0;
+  var timer=null, drag=null, rollTicks=0, rollSuspended=false, spinFrom=null, lastTouch=0;
   var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
   function notifyRuntime(){
     var ui=window.DilapidatedRemoteUI;
@@ -209,13 +209,13 @@
   // On browsers with Canvas, render the actual oriented polyhedron. The
   // old text-only face remains available to screen readers and low-end
   // browsers where Canvas creation fails or has been disabled.
-  function decoratePolyhedron(node,kind,face,tick){
+  function decoratePolyhedron(node,kind,face,tick,fromFace){
     var art=window.DilapidatedDiceArt,canvas;
     if(!art||typeof art.paint!=='function')return;
     try{
       canvas=document.createElement('canvas');
       canvas.width=65;canvas.height=65;
-      if(!art.paint(canvas,kind,face,tick||0))return;
+      if(!art.paint(canvas,kind,face,tick||0,fromFace))return;
       canvas.style.display='block';canvas.style.width='65px';canvas.style.height='65px';
       node.style.fontSize='0';
       node.style.background='transparent';
@@ -282,7 +282,8 @@
       node.className=faceClass(kind);
       node.textContent=format(kind,face);
       node.title=byKind[kind][1];
-      decoratePolyhedron(node,kind,face,timer!==null?rollTicks+1:0);
+      decoratePolyhedron(node,kind,face,spinFrom?rollTicks:0,
+        spinFrom?spinFrom[i]:undefined);
       if(kind==='color'){
         var colors=['#8746b5','#c62828','#206bc1','#28834a','#d5b82f','#121212'];
         // Modern Pyramid Love has colored marks on a light die, not colored faces.
@@ -336,30 +337,35 @@
     timer=null;
     rollSuspended=false;
     rollTicks=0;
+    spinFrom=null;
     el('diceRoll').disabled=false;
-    if(wasRunning){render();save();}
+    if(wasRunning)render();
   }
+  // Modern Dice Bubble commits one result and one rollSerial before starting
+  // its 1180 ms orientation animation. Transient frames must never choose
+  // new faces or emit phantom board revisions/Remote frames.
   function toss(){
-    for(var i=0;i<kinds.length;i++) results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
-    render();notifyRuntime();
+    for(var i=0;i<kinds.length;i++)
+      results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
   }
   function startRollTicks(){
     if(document.hidden){rollSuspended=true;return;}
     rollSuspended=false;
     timer=setInterval(function(){
-      toss();
       rollTicks++;
       if(rollTicks>=8)stopRoll();
-      else statusNode.textContent='Rolling…';
-    },85);
+      else{render();statusNode.textContent='Rolling…';}
+    },145);
   }
   function roll(){
     if(!writable())return;
     stopRoll();
+    spinFrom=results.slice(0);
     rollSerial++;
     toss();
-    save(); // retain results even if an old tablet suspends animation
     rollTicks=0;
+    render();
+    save(); // commit the final face and portable snapshot exactly once
     el('diceRoll').disabled=true;
     statusNode.textContent='Rolling…';
     startRollTicks();
@@ -373,7 +379,7 @@
       clearInterval(timer);
       timer=null;
       rollSuspended=true;
-      save();
+      // The final faces were already committed before animation began.
     }
   }
   function resumeTransientInput(){
