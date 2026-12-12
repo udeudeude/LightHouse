@@ -26,6 +26,19 @@ const window={addEventListener(){},dilapidatedZendoBridge:{
 vm.runInNewContext(source,{document:{getElementById:node},window,Math,isFinite,JSON});
 const api=window.DilapidatedZendoRules;
 assert.equal(api.rules.length,122,'Rule order must match modern Lighthouse');
+// Guard the entire canonical rule deck, not merely its length or counts.
+// A changed translation, difficulty or size/pips flag can silently corrupt
+// saved rule indexes and reveal ineligible Zendo 2.0 cards.
+const modern=fs.readFileSync('lib/ui/zendo_rule_library.dart','utf8');
+const modernRules=[...modern.matchAll(/ZendoRule\\(\\s*text:\\s*'((?:\\\\'|[^'])*)',\\s*difficulty:\\s*ZendoRuleDifficulty\\.(\\w+),\\s*source:\\s*(\\w+),([\\s\\S]*?)\\),/g)].map(m=>({
+ text:m[1].replace(/\\\\'/g,"'"),difficulty:m[2],
+ source:m[3]==='_induction'?'Induction':'Zendo Cards',
+ usesSize:/usesSize:\\s*true/.test(m[4]),usesPips:/usesPips:\\s*true/.test(m[4])
+}));
+assert.equal(modernRules.length,122,'Modern rule parser must match all source cards');
+assert.deepEqual(Array.from(api.rules,r=>({text:r.text,difficulty:r.difficulty,
+ source:r.source,usesSize:r.usesSize,usesPips:r.usesPips})),modernRules,
+ 'all 122 rule texts, difficulties, sources and flags must exactly match modern');
 assert.equal(api.eligible().length,92,'92 Easy rules from source deck');
 assert.ok(api.rules.some(r=>r.usesSize)&&api.rules.some(r=>r.usesPips));
 node('zendoRulesToggle').onclick();
