@@ -102,52 +102,61 @@
  footer.id='lhMenuFooter';
  footer.appendChild(close);
  panel.appendChild(footer);
- function toggleHidden(element,hidden){
-  var token='lhSearchHidden',current=' '+(element.className||'')+' ';
+ function toggleClass(element,token,enabled){
+  var current=' '+(element.className||'')+' ';
   current=current.replace(new RegExp(' '+token+' ','g'),' ');
-  element.className=current.replace(/^\s+|\s+$/g,'')+(hidden?' '+token:'');
+  element.className=current.replace(/^\\s+|\\s+$/g,'')+(enabled?' '+token:'');
  }
- function resetSearch(){
-  search.value='';
-  filter('');
+ function toggleHidden(element,hidden){
+  toggleClass(element,'lhSearchHidden',hidden);
  }
+ // Only one category should occupy the small iPad menu at a time. Search
+ // temporarily spans all categories, then returns to the selected category.
+ var activeIndex=0;
+ var searchStatus=doc.createElement('div');
+ searchStatus.id='lhMenuSearchStatus';
+ searchStatus.setAttribute('role','status');
+ searchStatus.setAttribute('aria-live','polite');
+ jump.appendChild(searchStatus);
  function filter(query){
-  query=(query||'').toLowerCase().replace(/^\s+|\s+$/g,'');
+  query=(query||'').toLowerCase().replace(/^\\s+|\\s+$/g,'');
+  var searching=!!query,total=0;
   for(var j=0;j<sections.length;j++){
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
    for(var k=1;k<items.length;k++){
     var item=items[k],label=(item.textContent||'')+' '+(item.getAttribute('aria-label')||'');
-    // Language switching preserves the original English command wording so
-    // a familiar command can still be found in either language.
+    // A translated command remains findable by its familiar English name.
     label+=' '+(item.getAttribute('data-lh-original')||'');
     var originalNodes=item.querySelectorAll?item.querySelectorAll('[data-lh-original]'):[];
     for(var n=0;n<originalNodes.length;n++)
      label+=' '+originalNodes[n].getAttribute('data-lh-original');
-    // Search the actual menu copy; preserve handlers and original visibility.
-    var visible=!query||label.toLowerCase().indexOf(query)>=0;
-    toggleHidden(item,!visible);
-    if(visible)shown++;
+    var match=!searching||label.toLowerCase().indexOf(query)>=0;
+    toggleHidden(item,!match);
+    if(match)shown++;
    }
-   toggleHidden(sectionNode,!!query&&!shown);
+   total+=searching?shown:0;
+   var visible=searching?shown>0:j===activeIndex;
+   toggleClass(sectionNode,'lhActiveSection',!searching&&j===activeIndex);
+   toggleClass(sectionNode,'lhSearchResult',searching&&shown>0);
+   sectionNode.setAttribute('aria-hidden',visible?'false':'true');
+   sections[j].link.setAttribute('aria-pressed',!searching&&j===activeIndex?'true':'false');
   }
+  searchStatus.textContent=searching?
+   (total?total+' matching menu commands':'No commands match your search'):'';
   panel.scrollTop=0;
  }
  function select(j){
-  if(search.value)resetSearch();
-  for(var k=0;k<sections.length;k++)
-   sections[k].link.setAttribute('aria-pressed',k===j?'true':'false');
-  var box=sections[j].group.getBoundingClientRect(),
-      panelBox=panel.getBoundingClientRect(),
-      navBox=jump.getBoundingClientRect();
-  panel.scrollTop=Math.max(0,panel.scrollTop+box.top-panelBox.top-navBox.height-5);
+  activeIndex=j;
+  search.value='';
+  filter('');
  }
  for(i=0;i<sections.length;i++){
   (function(index){sections[index].link.onclick=function(){select(index);};})(i);
  }
  search.oninput=function(){filter(search.value);};
- // An actual menu click reopens the menu at its index; no stale deep scroll.
+ // Reopening preserves the chosen category but always starts at its top.
  menu.addEventListener('click',function(){
-  if(panel.style.display==='block'&&!search.value)panel.scrollTop=0;
+  if(panel.style.display==='block')panel.scrollTop=0;
  },false);
  // Board shortcuts already ignore editable inputs and selects. Do not
  // intercept keyboard events from menu buttons: a focused Add button must
@@ -155,5 +164,5 @@
  panel.setAttribute('role','dialog');
  panel.setAttribute('aria-label','Dilapidated Lighthouse menu');
  panel.setAttribute('data-lh-nav','ready');
- sections[0].link.setAttribute('aria-pressed','true');
+ filter('');
 })(window,document);
