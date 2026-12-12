@@ -26,6 +26,11 @@ The stable count is **9 material software gaps open on main** (M01–M03 and M05
 - [#203](https://github.com/udeudeude/LightHouse/pull/203) introduces a device-only ten-language menu preference and localized essential commands using canonical modern translations. Exact-head JavaScript, Chromium/WebKit and mobile checks passed; main [Pages run 48904418990](https://github.com/udeudeude/LightHouse/actions/runs/48904418990) succeeded at `01e35a52`. Remaining English workflows keep M09 open.
 - **Historical checkpoint:** 10 software gaps and List 1 2/10 before #206; the current accepted totals are 9 gaps open and List 1 3/10 software-complete. Three physical hardware gates remain untested. #204 is published; #205 is merged but not yet publicly verified; #206 is proposed. A published partial fix is not the same as closure of an entire category.
 
+
+## M01 compact-category implementation (pending publication)
+
+On branch `feature/dilapidated-single-section-menu`, the historical menu now opens on **File** rather than displaying six long categories simultaneously. A single tap on Edit, Boards, Display, Remote or Toys shows that category only, with 44-pixel-or-larger navigation targets; a clearly marked **All** tab restores the legacy full menu for advanced users. Search spans all categories and returns to the previously selected tab when cleared. The choice is kept locally, never exported with a board, and the old complete menu remains available if the optional script does not initialize. Acceptance tests were extended for 320-pixel-wide Chromium/WebKit geometry, cross-category search (including zero results), keyboard/handler identity, single-section access and persistence across reload. These assertions, a qualitative narrow-screen review, exact-head checks, merge and public revision verification must pass before M01 can be marked equivalent. This does **not** close List 1 item 6; rendering, underlay and physical rotation acceptance remain.
+
 ## Hardware-only acceptance gates, not included in software gap count
 
 - **H01 Physical calibration and illumination:** actual 50 mm ruler, 25.4 mm large base, light bands and portrait/landscape alignment on iPad 2 (iOS 9.3.5) and iPad mini 2 (iOS 12).
