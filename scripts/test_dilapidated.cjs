@@ -662,7 +662,8 @@ for(const [name, minCircles, minCurves] of specialExpected){
   assert.equal(ui.unrendered.style.display,'none');
   assert.ok(drawing.circles>=minCircles,'missing circle geometry on '+name);
   assert.ok(drawing.curves>=minCurves,'missing petal geometry on '+name);
-  if(name==='volcano') assert.ok(drawing.strokes>=26,'missing Volcano 5x5 cells');
+  if(name==='volcano') assert.ok(drawing.strokes>=2&&drawing.strokes<=5,
+     'Volcano avoids per-cell rect strokes (selected pieces may add outlines)');
 }
 // Modern Lighthouse snaps every finished translated gesture to the nearest
 // supported underlay location. Off-board movement remains available with
@@ -4568,3 +4569,77 @@ ui.namedPicker.value='';
 click('saveOverNamed');
 assert.match(ui.namedStatus.textContent,/Select an existing saved board/);
 console.log('Dilapidated Lighthouse: searchable saved-board library, HTML safety, direct open, overwrite, rename, duplicate and delete passed.');
+
+// Rectangular grids must share modern Lighthouse's one-stroke-per-boundary
+// geometry. The previous per-cell strokeRect loop double-painted interior
+// edges and performed 64 strokeRect calls drawing 256 edge segments on an 8x8 layout.
+click('clear');
+window.innerWidth=1000;window.innerHeight=1000;events['window:resize']();
+if(board().checkerUnderlays)click('checkerUnderlays');
+const gridLines=[];
+const gridShades=[];
+let gridRectangleStrokes=0,gridPathStrokes=0,gridMove=null;
+const gridOldMove=canvasContext.moveTo,gridOldLine=canvasContext.lineTo;
+const gridOldStroke=canvasContext.stroke,gridOldStrokeRect=canvasContext.strokeRect;
+const gridOldFillRect=canvasContext.fillRect;
+canvasContext.moveTo=function(x,y){
+  gridMove=[x,y];return gridOldMove.call(this,x,y);
+};
+canvasContext.lineTo=function(x,y){
+  if(gridMove)gridLines.push([gridMove[0],gridMove[1],x,y]);
+  gridMove=[x,y];return gridOldLine.call(this,x,y);
+};
+canvasContext.stroke=function(){
+  gridPathStrokes++;return gridOldStroke.call(this);
+};
+canvasContext.strokeRect=function(){
+  gridRectangleStrokes++;return gridOldStrokeRect.apply(this,arguments);
+};
+canvasContext.fillRect=function(x,y,w,h){
+  if(this.fillStyle==='rgba(255,255,255,0.0941176471)')
+    gridShades.push([x,y,w,h]);
+  return gridOldFillRect.call(this,x,y,w,h);
+};
+function sampleRectGrid(name){
+  gridLines.length=0;gridShades.length=0;
+  gridRectangleStrokes=0;gridPathStrokes=0;gridMove=null;
+  ui.grid.value=name;ui.grid.onchange();
+  return gridLines.slice();
+}
+function gridAxisLines(lines,axis){
+  return lines.filter(p=>Math.abs(axis==='vertical'?p[0]-p[2]:p[1]-p[3])<1e-6);
+}
+let drawnGrid=sampleRectGrid('martianHalf');
+assert.equal(drawnGrid.length,10,'4x4 board has 5 vertical and 5 horizontal boundaries');
+assert.equal(gridAxisLines(drawnGrid,'vertical').length,5);
+assert.equal(gridAxisLines(drawnGrid,'horizontal').length,5);
+assert.equal(gridRectangleStrokes,0,'no duplicated cell-perimeter strokes');
+assert.equal(gridPathStrokes,1,'all regular grid lines form a single Canvas stroke');
+drawnGrid=sampleRectGrid('chess8x8');
+assert.equal(drawnGrid.length,18,'8x8 grid should paint 18 boundaries, not 256 cells');
+assert.equal(gridRectangleStrokes,0);
+assert.equal(gridPathStrokes,1);
+drawnGrid=sampleRectGrid('grid3x4');
+assert.equal(drawnGrid.length,9,'3x4 has four vertical and five horizontal lines');
+assert.equal(gridAxisLines(drawnGrid,'vertical').length,4);
+assert.equal(gridAxisLines(drawnGrid,'horizontal').length,5);
+click('checkerUnderlays');
+drawnGrid=sampleRectGrid('grid4x4');
+assert.equal(drawnGrid.length,10);
+assert.equal(gridShades.length,8,'a 4x4 checker has exactly eight semi-transparent dark-board tiles');
+assert.equal(gridRectangleStrokes,0,'checker shading must not double-stroke grid edges');
+assert.equal(exported().tableData.checkerUnderlays,true,'checker overlay preference is portable');
+drawnGrid=sampleRectGrid('volcano');
+assert.equal(gridRectangleStrokes,2,'Volcano adds only perimeter and shrine accent rectangles');
+assert.ok(drawnGrid.length>=12,'Volcano shared five-by-five boundaries remain visible');
+assert.ok(gridShades.length>=8&&gridShades.length<=12,
+ 'Volcano paints only visible shaded cells, culling tiles beyond the viewport');
+drawnGrid=sampleRectGrid('square');
+assert.ok(drawnGrid.length>4&&drawnGrid.length<90,
+  'infinite square grid uses a viewport-bounded number of lines');
+assert.equal(gridRectangleStrokes,0,'infinite square grid must not render each cell separately');
+assert.ok(gridShades.length>0,'infinite square checker shading still paints real cells');
+canvasContext.moveTo=gridOldMove;canvasContext.lineTo=gridOldLine;
+canvasContext.stroke=gridOldStroke;canvasContext.strokeRect=gridOldStrokeRect;
+canvasContext.fillRect=gridOldFillRect;
+console.log('Dilapidated Lighthouse: modern rectangular underlay line weights, exact boundary counts, checker shading and bounded Canvas work.');
