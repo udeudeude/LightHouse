@@ -2232,13 +2232,21 @@ assert.equal(JSON.stringify(exported()),beforeRemoteToy,
  'incoming modern toy effects must never mutate board storage');
 // Modern Ghost Paths are sent as a map of element IDs to PhysicalPoints,
 // separately enabled by ghostTrailActive (not by the activeToys list).
+const modernTrailAnchor=exported().elements[0].position;
 const modernTrailFrame={activeToys:[],ghostTrailActive:true,ghostTrails:{
- [modernLightId]:[{xMm:-20,yMm:0},{xMm:-10,yMm:0},{xMm:0,yMm:0}]}};
+ [modernLightId]:[
+  {xMm:modernTrailAnchor.xMm-20,yMm:modernTrailAnchor.yMm},
+  {xMm:modernTrailAnchor.xMm-10,yMm:modernTrailAnchor.yMm},
+  {xMm:modernTrailAnchor.xMm,yMm:modernTrailAnchor.yMm}]}};
 assert.equal(remoteBoard.applyRuntime(modernTrailFrame),true);
 assert.equal(remoteBoard.remoteRuntimeState().ghostPathsActive,true);
 assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,3);
+assert.ok(Math.abs(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId][0].xMm+20)<.01,
+ 'modern global millimeters must align with lightweight relative-origin Canvas trails');
 assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:true,
- ghostTrails:{[modernLightId]:[{xMm:0,yMm:0},{xMm:Infinity,yMm:0}]}}),false);
+ ghostTrails:{[modernLightId]:[
+  {xMm:modernTrailAnchor.xMm,yMm:modernTrailAnchor.yMm},
+  {xMm:Infinity,yMm:modernTrailAnchor.yMm}]}}),false);
 assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,3,
  'a corrupt modern trail cannot replace the last valid projection');
 assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:false,
