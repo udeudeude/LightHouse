@@ -907,6 +907,94 @@ async function run(name,engine,origin){
     await page.locator('#zendoWhite').click();
     await page.locator('#zendoBlack').click();
     await page.locator('#zendoGreen').click();
+    // Real mouse placement from the actual visible palette, rather than
+    // programmatic stone insertion. A drag must show a marker during motion,
+    // save once on release and put its visible center at the drop point.
+    const greenBounds=await page.locator('#zendoGreen').boundingBox();
+    if(!greenBounds)throw Error('Zendo tray drag button was not laid out');
+    const savedZendoBeforeDrag=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    await page.mouse.move(greenBounds.x+greenBounds.width/2,
+      greenBounds.y+greenBounds.height/2);
+    await page.mouse.down();
+    await page.mouse.move(115,260,{steps:8});
+    const provisionalZendo=await page.evaluate(()=>{
+      const visible=window.DilapidatedZendo.snapshot();
+      const stored=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      return {live:visible.stones.length,saved:stored.stones.length};
+    });
+    if(provisionalZendo.live!==4||provisionalZendo.saved!==3)
+      throw Error('Zendo tray drag did not show one provisional unsaved stone: '+
+        JSON.stringify(provisionalZendo));
+    await page.mouse.up();
+    const placedZendo=await page.evaluate(()=>{
+      const stored=JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      const shape=document.querySelectorAll('.zendo-stone')[3];
+      const box=shape.getBoundingClientRect();
+      return {size:stored.stones.length,kind:stored.stones[3].kind,
+        cx:box.left+box.width/2,cy:box.top+box.height/2};
+    });
+    if(placedZendo.size!==4||placedZendo.kind!=='green'||
+       Math.abs(placedZendo.cx-115)>5||Math.abs(placedZendo.cy-260)>5)
+      throw Error('Zendo drag placement did not save or display at release point: '+
+        JSON.stringify(placedZendo));
+    await page.locator('#zendoRemove').click();
+    const cleanedZendo=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo);
+    if(cleanedZendo.stones.length!==3||
+      cleanedZendo.stones.some((stone,i)=>stone.id!==savedZendoBeforeDrag.stones[i].id))
+      throw Error('Zendo drag-created marker could not be removed independently');
+    // Touch interruption is exercised in each browser using actual dispatched
+    // touchstart/move/cancel events, without making a physical-iPad claim.
+    const zendoTrayTouch=await page.evaluate(()=>{
+      const before=JSON.stringify(window.DilapidatedZendo.snapshot());
+      const stored=localStorage.getItem('dilapidated-lighthouse-v1');
+      const button=document.getElementById('zendoWhite');
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(type,target,touches,changed)=>{
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changed||touches});
+        target.dispatchEvent(event);
+      };
+      send('touchstart',button,[finger(45,315,530)]);
+      send('touchmove',window,[finger(45,120,270)]);
+      const provisional=window.DilapidatedZendo.snapshot().stones.length===4;
+      send('touchstart',window,[finger(45,120,270),finger(46,210,330)]);
+      const canceled=JSON.stringify(window.DilapidatedZendo.snapshot())===before;
+      const unchanged=localStorage.getItem('dilapidated-lighthouse-v1')===stored;
+      return {provisional,canceled,unchanged};
+    });
+    if(Object.values(zendoTrayTouch).some(value=>!value))
+      throw Error('Zendo tray touch cancellation failed in actual browser: '+
+        JSON.stringify(zendoTrayTouch));
+    const zendoTouchPlacement=await page.evaluate(()=>{
+      const snapshot=()=>window.DilapidatedZendo.snapshot();
+      const stored=()=>JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendo;
+      const button=document.getElementById('zendoBlack');
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(type,target,touches,changed)=>{
+        const event=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(event,'touches',{value:touches});
+        Object.defineProperty(event,'changedTouches',{value:changed||touches});
+        target.dispatchEvent(event);
+      };
+      send('touchstart',button,[finger(50,312,535)]);
+      send('touchmove',window,[finger(50,135,275)]);
+      const provisional=snapshot().stones.length===4&&stored().stones.length===3;
+      send('touchend',window,[],[finger(50,135,275)]);
+      const committed=stored().stones.length===4&&
+        stored().stones[3].kind==='black'&&
+        Math.abs(stored().stones[3].xFraction-135/innerWidth)<.02&&
+        Math.abs(stored().stones[3].yFraction-275/innerHeight)<.02;
+      return {provisional,committed};
+    });
+    if(Object.values(zendoTouchPlacement).some(value=>!value))
+      throw Error('Zendo touch placement failed in actual browser: '+
+        JSON.stringify(zendoTouchPlacement));
+    await page.locator('#zendoRemove').click();
+    if((await page.evaluate(()=>window.DilapidatedZendo.snapshot().stones.length))!==3)
+      throw Error('Drag-placed Zendo touch marker did not remain independently removable');
     await page.locator('#zendoRulesToggle').click();
     await page.locator('#zendoRuleMode').selectOption('zendo20');
     await page.locator('#zendoRuleNext').click();
@@ -930,9 +1018,61 @@ async function run(name,engine,origin){
       localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
     if(!Array.isArray(mediumRules.zendoDifficulties)||
         mediumRules.zendoDifficulties.join(',')!=='medium'||
-        mediumRules.zendoRuleIndex<0||mediumRules.zendoRuleVisible!==true)
-      throw Error('Restoring Zendo difficulty failed to select a compatible rule');
+        mediumRules.zendoRuleIndex!==-1||mediumRules.zendoRuleVisible!==false)
+      throw Error('Changing difficulty without an active Zendo rule must not invent one');
+    await page.locator('#zendoRuleNext').click();
+    const drawnRule=await page.evaluate(()=>JSON.parse(
+      localStorage.getItem('dilapidated-lighthouse-v1')).tableData);
+    if(drawnRule.zendoRuleIndex<0||drawnRule.zendoRuleVisible!==true)
+      throw Error('Explicit rule draw did not select an active secret rule');
     await page.locator('#zendoRulesClose').click();
+    const ruleCard=await page.evaluate(()=>{
+      const card=document.getElementById('zendoRuleCard');
+      const text=document.getElementById('zendoRuleCardText');
+      const tray=document.getElementById('zendoTray');
+      const r=card.getBoundingClientRect(),t=tray.getBoundingClientRect();
+      return {visible:getComputedStyle(card).display!=='none',
+        text:text.textContent,length:text.textContent.length,
+        inViewport:r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+        noTrayOverlap:r.bottom<=t.top||r.right<=t.left||r.left>=t.right};
+    });
+    if(!ruleCard.visible||ruleCard.length<5||
+       !ruleCard.inViewport||!ruleCard.noTrayOverlap)
+      throw Error('The independent Zendo Master rule card is inaccessible or overlaps the palette: '+
+        JSON.stringify(ruleCard));
+    await page.locator('#zendoRuleCardHide').click();
+    const secretHidden=await page.evaluate(()=>({
+      hidden:getComputedStyle(document.getElementById('zendoRuleCard')).display==='none',
+      text:document.getElementById('zendoRuleCardText').textContent,
+      saved:JSON.parse(localStorage.getItem('dilapidated-lighthouse-v1')).tableData.zendoRuleVisible
+    }));
+    if(!secretHidden.hidden||secretHidden.text!==''||secretHidden.saved)
+      throw Error('Hiding the Master rule card must clear the text and persist secrecy');
+    await page.locator('#zendoRulesToggle').click();
+    await page.locator('#zendoRuleReveal').click();
+    if(!(await page.locator('#zendoRuleCard').isVisible()))
+      throw Error('Revealing the saved rule must restore its independent card');
+    await page.locator('#zendoRulesClose').click();
+    const tableRolePrivacy=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const bridge=window.dilapidatedZendoBridge;
+      const card=document.getElementById('zendoRuleCard');
+      const text=document.getElementById('zendoRuleCardText');
+      const visible=()=>getComputedStyle(card).display!=='none';
+      const initiallyVisible=visible()&&text.textContent.length>0;
+      board.setRemotePaired(true,'display',false);
+      const locked=!bridge.canManage()&&!visible()&&text.textContent==='';
+      const commandAccepted=board.applyControlCommand({
+        command:'setDisplayInteractions',enabled:true});
+      const unlockedDisplayPrivate=commandAccepted&&!bridge.canManage()&&
+        !visible()&&text.textContent==='';
+      board.setRemotePaired(false,'display',true);
+      const restored=bridge.canManage()&&visible()&&text.textContent.length>0;
+      return {initiallyVisible,locked,unlockedDisplayPrivate,restored};
+    });
+    if(Object.values(tableRolePrivacy).some(value=>!value))
+      throw Error('Remote Table Display leaked the Master rule or failed to restore after disconnect: '+
+        JSON.stringify(tableRolePrivacy));
     // The category menu covers the narrow board viewport. It must be
     // closed before genuine pointer interaction with the underlying canvas.
     if(await page.locator('#panel').isVisible())

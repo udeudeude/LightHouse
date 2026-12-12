@@ -226,4 +226,85 @@ assert.notEqual(physical(),expected,'ordinary mouse drag must still commit');
 assert.equal(changes.length,beforeGesture+1);
 console.log('Zendo gesture identity, second-finger rollback, Safari lifecycle and mouse suppression passed.');
 
+// The modern Zendo tray permits drag-to-place, not just button presses.
+// Provisional pieces must never leak into saved state on cancellation.
+const beforeTrayCount=changes.length;
+const beforeTrayStones=api.snapshot().stones.length;
+clock+=1000;
+element('zendoGreen').onmousedown(makeEvent(370,550));
+events.mousemove(makeEvent(240,330));
+assert.equal(api.snapshot().stones.length,beforeTrayStones+1,
+  'dragging out of the palette shows a live, movable green marker');
+assert.equal(changes.length,beforeTrayCount,
+  'an uncommitted tray placement must not update storage');
+events.mousemove(makeEvent(180,220));
+events.mouseup(makeEvent(180,220));
+assert.equal(changes.length,beforeTrayCount+1,
+  'releasing a tray drag publishes exactly one board change');
+assert.equal(api.snapshot().stones.at(-1).kind,'green');
+assert.ok(Math.abs(api.snapshot().stones.at(-1).xFraction-.45)<.01);
+assert.ok(Math.abs(api.snapshot().stones.at(-1).yFraction-220/600)<.01);
+element('zendoGreen').onclick();
+assert.equal(api.snapshot().stones.length,beforeTrayStones+1,
+  'compatibility click after a drag must not create a duplicate stone');
+clock+=1000;
+element('zendoGreen').onclick();
+assert.equal(api.snapshot().stones.length,beforeTrayStones+2,
+  'a subsequent deliberate palette tap must still add a marker');
+
+const beforeTrayCancel=physical(),beforeTraySave=changes.length;
+const startTrayTouch=(id)=>element('zendoWhite').listeners.touchstart({
+  touches:[touch(id,350,560)],preventDefault(){},stopPropagation(){}
+});
+startTrayTouch(91);
+events.touchmove({touches:[touch(91,175,280)],preventDefault(){}});
+assert.notEqual(physical(),beforeTrayCancel);
+events.touchcancel({changedTouches:[touch(91,175,280)],preventDefault(){}});
+assert.equal(physical(),beforeTrayCancel,
+  'canceled palette placement removes the provisional stone');
+assert.equal(changes.length,beforeTraySave,
+  'canceled palette drag must not persist');
+
+startTrayTouch(92);
+events.touchmove({touches:[touch(92,170,230)],preventDefault(){}});
+events.touchstart({touches:[touch(92,170,230),touch(93,300,300)]});
+assert.equal(physical(),beforeTrayCancel,
+  'a second finger cancels an in-progress palette placement');
+events.touchend({touches:[],changedTouches:[touch(92,170,230)],preventDefault(){}});
+assert.equal(changes.length,beforeTraySave);
+clock+=1000;
+element('zendoWhite').onmousedown(makeEvent(340,550));
+events.mousemove(makeEvent(180,240));
+api.setInteractive(false);
+assert.equal(physical(),beforeTrayCancel,'Remote lock removes a provisional tray piece');
+assert.equal(changes.length,beforeTraySave);
+events.mouseup(makeEvent(180,240));
+api.setInteractive(true);
+clock+=1000;
+element('zendoWhite').onmousedown(makeEvent(350,550));
+events.mousemove(makeEvent(160,240));
+events.pagehide();
+assert.equal(physical(),beforeTrayCancel,'page suspension cancels tray placement');
+assert.equal(changes.length,beforeTraySave);
+clock+=1000;
+element('zendoWhite').onmousedown(makeEvent(350,550));
+events.mousemove(makeEvent(160,240));
+events.resize();
+assert.equal(physical(),beforeTrayCancel,'rotation/resize cancels tray placement');
+assert.equal(changes.length,beforeTraySave);
+
+// A sustained touch on a placed stone matches modern long-press deletion.
+// It is one committed change, whereas canceled long presses are no-ops.
+const longCount=changes.length,preLong=api.snapshot().stones.length;
+activeStone=element('zendoSurface').children[0];
+activeStone.listeners.touchstart({
+  touches:[touch(101,120,190)],preventDefault(){},stopPropagation(){}
+});
+clock+=850;
+events.touchend({touches:[],changedTouches:[touch(101,120,190)],preventDefault(){}});
+assert.equal(api.snapshot().stones.length,preLong-1,
+  'long pressing a placed stone removes it');
+assert.equal(changes.length,longCount+1);
+console.log('Zendo tray: real drag placement, single publish, ghost click, cancellation, Remote lock and long press passed.');
+
 console.log('Zendo stones: ES5, colors, movement, cancellation, persistence and import passed.');

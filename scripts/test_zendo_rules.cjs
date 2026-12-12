@@ -7,15 +7,18 @@ const source=fs.readFileSync('dilapidated/zendo-rules.js','utf8');
 new vm.Script(source);
 assert.equal(/\b(?:let|const|class)\s+|=>/.test(source),false,'Older Safari syntax regression');
 const nodes={};
-function node(id){return nodes[id]||(nodes[id]={style:{},textContent:'',value:'',checked:false,disabled:false});}
+function node(id){return nodes[id]||(nodes[id]={style:{},textContent:'',value:'',checked:false,disabled:false,
+  attrs:{},setAttribute(k,v){this.attrs[k]=v;}});}
 for(const id of ['zendoRulesPanel','zendoRulesToggle','zendoRulesClose','zendoRuleMode',
  'zendoRuleCount','zendoRuleNext','zendoRuleReveal','zendoRuleText',
+ 'zendoRuleCard','zendoRuleCardLabel','zendoRuleCardText','zendoRuleCardSource',
+ 'zendoRuleCardHide','zendoTray',
  'zendoDifficulty_easy','zendoDifficulty_medium','zendoDifficulty_mediumHard',
  'zendoDifficulty_hard','zendoDifficulty_crazyHard'])node(id);
 const meta={zendoRuleIndex:-1,zendoRuleVisible:false,
   zendoPieceMode:'classic',zendoDifficulties:['easy']};
 const updates=[];
-const window={dilapidatedZendoBridge:{
+const window={addEventListener(){},dilapidatedZendoBridge:{
  metadata(){return meta;},visible(){return true;},
  patch(fields){Object.assign(meta,fields);updates.push(fields);
    if(window.DilapidatedZendoRules)window.DilapidatedZendoRules.load(meta);}
@@ -30,21 +33,35 @@ assert.equal(node('zendoRulesPanel').style.display,'block');
 node('zendoRuleMode').value='zendo20';
 node('zendoRuleMode').onchange();
 assert.equal(meta.zendoPieceMode,'zendo20');
+assert.equal(meta.zendoRuleIndex,-1,'changing piece mode must not invent a secret rule');
 assert.ok(api.eligible().every(i=>!api.rules[i].usesSize&&!api.rules[i].usesPips));
 node('zendoRuleNext').onclick();
 assert.ok(meta.zendoRuleIndex>=0);
 assert.equal(meta.zendoRuleVisible,true);
 assert.notEqual(node('zendoRuleText').textContent,'Choose a rule.');
+assert.equal(node('zendoRuleCard').style.display,'block',
+  'the Master rule remains visible on the board independently of the picker');
+assert.equal(node('zendoRuleCardText').textContent,api.rules[meta.zendoRuleIndex].text);
+assert.equal(node('zendoRuleCard').attrs['aria-hidden'],'false');
 const first=meta.zendoRuleIndex;
 node('zendoRuleNext').onclick();
 assert.notEqual(meta.zendoRuleIndex,first,'next rule should avoid the current card');
 node('zendoRuleReveal').onclick();
 assert.equal(meta.zendoRuleVisible,false);
 assert.equal(node('zendoRuleText').textContent,'Secret rule hidden.');
+assert.equal(node('zendoRuleCard').style.display,'none',
+  'hiding the secret rule removes its free-standing card');
+assert.equal(node('zendoRuleCardText').textContent,'',
+  'hiding a rule clears the secret text rather than merely concealing it');
 api.load({zendoRuleIndex:121,zendoRuleVisible:true,zendoPieceMode:'classic',
  zendoDifficulties:['crazyHard']});
 assert.equal(api.rules[121].difficulty,'crazyHard');
 assert.equal(node('zendoRuleText').textContent,api.rules[121].text);
+assert.equal(node('zendoRuleCardText').textContent,api.rules[121].text);
+node('zendoRuleCardHide').onclick();
+assert.equal(meta.zendoRuleVisible,false,
+  'a card can be hidden without reopening the Zendo settings panel');
+assert.equal(node('zendoRuleCard').style.display,'none');
 node('zendoDifficulty_easy').checked=true;
 node('zendoDifficulty_crazyHard').checked=true;
 node('zendoDifficulty_easy').onchange();
@@ -77,8 +94,8 @@ node('zendoRuleReveal').onclick();
 assert.equal(updates.length,beforeRejectedReveal);
 assert.equal(node('zendoRuleText').textContent,'Choose a rule.');
 
-// Re-enabling a difficulty automatically selects an eligible rule, just as
-// modern Lighthouse does after a difficulty/mode change.
+// Re-enabling a difficulty replaces an existing incompatible rule, as
+// modern Lighthouse does. It must not select a brand-new rule from none.
 node('zendoDifficulty_medium').checked=true;
 node('zendoDifficulty_medium').onchange();
 assert.deepEqual(Array.from(meta.zendoDifficulties),['medium']);
@@ -90,6 +107,15 @@ node('zendoRuleMode').onchange();
 assert.ok(meta.zendoRuleIndex>=0);
 assert.equal(api.rules[meta.zendoRuleIndex].usesSize,false);
 assert.equal(api.rules[meta.zendoRuleIndex].usesPips,false);
+node('zendoRuleReveal').onclick();
+assert.equal(node('zendoRuleCard').style.display,'none');
+api.load({zendoRuleIndex:-1,zendoRuleVisible:false,zendoPieceMode:'classic',
+  zendoDifficulties:['easy']});
+node('zendoRuleMode').value='zendo20';
+node('zendoRuleMode').onchange();
+assert.equal(meta.zendoRuleIndex,-1,
+  'a mode switch must not generate a rule when none is active');
+assert.equal(node('zendoRuleCard').style.display,'none');
 
 // A paired, Remote-locked board rejects patches. Its local picker must
 // immediately return to the authority's saved metadata, not show fake edits.
@@ -117,9 +143,18 @@ assert.equal(node('zendoRulesPanel').style.display,'none');
 api.open();
 assert.equal(node('zendoRulesPanel').style.display,'block');
 api.close();
+api.load({zendoRuleIndex:0,zendoRuleVisible:true,zendoPieceMode:'classic',
+ zendoDifficulties:['easy']});
+assert.equal(node('zendoRuleCardText').textContent,api.rules[0].text);
 window.dilapidatedZendoBridge.canManage=()=>false;
 api.open();
 assert.equal(node('zendoRulesPanel').style.display,'none',
  'Remote-locked displays must not disclose private Master rules');
+assert.equal(node('zendoRuleCard').style.display,'none',
+ 'Remote-locked displays must not show a previously visible secret card');
+assert.equal(node('zendoRuleCardText').textContent,'',
+ 'Remote lock must erase cached secret text from the visible DOM');
+assert.equal(node('zendoRuleText').textContent,'Secret rule hidden.',
+ 'Remote lock must also erase secret text in the closed picker');
 window.dilapidatedZendoBridge.canManage=()=>true;
 console.log('Zendo rules: source deck, difficulty, classic/2.0, secrecy and board metadata passed.');

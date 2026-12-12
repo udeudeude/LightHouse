@@ -40,10 +40,22 @@
   node('zendoRuleNext').disabled=eligibleCount===0;
   // A stored rule outside the active filters must not be exposed on import.
   var card=compatible(index)?rules[index]:null;
-  node('zendoRuleText').textContent=card&&visible?card.text:
+  node('zendoRuleText').textContent=card&&visible&&allowed?card.text:
     card?'Secret rule hidden.':'Choose a rule.';
   node('zendoRuleReveal').disabled=!card;
   node('zendoRuleReveal').textContent=visible?'Hide secret rule':'Reveal secret rule';
+  // The rule belongs to the Master's local board, not to the stone-tray
+  // visibility. Clear the text as well as hiding the card on Remote lock.
+  var floating=node('zendoRuleCard'),show=!!(card&&visible&&allowed);
+  floating.style.display=show?'block':'none';
+  floating.setAttribute('aria-hidden',show?'false':'true');
+  node('zendoRuleCardLabel').textContent=show?
+    'ZENDO RULE · '+card.difficulty.toUpperCase():'';
+  node('zendoRuleCardText').textContent=show?card.text:'';
+  node('zendoRuleCardSource').textContent=show?card.source:'';
+  // Preserve physical space above the palette on narrow, old Safari screens.
+  var tray=node('zendoTray'),trayHeight=tray&&tray.offsetHeight||110;
+  floating.style.bottom=(zendoActive?trayHeight+26:64)+'px';
  }
  function commit(patch){
   if(bridge&&bridge.patch){
@@ -74,7 +86,9 @@
   return without.length?without[Math.floor(Math.random()*without.length)]:-1;
  }
  function replaceIncompatible(){
-  if(compatible(index))return;
+  // Modern Lighthouse does not invent a secret rule when the Master has
+  // not selected one. Only replace an existing, now-incompatible card.
+  if(index<0||compatible(index))return;
   index=nextCompatible();
   visible=index>=0;
  }
@@ -91,12 +105,17 @@
   replaceIncompatible();
   commit({zendoDifficulties:difficulties.slice(),zendoRuleIndex:index,zendoRuleVisible:visible});
  }
- function openRules(){if(bridge&&bridge.canManage&&!bridge.canManage())return;open=true;sync();}
+ function openRules(){if(bridge&&bridge.canManage&&!bridge.canManage()){open=false;sync();return;}open=true;sync();}
  function closeRules(){open=false;sync();}
  node('zendoRulesToggle').onclick=function(){if(open)closeRules();else openRules();};
  node('zendoRulesClose').onclick=closeRules;
  node('zendoRuleNext').onclick=choose;
  node('zendoRuleReveal').onclick=function(){if(compatible(index)){visible=!visible;commit({zendoRuleVisible:visible});}};
+ node('zendoRuleCardHide').onclick=function(){
+  if(compatible(index)&&visible&&(!bridge||!bridge.canManage||bridge.canManage())){
+   visible=false;commit({zendoRuleVisible:false});
+  }
+ };
  node('zendoRuleMode').onchange=function(){
   mode=this.value==='zendo20'||this.value==='both'?this.value:'classic';
   replaceIncompatible();
@@ -106,4 +125,5 @@
  window.DilapidatedZendoRules={load:load,setVisible:function(v){zendoActive=!!v;sync();},open:openRules,close:closeRules,eligible:eligible,rules:rules,choose:choose};
  load(bridge&&bridge.metadata?bridge.metadata():{});
  if(bridge&&bridge.visible)window.DilapidatedZendoRules.setVisible(bridge.visible());
+ window.addEventListener('resize',sync,false);
 }());
