@@ -179,7 +179,7 @@
     if(i>=0){
       if(cancel){
         lastTap=0;lastId=-1;
-        stones[i].xFraction=d.fx;stones[i].yFraction=d.fy;
+        stones[i].xFraction=d.rawX;stones[i].yFraction=d.rawY;
         place(d.el,stones[i]);
       }else if(d.moved&&(stones[i].xFraction!==d.fx||stones[i].yFraction!==d.fy))
         publish();
