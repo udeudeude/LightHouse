@@ -1580,6 +1580,9 @@ function drawSweepLine(progress,isRemote){
 }
 function drawToyOverlay(){
  var now=toyNow(),remote=remoteRuntime,age;
+ // Modern BoardPainter layers the expanding winner burst over pieces but
+ // below ToyOverlayPainter's timer, sweep, radar, guns and event markers.
+ drawModernRemoteBurst(remote);
  // The read-only peer projection is secondary. A local selection remains
  // authoritative for its own board, and both winner rings can be shown.
  if(remote&&remote.lotteryActive&&!remote.modernOpacities)
@@ -1599,7 +1602,6 @@ function drawToyOverlay(){
   else if(remote&&remote.radarActive)
    drawRadarBeam(radarPosition(now,remote.radarAt,remote.radarOffset));
   if(remote&&remote.redSweepY!==null)drawSweepLine(remote.redSweepY,true);
-  drawModernRemoteBurst(remote);
  if(toySweepAt)
   drawSweepLine(redSweepPosition(now),false);
   if(remote&&remote.eventZone)drawEventZone(remote.eventZone,true);
