@@ -4572,7 +4572,7 @@ console.log('Dilapidated Lighthouse: searchable saved-board library, HTML safety
 
 // Rectangular grids must share modern Lighthouse's one-stroke-per-boundary
 // geometry. The previous per-cell strokeRect loop double-painted interior
-// edges and performed 256 separate rectangle strokes on an 8x8 layout.
+// edges and performed 64 strokeRect calls drawing 256 edge segments on an 8x8 layout.
 click('clear');
 window.innerWidth=1000;window.innerHeight=1000;events['window:resize']();
 if(board().checkerUnderlays)click('checkerUnderlays');
