@@ -317,6 +317,9 @@ assert.equal(element('zendoSurface').children[0].style.top,'558px');
 clock+=1000;
 const edgeStone=element('zendoSurface').children[0];
 edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(33,579));
+assert.equal(edgeStone.style.left,'12px',
+  'dragging an imported edge position must move immediately, without a 21px dead zone');
 events.mousemove(makeEvent(-100,800));
 events.mouseup(makeEvent(-100,800));
 assert.ok(Math.abs(api.snapshot().stones[0].xFraction-21/400)<.001);
