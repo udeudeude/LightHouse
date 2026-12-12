@@ -63,6 +63,15 @@
   links.appendChild(link);
   sections.push({group:group,heading:heading,link:link});
  }
+ // Advanced users can still reveal the legacy full menu without sacrificing
+ // the simpler one-category default on first use.
+ var allLink=doc.createElement('button');
+ allLink.id='lhJump-all';
+ allLink.type='button';
+ allLink.textContent='All';
+ allLink.setAttribute('aria-label','Show all menu categories');
+ allLink.setAttribute('aria-pressed','false');
+ links.appendChild(allLink);
  var close=doc.getElementById('close'),firstTitle=null;
  for(i=0;i<nodes.length;i++){
   node=nodes[i];
@@ -112,7 +121,13 @@
  }
  // Only one category should occupy the small iPad menu at a time. Search
  // temporarily spans all categories, then returns to the selected category.
- var activeIndex=0;
+ var activeIndex=0,sectionPref='dilapidated-menu-section-v1';
+ try{
+  var stored=root.localStorage.getItem(sectionPref);
+  if(stored==='all')activeIndex=sections.length;
+  else for(i=0;i<definitions.length;i++)
+   if(stored===definitions[i][0]){activeIndex=i;break;}
+ }catch(ignore){}
  var searchStatus=doc.createElement('div');
  searchStatus.id='lhMenuSearchStatus';
  searchStatus.setAttribute('role','status');
@@ -135,24 +150,27 @@
     if(match)shown++;
    }
    total+=searching?shown:0;
-   var visible=searching?shown>0:j===activeIndex;
-   toggleClass(sectionNode,'lhActiveSection',!searching&&j===activeIndex);
+   var visible=searching?shown>0:j===activeIndex||activeIndex===sections.length;
+   toggleClass(sectionNode,'lhActiveSection',!searching&&visible);
    toggleClass(sectionNode,'lhSearchResult',searching&&shown>0);
    sectionNode.setAttribute('aria-hidden',visible?'false':'true');
    sections[j].link.setAttribute('aria-pressed',!searching&&j===activeIndex?'true':'false');
   }
+  allLink.setAttribute('aria-pressed',!searching&&activeIndex===sections.length?'true':'false');
   searchStatus.textContent=searching?
    (total?total+' matching menu commands':'No commands match your search'):'';
   panel.scrollTop=0;
  }
  function select(j){
   activeIndex=j;
+  try{root.localStorage.setItem(sectionPref,j===sections.length?'all':definitions[j][0]);}catch(ignore){}
   search.value='';
   filter('');
  }
  for(i=0;i<sections.length;i++){
   (function(index){sections[index].link.onclick=function(){select(index);};})(i);
  }
+ allLink.onclick=function(){select(sections.length);};
  search.oninput=function(){filter(search.value);};
  // Reopening preserves the chosen category but always starts at its top.
  menu.addEventListener('click',function(){
