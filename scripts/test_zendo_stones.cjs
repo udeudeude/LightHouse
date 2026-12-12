@@ -318,6 +318,14 @@ clock+=1000;
 const edgeStone=element('zendoSurface').children[0];
 edgeStone.onmousedown(makeEvent(21,579));
 events.mousemove(makeEvent(33,579));
+events.blur();
+assert.equal(api.snapshot().stones[0].xFraction,0,
+  'cancel of an imported edge drag must restore the actual raw stored fraction');
+assert.equal(api.snapshot().stones[0].yFraction,1);
+assert.equal(changes.length,edgeSaves,'canceled edge drag must not save');
+assert.equal(edgeStone.style.left,'0px');
+edgeStone.onmousedown(makeEvent(21,579));
+events.mousemove(makeEvent(33,579));
 assert.equal(edgeStone.style.left,'12px',
   'dragging an imported edge position must move immediately, without a 21px dead zone');
 events.mousemove(makeEvent(-100,800));
