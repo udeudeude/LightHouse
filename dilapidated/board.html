@@ -1566,7 +1566,7 @@ function unusedImportId(prefix,index,reserved){
  reserved[id]=true;
  return id;
 }
-function load(t){var d=JSON.parse(t);if(d&&d.format==='lighthouse-board'){if(d.version!==undefined&&(!isFinite(Number(d.version))||Number(d.version)>4))throw Error('Unsupported newer board version; original board unchanged.');if(Object.prototype.toString.call(d.elements)!=='[object Array]')throw Error('Invalid Lighthouse elements');var sizesByName={small:0,medium:1,large:2},converted=[],ids=Object.create(null),owners=Object.create(null),groupIds=Object.create(null);if(d.elements.length>300)throw Error('Too many elements (maximum 300). Original board unchanged.');
+function load(t,preserveToyRuntime){var d=JSON.parse(t);if(d&&d.format==='lighthouse-board'){if(d.version!==undefined&&(!isFinite(Number(d.version))||Number(d.version)>4))throw Error('Unsupported newer board version; original board unchanged.');if(Object.prototype.toString.call(d.elements)!=='[object Array]')throw Error('Invalid Lighthouse elements');var sizesByName={small:0,medium:1,large:2},converted=[],ids=Object.create(null),owners=Object.create(null),groupIds=Object.create(null);if(d.elements.length>300)throw Error('Too many elements (maximum 300). Original board unchanged.');
 var reservedElementIds=Object.create(null);
 for(var ri=0;ri<d.elements.length;ri++){
  var explicit=d.elements[ri]&&d.elements[ri].id;
@@ -1639,7 +1639,22 @@ s=[];for(var i=0;i<d.shapes.length;i++){var a=d.shapes[i];s.push({id:typeof a.id
 if(typeof tableData.sharpTriangleTips==='boolean')sharpTriangleTips=tableData.sharpTriangleTips;
 else if(typeof tableData.roundedTriangleTips==='boolean')sharpTriangleTips=!tableData.roundedTriangleTips;
 E('sharpTips').textContent='Sharp triangle tips: '+(sharpTriangleTips?'on':'off');
-restoreBoardToyRuntime();restoreGuns();
+if(preserveToyRuntime){
+  // Undo and Redo are edits within the same running table. Modern Lighthouse
+  // does not cancel its running timers or Entropy Delete on an ordinary Undo.
+  // Reconcile the stored flags with these live continuous clocks instead of
+  // reviving unrelated older runtime metadata from the history snapshot.
+  persistContinuousToy('redSweep',!!toySweepAt);
+  persistContinuousToy('breathing',!!toyBreathingAt);
+  persistContinuousToy('nestCycle',!!toyNestCycleAt);
+  persistContinuousToy('radar',!!toyRadarAt);
+  persistContinuousToy('heartbeat',!!toyHeartbeatAt);
+  persistContinuousToy('triangleBounce',!!toyTriangleAt);
+  persistContinuousToy('squareChase',!!toySquareAt);
+  tableData.turnTimerDurationSeconds=toyTimerSeconds;
+  tableData.redSweepPeriodSeconds=toySweepSeconds;
+ }else restoreBoardToyRuntime();
+ restoreGuns();
  // Replacing a board (Undo, named save, Remote seed or startup recovery)
  // closes the previous board's double-tap window. Otherwise one new tap
  // can resize/delete an unrelated piece at the same screen position.
@@ -2628,7 +2643,7 @@ bind('structureKind',function(){
  checkpoint();
  for(var q=0;q<members.length;q++)s[members[q]].groupKind=next;
  E('structureStatus').textContent='Converted structure to '+next+' without moving pieces; Undo restores its previous type.';
-});bind('detach',function(){if(sel>=0&&s[sel].group){checkpoint();detachPoseMember(s[sel]);}});bind('del',function(){if(sel>=0){checkpoint();detachPoseMember(s[sel]);s.splice(sel,1);sel=-1;}});bind('undo',function(){if(h.length){redo.push(snapshot());load(h.pop());}});bind('redo',function(){if(redo.length){h.push(snapshot());load(redo.pop());}});
+});bind('detach',function(){if(sel>=0&&s[sel].group){checkpoint();detachPoseMember(s[sel]);}});bind('del',function(){if(sel>=0){checkpoint();detachPoseMember(s[sel]);s.splice(sel,1);sel=-1;}});bind('undo',function(){if(h.length){redo.push(snapshot());load(h.pop(),true);}});bind('redo',function(){if(redo.length){h.push(snapshot());load(redo.pop(),true);}});
 var namedBoardsKey='dilapidated-named-boards-v1',namedDamagedKey='dilapidated-named-boards-damaged-v1';
 function namedNotice(message){E('namedStatus').textContent=message;}
 function namedBoards(raw){
