@@ -476,6 +476,38 @@ async function run(name,engine,origin){
     const savedNames=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-named-boards-v1')));
     if(!Object.prototype.hasOwnProperty.call(savedNames,'Browser recovery board'))
       throw Error('Named boards cannot be saved after an archived reset');
+    // A single damaged saved table must not force the player to discard
+    // healthy named tables. Recover usable copies, retaining the exact
+    // unaltered original for manual rescue of the broken entry.
+    const partialLibrary=await page.evaluate(()=>{
+      const key='dilapidated-named-boards-v1';
+      const damaged='dilapidated-named-boards-damaged-v1';
+      const priorArchive=localStorage.getItem(damaged);
+      const directory=JSON.parse(localStorage.getItem(key));
+      directory['Unreadable table']='{"shapes":[{"size":';
+      const raw=JSON.stringify(directory);
+      localStorage.removeItem(damaged);
+      localStorage.setItem(key,raw);
+      return {raw,priorArchive};
+    });
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#archiveDamagedNamed').click();
+    const recoveredLibrary=await page.evaluate(()=>{
+      const current=localStorage.getItem('dilapidated-named-boards-v1');
+      const archive=localStorage.getItem('dilapidated-named-boards-damaged-v1');
+      return {current,archive,
+        status:document.getElementById('namedStatus').textContent};
+    });
+    if(recoveredLibrary.archive!==partialLibrary.raw||
+       !JSON.parse(recoveredLibrary.current)['Browser recovery board']||
+       Object.keys(JSON.parse(recoveredLibrary.current)).length!==1||
+       !/Recovered 1 valid saved boards/.test(recoveredLibrary.status))
+      throw Error('Partially damaged library did not rescue intact saved boards: '+
+        JSON.stringify(recoveredLibrary));
+    await page.evaluate(old=>{
+      if(old===null)localStorage.removeItem('dilapidated-named-boards-damaged-v1');
+      else localStorage.setItem('dilapidated-named-boards-damaged-v1',old);
+    },partialLibrary.priorArchive);
     // The structure-parity fixture above deliberately imports two members.
     // Start this independent keyboard test from a genuinely empty board so
     // shapes[0] identifies the newly selected pyramid, not an old member.
