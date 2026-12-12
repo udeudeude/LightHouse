@@ -1113,6 +1113,15 @@ quietBoard.tableData.activeToys=['futureModernToy'];
 assert.equal(localRuntimeBoard.applyProposal(quietBoard,'seed'),true);
 assert.equal(toyIntervals.size,0,'opening an inactive board releases the toy timer');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[]);
+// Undo a board-level Zendo toggle while retaining the original continuous
+// clocks. The mode must revert; only running lighting is non-undoable.
+const undoZendoBefore=JSON.stringify(localRuntimeBoard.exportState().tableData.activeToys);
+click('zendoToggle');
+assert.ok(localRuntimeBoard.exportState().tableData.activeToys.includes('zendoStones'),
+  'Zendo visibility is a real undoable board setting');
+click('undo');
+assert.equal(JSON.stringify(localRuntimeBoard.exportState().tableData.activeToys),
+  undoZendoBefore,'Undo must restore Zendo without erasing unrelated toy flags');
 
 click('entropy');
 assert.match(ui.toyStatus.innerHTML,/Entropy Delete: every 30s/);
