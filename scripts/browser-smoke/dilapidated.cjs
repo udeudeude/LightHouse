@@ -796,6 +796,18 @@ async function run(name,engine,origin){
         focalAfter[0].position.yMm>before.position.yMm+1&&
         Math.abs(focalAfter[1].position.yMm-neighborBefore.position.yMm)<.01;
       document.getElementById('undo').click();
+      // Safari usually delivers the first finger before the second. If the
+      // first finger started off the pyramid, the later focal midpoint must
+      // still acquire it, instead of permanently locking in a blank target.
+      send('touchstart',[outerP]);
+      send('touchstart',[outerP,outerQ]);
+      send('touchmove',[outerMoveQ,outerMoveP]);
+      send('touchend',[],[outerMoveP,outerMoveQ]);
+      const sequentialAfter=board.exportState().elements;
+      const sequentialMidpointTargeted=
+        sequentialAfter[0].position.yMm>before.position.yMm+1&&
+        Math.abs(sequentialAfter[1].position.yMm-neighborBefore.position.yMm)<.01;
+      document.getElementById('undo').click();
       // Symmetric two-finger spreading over empty space has a fixed focal
       // point. It must not slide the entire board toward the first finger.
       const idleP=finger(71,cx-165,cy-150),idleQ=finger(72,cx-125,cy-150);
@@ -812,7 +824,7 @@ async function run(name,engine,origin){
       const restored=board.applyProposal(original);
       return {rotated,moved,untouchedNeighbor,undoRestored,
         thirdFingerRolledBack,panBoth,panUndo,midpointTargeted,
-        symmetricPanStable,restored,
+        sequentialMidpointTargeted,symmetricPanStable,restored,
         angle:after.headingDegrees,deltaX:after.position.xMm-before.position.xMm,
         deltaY:after.position.yMm-before.position.yMm};
     });
@@ -820,6 +832,7 @@ async function run(name,engine,origin){
        !directTouchProof.untouchedNeighbor||!directTouchProof.undoRestored||
        !directTouchProof.thirdFingerRolledBack||!directTouchProof.panBoth||
        !directTouchProof.panUndo||!directTouchProof.midpointTargeted||
+       !directTouchProof.sequentialMidpointTargeted||
        !directTouchProof.symmetricPanStable||!directTouchProof.restored)
       throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
         JSON.stringify(directTouchProof));
