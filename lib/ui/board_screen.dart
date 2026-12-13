@@ -2992,7 +2992,12 @@ class _BoardScreenState extends State<BoardScreen>
     if (_remoteSession != session) {
       final table = _remoteTables[session];
       final appeared = session.peerSeen && table?.peerSeen == false;
-      if (table != null) table.peerSeen = session.peerSeen;
+      if (table != null) {
+        // A background Table connection must not retain editable authority
+        // while its socket is disconnected.
+        if (!session.peerSeen) table.seedReceived = false;
+        table.peerSeen = session.peerSeen;
+      }
       setState(() {});
       if (appeared || resubscribed) {
         unawaited(_sendRemoteHelloFor(session));
@@ -3212,6 +3217,7 @@ class _BoardScreenState extends State<BoardScreen>
         for (final other in _remoteTables.keys.toList()) {
           if (other != session) await _closeRemoteConnection(other);
         }
+        _remoteControllerAck.reset();
         await session.setRole(peerRole.other, announce: false);
         _updateRemoteTableRole(session);
         setState(() {
