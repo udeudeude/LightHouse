@@ -5216,7 +5216,13 @@ async function run(name,engine,origin){
     if(!sourceToys.includes('((_toyClock / 0.58).floor()) % 3')||
        !sourceToys.includes('result[id] = element.size == wanted ? 1.0 : 0.025;'))
       throw Error('Modern Nest Cycle source contract changed; update reference');
-    const modernNest=await page.evaluate(async()=>{
+    // Use a fresh browser profile: prior tests deliberately mutate Canvas
+    // and storage. Their state must not contaminate this exact-frame test.
+    const nestContext=await browser.newContext({viewport:{width:414,height:896},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    const nestPage=await nestContext.newPage();
+    await nestPage.goto(origin+'/board.html',{waitUntil:'load'});
+    const modernNest=await nestPage.evaluate(async()=>{
       const board=window.DilapidatedRemoteBoard,
         canvas=document.getElementById('c'),
         ctx=canvas.getContext('2d');
@@ -5287,6 +5293,7 @@ async function run(name,engine,origin){
       throw Error('Modern source-clock Nest Cycle parity: '+
         JSON.stringify(modernNest));
     result.modernNestSourceClock=modernNest;
+    await nestContext.close();
 
     // Entropy Delete is deliberately NOT a Remote visual toy: modern source
     // waits 30 seconds, fades over 25 x 45 ms frames, deletes one element,
@@ -5296,7 +5303,11 @@ async function run(name,engine,origin){
        !sourceToys.includes('for (var frame = 0; frame <= 24; frame += 1)')||
        !sourceToys.includes('const Duration(milliseconds: 45)'))
       throw Error('Modern Entropy Delete source timing changed');
-    const entropyLifecycle=await page.evaluate(()=>{
+    const entropyContext=await browser.newContext({viewport:{width:414,height:896},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    const entropyPage=await entropyContext.newPage();
+    await entropyPage.goto(origin+'/board.html',{waitUntil:'load'});
+    const entropyLifecycle=await entropyPage.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard,
         canvas=document.getElementById('c'),
         ctx=canvas.getContext('2d'),
@@ -5314,36 +5325,46 @@ async function run(name,engine,origin){
         pixel=()=>ctx.getImageData(x,y,1,1).data[0],
         control=document.getElementById('entropy'),
         snapshot=()=>canvas.toDataURL('image/png');
-      const DateNow=Date.now;
-      let now=DateNow();
+      const DateNow=Date.now,oldInterval=window.setInterval;
+      // The app clock is private by design. Capture ONLY its existing
+      // 33/50/100-ms ticker at the browser boundary, then drive virtual
+      // time without exposing production internals or waiting 32 seconds.
+      let now=DateNow(),toyTick=null;
+      window.setInterval=function(fn,delay){
+        if(typeof fn==='function'&&[33,50,100].includes(delay)){
+          toyTick=fn;return 8675309;
+        }
+        return oldInterval.apply(this,arguments);
+      };
+      const tick=()=>{if(!toyTick)throw Error('Toy interval not scheduled');toyTick();};
       try{
         Date.now=()=>now;
         const baseline=geometry(),bright=pixel();
         control.click();
-        now+=29900;window.tickToys();
+        now+=29900;tick();
         const noEarlyDelete=geometry()===baseline&&pixel()===bright;
-        now+=120;window.tickToys();
+        now+=120;tick();
         const armed=geometry()===baseline&&pixel()===bright;
-        now+=510;window.tickToys();
+        now+=510;tick();
         const faded=pixel()>25&&pixel()<bright*.8;
         const fadePng=snapshot();
         const stillPresent=geometry()===baseline;
-        now+=600;window.tickToys();
+        now+=600;tick();
         const deleted=board.exportState().elements.length===0;
         const deletionPng=snapshot();
         document.getElementById('undo').click();
         const undoRestores=geometry()===baseline&&pixel()===bright;
         if(control.textContent.includes('on'))control.click();
         control.click(); // Arm a second, independently verified fade.
-        now+=30001;window.tickToys();
-        now+=500;window.tickToys();
+        now+=30001;tick();
+        now+=500;tick();
         const cancelFadeStarted=pixel()>25&&pixel()<bright*.8;
         control.click(); // Cancel midway: no physical deletion or stale fade.
-        now+=2000;window.tickToys();
+        now+=2000;tick();
         const cancelled=geometry()===baseline&&pixel()===bright;
         board.setRemotePaired(true,'display',false);
         control.click(); // A paired device must never arm Entropy Delete.
-        now+=32000;window.tickToys();
+        now+=32000;tick();
         const remoteSafe=geometry()===baseline&&pixel()===bright;
         board.setRemotePaired(false);
         return {seeded:true,bright:bright>145,noEarlyDelete,armed,
@@ -5353,6 +5374,7 @@ async function run(name,engine,origin){
         Date.now=DateNow;
         board.setRemotePaired(false);
         if(control.textContent.includes('on'))control.click();
+        window.setInterval=oldInterval;
       }
     });
     for(const [field,fileName] of [
@@ -5369,6 +5391,7 @@ async function run(name,engine,origin){
       throw Error('Source-comparative Entropy Delete lifecycle: '+
         JSON.stringify(entropyLifecycle));
     result.modernEntropyLifecycle=entropyLifecycle;
+    await entropyContext.close();
 
     // Cross-browser acceptance matrix for every ordinary non-Zendo toy.
     // Dice Bubble and Zendo have independent, deeper interaction suites.
