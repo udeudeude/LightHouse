@@ -23,7 +23,8 @@ for(const code of locales){
  for(const value of values[code])assert.ok(typeof value==='string'&&value.trim().length,
   'Missing '+code+' localization');
  assert.equal(guides[code].length,3,'Missing '+code+' accessible help panels');
- for(const text of guides[code])assert.ok(text.length>=60,'Incomplete '+code+' guide');
+ for(const text of guides[code])assert.ok(text.length>=(code==='ja'||code==='zh'?20:60),
+  'Incomplete '+code+' guide');
 }
 for(const key of ['Menu','Close','Find a command','No commands match your search',
  'Controls and shortcuts','Remote disconnected.','Toys inactive.','Board safety',
