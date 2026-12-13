@@ -4,6 +4,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/application/remote_session.dart';
 
 void main() {
+  test('authenticated relay rejects duplicates and reordered remote edits', () {
+    final window = RemoteRelaySequenceWindow();
+    expect(window.accept('display-a', 1), isTrue);
+    expect(window.accept('display-a', 2), isTrue);
+    expect(window.accept('display-a', 2), isFalse);
+    expect(window.accept('display-a', 1), isFalse);
+    expect(window.accept('display-a', 3), isTrue);
+    expect(window.accept('display-b', 1), isTrue);
+    expect(window.accept('display-a', null), isFalse);
+    expect(window.accept('display-a', 4.0), isFalse);
+    expect(window.accept('display-a', 0), isFalse);
+    expect(window.accept('', 5), isFalse);
+    expect(window.accept('x' * 129, 5), isFalse);
+    expect(window.accept('display-b', 2), isTrue);
+    expect(window.accept('display-a', 4), isTrue);
+  });
+
+  test('relay sequence memory is bounded across unknown senders', () {
+    final window = RemoteRelaySequenceWindow();
+    for (var i = 0; i < RemoteRelaySequenceWindow.maximumSenders; i++) {
+      expect(window.accept('sender-$i', 1), isTrue);
+    }
+    expect(window.accept('unexpected-controller', 1), isFalse);
+    expect(window.accept('sender-0', 2), isTrue);
+  });
+
   test('legacy fragment links can still admit multiple controllers', () {
     final key = base64UrlEncode(List<int>.generate(32, (index) => index))
         .replaceAll('=', '');
