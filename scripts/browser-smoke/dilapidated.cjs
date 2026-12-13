@@ -4516,7 +4516,19 @@ async function run(name,engine,origin){
     // Complete modern BoardUnderlay catalog: actual Canvas readback for
     // every supported illustration or lattice, not just labels/command mocks.
     // Leave qualitative side-by-side judgment open until an atlas is reviewed.
-    const underlayCatalogPixels=await page.evaluate(()=>{
+    // Use a clean browser session for the visual atlas. This prevents
+    // previous toy/Remote interaction tests from contaminating the Canvas
+    // and tests exactly what a newly opened lightweight board displays.
+    const atlasContext=await browser.newContext({
+      viewport:{width:414,height:896},deviceScaleFactor:2,
+      isMobile:true,hasTouch:true});
+    const atlasPage=await atlasContext.newPage();
+    atlasPage.on('pageerror',error=>result.errors.push(String(error.message)));
+    const atlasResponse=await atlasPage.goto(origin+'/board.html',
+      {waitUntil:'load',timeout:30000});
+    if(!atlasResponse||atlasResponse.status()!==200)
+      throw Error('Fresh visual atlas board failed to load');
+    const underlayCatalogPixels=await atlasPage.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
       const input=document.getElementById('ppm'),savedPpm=input.value;
@@ -4586,7 +4598,7 @@ async function run(name,engine,origin){
     const atlasDirectory=path.join(process.cwd(),'dilapidated-underlay-atlas',name);
     fs.mkdirSync(atlasDirectory,{recursive:true});
     for(const underlay of Object.keys(underlayCatalogPixels.counts)){
-      const accepted=await page.evaluate(underlay=>{
+      const accepted=await atlasPage.evaluate(underlay=>{
         const input=document.getElementById('ppm');
         input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
         document.getElementById('resetView').click();
@@ -4595,7 +4607,7 @@ async function run(name,engine,origin){
           underlay,tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
       },underlay);
       if(!accepted)throw Error('Cannot stage visual atlas underlay '+underlay);
-      const outside=await page.evaluate(()=>{
+      const outside=await atlasPage.evaluate(()=>{
         const c=document.getElementById('c'),ctx=c.getContext('2d');
         return Math.min(...[[.08,.12],[.91,.14],[.07,.85],[.91,.87]]
           .map(([x,y])=>ctx.getImageData(
@@ -4605,11 +4617,12 @@ async function run(name,engine,origin){
         throw Error('Visible atlas has pale background or stale drawings on '+
           underlay+': '+outside);
       const imagePath=path.join(atlasDirectory,underlay+'.png');
-      await page.locator('#c').screenshot({path:imagePath,scale:'css'});
+      await atlasPage.locator('#c').screenshot({path:imagePath,scale:'css'});
       if(fs.statSync(imagePath).size<250)
         throw Error('Empty screenshot for '+underlay);
     }
     result.visualAtlasCount=Object.keys(underlayCatalogPixels.counts).length;
+    await atlasContext.close();
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
