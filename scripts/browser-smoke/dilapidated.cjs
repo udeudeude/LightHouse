@@ -2255,13 +2255,18 @@ async function run(name,engine,origin){
       const unchanged=JSON.stringify(board.exportState())===seededState;
       board.setRemotePaired(false);
       Date.now=realNow;
-      board.applyProposal(previous,'seed');
-      return {seeded:true,visibleRipple:visibleRipple>35,
+      const restoreApplied=board.applyProposal(previous,'seed');
+      const afterRestore=board.exportState();
+      const restoreDiff=Object.keys(previous).filter(key=>
+        JSON.stringify(previous[key])!==JSON.stringify(afterRestore[key]))
+        .map(key=>({key,before:JSON.stringify(previous[key]).slice(0,500),
+          after:JSON.stringify(afterRestore[key]).slice(0,500)}));
+      return {seeded:true,restoreApplied,restoreDiff,visibleRipple:visibleRipple>35,
         hiddenRipple:hiddenRipple<12,shownRipple:shownRipple>35,
         visibleRing:visibleRing>25,hiddenRing:hiddenRing<12,
         updatedHiddenRing:updatedHiddenRing<12,shownRing:shownRing>25,
         savedBoardUntouched:unchanged,
-        restored:JSON.stringify(board.exportState())===JSON.stringify(previous)};
+        restored:JSON.stringify(afterRestore)===JSON.stringify(previous)};
     });
     if(Object.values(concealedMarkers).some(value=>!value))
       throw Error('Chromium/WebKit Remote hidden-piece pixel privacy: '+
