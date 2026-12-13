@@ -38,7 +38,9 @@ void main() {
             checkerUnderlays: false,
           ).paint(ui.Canvas(recorder), size);
           final image = await recorder.endRecording().toImage(width, height);
-          final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          final rgba = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           expect(rgba, isNotNull, reason: '${underlay.name} at ${scale}px/mm');
           var bright = 0;
           // Check actual pixels, not merely successful Canvas commands.
@@ -63,7 +65,9 @@ void main() {
             'height': height,
           });
           if (save) {
-            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
             expect(bytes, isNotNull);
             final target = File('${output.path}/$filename');
             target.writeAsBytesSync(bytes!.buffer.asUint8List());
