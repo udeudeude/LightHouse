@@ -31,8 +31,9 @@ void main() {
         // The default FlutterTest typeface draws solid rectangles for
         // every glyph. Those are NOT modern UI labels and would manufacture
         // a false underlay discrepancy against real Safari/Chromium text.
-        // Register the Flutter SDK's own Roboto as the test default before
-        // rendering the real BoardPainter (which uses an implicit family).
+        // The production painter keeps its implicit platform font. Register
+        // SDK Roboto and inject it only in this reference render, because
+        // FlutterTest's built-in default cannot be replaced by FontLoader.
         final sdk = Platform.environment['FLUTTER_ROOT'];
         if (sdk == null || sdk.isEmpty) {
           throw StateError('FLUTTER_ROOT is required for actual font goldens.');
@@ -43,7 +44,7 @@ void main() {
         if (!font.existsSync()) {
           throw StateError('Flutter SDK Roboto font unavailable: ${font.path}');
         }
-        final loader = FontLoader('FlutterTest')
+        final loader = FontLoader('Roboto')
           ..addFont(
             font.readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
           );
@@ -61,6 +62,7 @@ void main() {
             logicalPixelsPerMm: scale.toDouble(),
             geometry: PyramidGeometryProfile.prototype2025,
             checkerUnderlays: false,
+            referenceLabelFontFamily: save ? 'Roboto' : null,
           ).paint(ui.Canvas(recorder), size);
           final image = await recorder.endRecording().toImage(width, height);
           final rgba = await image.toByteData(

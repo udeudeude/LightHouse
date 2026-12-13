@@ -23,6 +23,7 @@ class BoardPainter extends CustomPainter {
     this.squareChaseSeed = 0,
     this.roundTriangleTips = true,
     this.checkerUnderlays = false,
+    this.referenceLabelFontFamily,
   });
 
   final BoardState state;
@@ -37,6 +38,9 @@ class BoardPainter extends CustomPainter {
   final int squareChaseSeed;
   final bool roundTriangleTips;
   final bool checkerUnderlays;
+  // Null in all production call sites. Test references supply the real
+  // application font instead of FlutterTest's artificial solid glyphs.
+  final String? referenceLabelFontFamily;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -515,7 +519,11 @@ class BoardPainter extends CustomPainter {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: Colors.white54, fontSize: fontSize),
+        style: TextStyle(
+          color: Colors.white54,
+          fontSize: fontSize,
+          fontFamily: referenceLabelFontFamily,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -1035,6 +1043,7 @@ class BoardPainter extends CustomPainter {
       oldDelegate.burstProgress != burstProgress ||
       oldDelegate.roundTriangleTips != roundTriangleTips ||
       oldDelegate.checkerUnderlays != checkerUnderlays ||
+      oldDelegate.referenceLabelFontFamily != referenceLabelFontFamily ||
       oldDelegate.triangleBouncePhase != triangleBouncePhase ||
       oldDelegate.squareChasePhase != squareChasePhase;
 }
