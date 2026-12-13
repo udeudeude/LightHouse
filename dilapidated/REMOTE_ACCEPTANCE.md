@@ -1,0 +1,21 @@
+# M07 Remote acceptance: cross-edition transport and authority
+
+**Status December 13, 2026: original List 1 item 8 remains OPEN; software count 8/10.** Modern Lighthouse is the authoritative Dart reference; Abandoned Lighthouse remains deliberately reduced.
+
+## Transport decision
+
+Modern \`RemoteSession\` (lib/application/remote_session.dart) prefers its WebRTC data channel if connected, falling back to an AES-GCM encrypted MQTT-over-WebSocket relay. Dilapidated uses only the same encrypted MQTT relay topic and packet layout, never plaintext fallback. Mixed modern/Dilapidated peers **must remain on relay**: Dilapidated neither answers WebRTC offers nor advertises a data channel. Modern's direct handshake is opportunistic and an unanswered offer must not suspend relay. Historical iPad 2/iOS 9.3.5 cannot be promised WebRTC; iOS 12 WebRTC support and older Safari's Web Crypto must be established on device, not inferred from desktop WebKit. We will **not** backport direct-peer connection to Dilapidated as a List 1 requirement. A successful relay is the supported cross-edition path.
+
+## Source-shaped application contract
+
+Pairing: six-character normalized code; PBKDF2 HMAC-SHA-256, 100,000 iterations, fixed v1 salt, 384 output bits; first 12 bytes form room ID and last 32 bytes the AES-GCM key. Publish to \`lighthouse/remote/v1/<room>\` on \`wss://broker.emqx.io:8084/mqtt\` using MQTT 3.1.1; encrypted wire consists of 12-byte nonce, then 16-byte authentication tag, then ciphertext. Envelope: \`sender\`, increasing \`sequence\`, \`kind\`, \`payload\`. After opposite-role presence/join, Table Display sends \`seed\` with board \`state\`, physical dimensions, selection and \`control\`. A Controller proposes edits with \`proposal\`; the Display applies and sends \`state\`. \`runtimeProposal\` and \`runtime\` are transient toy frames, not saved board changes. \`controlCommand\` and \`controlState\` carry Display locks, visibility and Ripples. Modern \`setRole\` can negotiate a different authority; Dilapidated intentionally fails closed and requires a new opposite-role pairing rather than inventing an unsafe handoff. Multiple Controllers are unsupported by Dilapidated, and their detection must revoke the session.
+
+## Evidence and missing gates
+
+- Existing deterministic suites: \`scripts/test_dilapidated_remote_wire.cjs\`, \`test_dilapidated_remote_relay.cjs\`, \`test_dilapidated_remote_session.cjs\`, \`test_dilapidated_remote_ui.cjs\`. These cover encrypted protocol, replay fencing, bounded old-Safari work, rollback protections, UI restrictions, and toy fields, but do **not** instantiate the modern app or production broker.
+- PR #248 adds \`scripts/browser-smoke/remote-paired.cjs\`: separate genuine Chromium and WebKit browser contexts run two fully loaded lightweight boards through an actual local MQTT 3.1.1 WebSocket broker. Actual Web Crypto, authoritative seeds, user Canvas edits, acknowledgement order, physical toy frames, forced socket failure/reseed and multiple-controller fail-closed behavior are independently exercised. Their captured images and results are stored in the \`dilapidated-paired-remote-acceptance\` workflow artifact. A passing local broker fixture does not prove production broker reachability.
+- **Not yet accepted:** modern Flutter process paired with Dilapidated in **both role directions**, real live modern session UI state and editing, robust modern Controller receipt of delayed Display acknowledgements, cross-edition role/reconnect and multiple-controller edge cases, all spatial toy projections and masked private fields. Carry out executable modern/Dilapidated pairing and inspect both browser captures before calling M07 complete.
+
+## Independent physical H03 (UNTESTED)
+
+On an **iPad 2 with iOS 9.3.5** and **iPad mini 2 with iOS 12**, separately record browser version, date, pairing role, both app revisions, Web Crypto capabilities, initial seed, edit/re-acknowledgement, socket loss/reconnect, two Controllers, role changes, private Master rule visibility, spatial toy projection, sustained latency and WebRTC/relay transport actually selected. A negative Web Crypto capability result is a real compatibility limitation; never silently relax encryption. Hardware evidence does not block honest completion of an independently verified software boundary.
