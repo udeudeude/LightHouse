@@ -18,64 +18,64 @@ void main() {
   test(
     'modern source renders every visible underlay at matched scales',
     () async {
-    const width = 414;
-    const height = 896;
-    const size = ui.Size(width.toDouble(), height.toDouble());
-    final underlays = BoardUnderlay.values.where((value) => value.isVisible);
-    expect(underlays, hasLength(22));
-    final save = Platform.environment['RUN_MODERN_UNDERLAY_ATLAS'] == '1';
-    final output = Directory('modern-underlay-atlas');
-    if (save) output.createSync(recursive: true);
-    final metadata = <Map<String, Object>>[];
+      const width = 414;
+      const height = 896;
+      const size = ui.Size(width.toDouble(), height.toDouble());
+      final underlays = BoardUnderlay.values.where((value) => value.isVisible);
+      expect(underlays, hasLength(22));
+      final save = Platform.environment['RUN_MODERN_UNDERLAY_ATLAS'] == '1';
+      final output = Directory('modern-underlay-atlas');
+      if (save) output.createSync(recursive: true);
+      final metadata = <Map<String, Object>>[];
 
-    for (final underlay in underlays) {
-      for (final scale in <int>[2, 1]) {
-        final recorder = ui.PictureRecorder();
-        BoardPainter(
-          state: BoardState(underlay: underlay),
-          logicalPixelsPerMm: scale.toDouble(),
-          geometry: PyramidGeometryProfile.prototype2025,
-          checkerUnderlays: false,
-        ).paint(ui.Canvas(recorder), size);
-        final image = await recorder.endRecording().toImage(width, height);
-        final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        expect(rgba, isNotNull, reason: '${underlay.name} at ${scale}px/mm');
-        var bright = 0;
-        // Check actual pixels, not merely successful Canvas commands.
-        for (var y = 0; y < height; y += 5) {
-          for (var x = 0; x < width; x += 5) {
-            final index = (y * width + x) * 4;
-            if (rgba!.getUint8(index) > 24) bright += 1;
+      for (final underlay in underlays) {
+        for (final scale in <int>[2, 1]) {
+          final recorder = ui.PictureRecorder();
+          BoardPainter(
+            state: BoardState(underlay: underlay),
+            logicalPixelsPerMm: scale.toDouble(),
+            geometry: PyramidGeometryProfile.prototype2025,
+            checkerUnderlays: false,
+          ).paint(ui.Canvas(recorder), size);
+          final image = await recorder.endRecording().toImage(width, height);
+          final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          expect(rgba, isNotNull, reason: '${underlay.name} at ${scale}px/mm');
+          var bright = 0;
+          // Check actual pixels, not merely successful Canvas commands.
+          for (var y = 0; y < height; y += 5) {
+            for (var x = 0; x < width; x += 5) {
+              final index = (y * width + x) * 4;
+              if (rgba!.getUint8(index) > 24) bright += 1;
+            }
           }
+          expect(
+            bright,
+            greaterThan(4),
+            reason: 'Empty modern ${underlay.name} painter at ${scale}px/mm',
+          );
+          final filename = '${underlay.name}${scale == 1 ? '-fit' : ''}.png';
+          metadata.add({
+            'underlay': underlay.name,
+            'pixelsPerMm': scale,
+            'file': filename,
+            'sampledBrightPixels': bright,
+            'width': width,
+            'height': height,
+          });
+          if (save) {
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            expect(bytes, isNotNull);
+            final target = File('${output.path}/$filename');
+            target.writeAsBytesSync(bytes!.buffer.asUint8List());
+          }
+          image.dispose();
         }
-        expect(
-          bright,
-          greaterThan(4),
-          reason: 'Empty modern ${underlay.name} painter at ${scale}px/mm',
-        );
-        final filename = '${underlay.name}${scale == 1 ? '-fit' : ''}.png';
-        metadata.add({
-          'underlay': underlay.name,
-          'pixelsPerMm': scale,
-          'file': filename,
-          'sampledBrightPixels': bright,
-          'width': width,
-          'height': height,
-        });
-        if (save) {
-          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          expect(bytes, isNotNull);
-          final target = File('${output.path}/$filename');
-          target.writeAsBytesSync(bytes!.buffer.asUint8List());
-        }
-        image.dispose();
       }
-    }
-    if (save) {
-      final manifest = File('${output.path}/metadata.json');
-      const encoder = JsonEncoder.withIndent('  ');
-      manifest.writeAsStringSync(encoder.convert(metadata));
-    }
+      if (save) {
+        final manifest = File('${output.path}/metadata.json');
+        const encoder = JsonEncoder.withIndent('  ');
+        manifest.writeAsStringSync(encoder.convert(metadata));
+      }
     },
   );
 }
