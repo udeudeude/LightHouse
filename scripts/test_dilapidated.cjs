@@ -1526,6 +1526,12 @@ assert.ok(Math.abs(nested[0].x)<1e-8,'Undo must restore pre-drag position');
 click('redo');
 assert.equal(board().shapes[0].group,board().shapes[1].group,
   'Redo must recreate automatic nesting');
+assert.deepEqual(exported().structures[0].memberIds,['large','small'],
+ 'automatic nests export modern largest-first member order, not element order');
+click('undo');
+assert.equal(exported().structures.length,0,
+ 'Undo of ordered natural nest remains one atomic gesture');
+click('redo');
 collisionScene({secondX:23,firstOutline:false,secondOutline:false});
 const collisionPixels=[];
 const formerTranslate=canvasContext.translate;
@@ -2089,6 +2095,134 @@ assert.deepEqual(board().shapes.map(p=>({x:p.x,y:p.y,angle:p.angle})),
  offsetBefore,'Undo restores imported poses exactly');
 assert.ok(board().shapes.every(p=>p.groupKind==='stack'),
  'Undo restores imported stack type');
+// Source-grounded modern BoardController.snapIntoNearestStructure acceptance.
+// Modern selects exactly ONE nearest upright pyramid within 12 mm, regardless
+// of full/wall illumination; it rejects duplicate sizes across full structures.
+// The old overlap-based commands remain available for legacy arrangements.
+manualFixture([
+ Object.assign(manualPiece('far-large',2),{x:-13}),
+ Object.assign(manualPiece('near-solid-medium',1,false),{x:10}),
+ manualPiece('modern-small',0)
+]);
+const modernNearestBefore=exported();
+click('snapNearestNest');
+let modernNearest=exported();
+assert.equal(modernNearest.structures.length,1,
+ 'source-modern snap should create a single structure');
+assert.equal(modernNearest.structures[0].kind,'nest');
+assert.deepEqual(Array.from(modernNearest.structures[0].memberIds).sort(),
+ ['modern-small','near-solid-medium']);
+assert.equal(modernNearest.elements.find(e=>e.id==='modern-small').position.xMm,
+ modernNearest.elements.find(e=>e.id==='near-solid-medium').position.xMm,
+ 'all selected members align to their nearest target');
+assert.equal(modernNearest.elements.find(e=>e.id==='far-large').position.xMm,
+ modernNearestBefore.elements.find(e=>e.id==='far-large').position.xMm,
+ 'snap does not absorb farther overlapping pieces');
+click('undo');
+assert.deepEqual(exported().elements.map(e=>e.position),
+ modernNearestBefore.elements.map(e=>e.position),
+ 'a source-modern snap can be undone in one step');
+assert.equal(exported().structures.length,0);
+click('redo');
+assert.equal(exported().structures.length,1,'Redo restores modern snap membership');
+manualFixture([
+ Object.assign(manualPiece('out-of-range',2),{x:12.5}),
+ manualPiece('range-small',0)
+]);
+const tooFar=JSON.stringify(exported());
+click('snapNearestNest');
+assert.equal(JSON.stringify(exported()),tooFar,
+ 'source-modern snap refuses a target even slightly past 12 mm');
+manualFixture([
+ Object.assign(manualPiece('same-size-neighbor',0),{x:8}),
+ manualPiece('same-size-current',0)
+]);
+const duplicateBefore=JSON.stringify(exported());
+click('snapNearestStack');
+assert.equal(JSON.stringify(exported()),duplicateBefore,
+ 'duplicate size prevents modern nearest stack without saving Undo');
+manualFixture([
+ Object.assign(manualPiece('joined-large',2,true,'target-id','pyramid','stack'),{x:9}),
+ Object.assign(manualPiece('joined-medium',1,false,'target-id','pyramid','stack'),{x:9}),
+ manualPiece('joining-small',0)
+]);
+click('snapNearestStack');
+const joinedModern=exported();
+assert.equal(joinedModern.structures.length,1);
+assert.equal(joinedModern.structures[0].id,'target-id',
+ 'nearest snap preserves an existing target structure identity');
+assert.equal(joinedModern.structures[0].kind,'stack');
+assert.equal(joinedModern.structures[0].memberIds.length,3);
+assert.ok(joinedModern.elements.every(e=>e.position.xMm===
+ joinedModern.elements[0].position.xMm),
+ 'the complete target structure is aligned rigidly');
+click('undo');
+assert.equal(exported().structures[0].memberIds.length,2,
+ 'Undo restores the target structure before merging');
+manualFixture([
+ Object.assign(manualPiece('flat-candidate',2),{flat:true,x:8}),
+ manualPiece('upright-current',0)
+]);
+const flatCandidateBefore=JSON.stringify(exported());
+click('snapNearestNest');
+assert.equal(JSON.stringify(exported()),flatCandidateBefore,
+ 'a flat candidate may not join a modern snap structure');
+// Modern target structures retain explicit imported member order even when
+// elements appear in a different array order and their poses are offset.
+// This is not cosmetic: BoardController anchors the entire snap to the
+// first memberIds entry, then writes the new combined membership by size.
+const importedAnchor=exported().elements.find(e=>e.id==='upright-current').position;
+const makeOrdered=(id,size,x,angle)=>({
+ id,size,pose:'upright',kind:'pyramid',wedgeFlatFace:'triangle',
+ position:{xMm:importedAnchor.xMm+x,yMm:importedAnchor.yMm},
+ headingDegrees:angle,illumination:'full'
+});
+const orderedBoard={
+ format:'lighthouse-board',version:4,title:'Ordered import',
+ underlay:'none',tableData:{},
+ elements:[
+  makeOrdered('order-large','large',8,45),
+  makeOrdered('order-medium','medium',9,15),
+  makeOrdered('order-small','small',0,0)
+ ],
+ structures:[{id:'ordered-target',kind:'stack',
+   memberIds:['order-medium','order-large']}]
+};
+const orderedText=JSON.stringify(orderedBoard);
+ui.importFile.files=[{name:'ordered-structure.json',size:orderedText.length,
+ contents:orderedText}];
+ui.importFile.onchange();
+advanceToys(500);
+assert.deepEqual(exported().structures[0].memberIds,
+ ['order-medium','order-large'],
+ 'import/export preserves modern explicit member order');
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmouseup({clientX:160,clientY:240});
+click('snapNearestStack');
+const orderedSnapped=exported();
+assert.equal(orderedSnapped.structures.length,1);
+assert.equal(orderedSnapped.structures[0].id,'ordered-target');
+assert.deepEqual(orderedSnapped.structures[0].memberIds,
+ ['order-large','order-medium','order-small'],
+ 'snapped structure membership follows modern descending size order');
+assert.ok(orderedSnapped.elements.every(e=>
+ Math.abs(e.position.xMm-(importedAnchor.xMm+9))<.001 &&
+ Math.abs(e.headingDegrees-15)<.001),
+ 'nearest large candidate uses FIRST serialized medium member as anchor');
+click('undo');
+const orderedUndone=exported();
+assert.deepEqual(orderedUndone.structures[0].memberIds,
+ ['order-medium','order-large'],
+ 'Undo restores previous imported member ordering');
+assert.ok(Math.abs(orderedUndone.elements[2].position.xMm-
+ importedAnchor.xMm)<.001,'Undo restores ungrouped source pose');
+click('redo');
+assert.deepEqual(exported().structures[0].memberIds,
+ ['order-large','order-medium','order-small'],
+ 'Redo restores modern structure membership order');
+
+console.log('Dilapidated Lighthouse: nearest structure source-parity and Undo/Redo passed.');
+
 console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
 
 // Diagnostics retain a bounded window of paint durations and recent failures.

@@ -910,6 +910,49 @@ async function run(name,engine,origin){
        !modernPush.pushLabel.includes('One-finger push: off'))
       throw Error('Modern default transform pushing/Canvas/Undo parity failed: '+
         JSON.stringify(modernPush));
+    // Actual browser acceptance for the modern 12 mm nearest-structure
+    // command. A full small pyramid moves into a wall-only medium target,
+    // changing real Canvas light pixels; Undo restores both state and light.
+    const nearestStructure=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,original=board.exportState(),
+        canvas=document.getElementById('c'),rect=canvas.getBoundingClientRect(),
+        ppm=board.dimensions().pixelsPerMm,
+        cx=canvas.width/(2*ppm),cy=canvas.height/(2*ppm),
+        make=(id,size,dx,illumination)=>({id,size,pose:'upright',
+          position:{xMm:cx+dx,yMm:cy},headingDegrees:0,
+          illumination,kind:'pyramid',wedgeFlatFace:'triangle'});
+      const seed=JSON.parse(JSON.stringify(original));
+      seed.elements=[make('snap-target','medium',10,'wall'),
+        make('snap-source','small',0,'full')];
+      seed.structures=[];seed.underlay='none';seed.tableData={};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const pixelX=Math.round((cx-5)*ppm),pixelY=Math.round(cy*ppm),
+        ctx=canvas.getContext('2d'),light=()=>ctx.getImageData(pixelX,pixelY,1,1).data[0],
+        before=light();
+      canvas.onmousedown({clientX:rect.left+rect.width/2,
+        clientY:rect.top+rect.height/2,shiftKey:false});
+      window.onmouseup({clientX:rect.left+rect.width/2,
+        clientY:rect.top+rect.height/2});
+      document.getElementById('snapNearestNest').click();
+      const snapped=board.exportState(),after=light(),
+        target=snapped.elements.find(e=>e.id==='snap-target'),
+        source=snapped.elements.find(e=>e.id==='snap-source'),
+        aligned=!!source&&!!target&&
+          Math.abs(source.position.xMm-target.position.xMm)<.001 &&
+          snapped.structures.length===1;
+      document.getElementById('undo').click();
+      const undone=board.exportState(),restoredLight=light(),
+        ungrouped=undone.structures.length===0 &&
+          Math.abs(undone.elements.find(e=>e.id==='snap-source').position.xMm-cx)<.001;
+      const restored=board.applyProposal(original,'seed');
+      return {seeded:true,aligned,ungrouped,restored,before,after,restoredLight};
+    });
+    if(!nearestStructure.seeded||!nearestStructure.aligned||
+       !nearestStructure.ungrouped||!nearestStructure.restored||
+       nearestStructure.before<150||nearestStructure.after>30||
+       nearestStructure.restoredLight<150)
+      throw Error('Modern nearest-snap Canvas/Undo parity failed: '+
+        JSON.stringify(nearestStructure));
     // Real Canvas pixel verification in both Chromium and Safari WebKit:
     // a hollow upright piece must reveal prior illumination through its
     // center, rather than blacking out a previously painted solid pyramid.
@@ -2212,13 +2255,18 @@ async function run(name,engine,origin){
       const unchanged=JSON.stringify(board.exportState())===seededState;
       board.setRemotePaired(false);
       Date.now=realNow;
-      board.applyProposal(previous,'seed');
-      return {seeded:true,visibleRipple:visibleRipple>35,
+      const restoreApplied=board.applyProposal(previous,'seed');
+      const afterRestore=board.exportState();
+      const restoreDiff=Object.keys(previous).filter(key=>
+        JSON.stringify(previous[key])!==JSON.stringify(afterRestore[key]))
+        .map(key=>({key,before:JSON.stringify(previous[key]).slice(0,500),
+          after:JSON.stringify(afterRestore[key]).slice(0,500)}));
+      return {seeded:true,restoreApplied,restoreDiff,visibleRipple:visibleRipple>35,
         hiddenRipple:hiddenRipple<12,shownRipple:shownRipple>35,
         visibleRing:visibleRing>25,hiddenRing:hiddenRing<12,
         updatedHiddenRing:updatedHiddenRing<12,shownRing:shownRing>25,
         savedBoardUntouched:unchanged,
-        restored:JSON.stringify(board.exportState())===JSON.stringify(previous)};
+        restored:JSON.stringify(afterRestore)===JSON.stringify(previous)};
     });
     if(Object.values(concealedMarkers).some(value=>!value))
       throw Error('Chromium/WebKit Remote hidden-piece pixel privacy: '+
