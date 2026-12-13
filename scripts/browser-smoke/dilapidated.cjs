@@ -4563,6 +4563,27 @@ async function run(name,engine,origin){
       throw Error('Real Chromium/WebKit underlay catalog is missing visible pixels: '+
         JSON.stringify(underlayCatalogPixels));
     result.underlayCatalogPixels=underlayCatalogPixels.counts;
+    // Preserve genuine Canvas screenshots of the entire modern catalog.
+    // Artifact images can be reviewed against source Flutter references;
+    // passing pixel checks alone never establishes qualitative equivalence.
+    const atlasDirectory=path.join(process.cwd(),'dilapidated-underlay-atlas',name);
+    fs.mkdirSync(atlasDirectory,{recursive:true});
+    for(const underlay of Object.keys(underlayCatalogPixels.counts)){
+      const accepted=await page.evaluate(underlay=>{
+        const input=document.getElementById('ppm');
+        input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        return window.DilapidatedRemoteBoard.applyProposal({
+          format:'lighthouse-board',version:4,title:'Underlay visual atlas',
+          underlay,tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
+      },underlay);
+      if(!accepted)throw Error('Cannot stage visual atlas underlay '+underlay);
+      const imagePath=path.join(atlasDirectory,underlay+'.png');
+      await page.locator('#c').screenshot({path:imagePath,scale:'css'});
+      if(fs.statSync(imagePath).size<250)
+        throw Error('Empty screenshot for '+underlay);
+    }
+    result.visualAtlasCount=Object.keys(underlayCatalogPixels.counts).length;
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
