@@ -15,7 +15,9 @@ import 'package:lighthouse/ui/board_painter.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('modern source renders every visible underlay at matched scales', () async {
+  test(
+    'modern source renders every visible underlay at matched scales',
+    () async {
     const width = 414;
     const height = 896;
     const size = ui.Size(width.toDouble(), height.toDouble());
@@ -46,8 +48,11 @@ void main() {
             if (rgba!.getUint8(index) > 24) bright += 1;
           }
         }
-        expect(bright, greaterThan(4),
-            reason: 'Empty modern ${underlay.name} painter at ${scale}px/mm');
+        expect(
+          bright,
+          greaterThan(4),
+          reason: 'Empty modern ${underlay.name} painter at ${scale}px/mm',
+        );
         final filename = '${underlay.name}${scale == 1 ? '-fit' : ''}.png';
         metadata.add({
           'underlay': underlay.name,
@@ -60,15 +65,17 @@ void main() {
         if (save) {
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           expect(bytes, isNotNull);
-          File('${output.path}/$filename')
-              .writeAsBytesSync(bytes!.buffer.asUint8List());
+          final target = File('${output.path}/$filename');
+          target.writeAsBytesSync(bytes!.buffer.asUint8List());
         }
         image.dispose();
       }
     }
     if (save) {
-      File('${output.path}/metadata.json')
-          .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(metadata));
+      final manifest = File('${output.path}/metadata.json');
+      const encoder = JsonEncoder.withIndent('  ');
+      manifest.writeAsStringSync(encoder.convert(metadata));
     }
-  });
+    },
+  );
 }
