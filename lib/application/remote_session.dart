@@ -90,6 +90,28 @@ enum RemoteConnectionPhase {
   failed,
 }
 
+/// Bounded anti-replay window for authenticated relay envelopes.
+///
+/// Rejects old, duplicated, reordered, or ill-formed sequence numbers
+/// independently for each authenticated sender. A new sender may start at 1
+/// after reconnect, but the same session's existing sender may never rewind.
+class RemoteRelaySequenceWindow {
+  final Map<String, int> _lastBySender = <String, int>{};
+  static const int maximumSenders = 64;
+
+  bool accept(String sender, Object? sequence) {
+    if (sender.isEmpty || sender.length > 128) return false;
+    if (sequence is! int || sequence < 1) return false;
+    final previous = _lastBySender[sender];
+    if (previous != null && sequence <= previous) return false;
+    if (previous == null && _lastBySender.length >= maximumSenders) {
+      return false;
+    }
+    _lastBySender[sender] = sequence;
+    return true;
+  }
+}
+
 class RemoteSession extends ChangeNotifier {
   RemoteSession._({
     required this.roomId,
@@ -202,6 +224,16 @@ class RemoteSession extends ChangeNotifier {
   bool _closed = false;
   int _signalSequence = 0;
   Future<void>? _relayConnectFuture;
+  Future<void> _relayReceiveQueue = Future<void>.value();
+  Future<void> _relaySendQueue = Future<void>.value();
+  int _relayGeneration = 0;
+  bool _hasRelaySubscription = false;
+  int _relayReconnectEpoch = 0;
+
+  /// Increases only after an actual broker-confirmed relay resubscription.
+  int get relayReconnectEpoch => _relayReconnectEpoch;
+  final RemoteRelaySequenceWindow _relaySequenceWindow =
+      RemoteRelaySequenceWindow();
   Timer? _pairingAnnouncementTimer;
   final Set<String> _knownControllerIds = <String>{};
   String? _directPeerId;
@@ -268,7 +300,11 @@ class RemoteSession extends ChangeNotifier {
         .withClientIdentifier('lh-${_clientId.substring(0, 9)}')
         .startClean()
         .withWillQos(MqttQos.atMostOnce);
+    // mqtt_client does NOT invoke onDisconnected when autoReconnect is on.
+    // Revoke controller authority before the first reconnect attempt,
+    // otherwise queued edits can become ghosts on a fresh relay socket.
     client.onDisconnected = _handleMqttDisconnected;
+    client.onAutoReconnect = _handleMqttDisconnected;
     client.onAutoReconnected = () {
       if (_closed) return;
       phase = peerSeen
@@ -282,6 +318,13 @@ class RemoteSession extends ChangeNotifier {
     };
     client.onSubscribed = (topic) {
       if (_closed || topic != _topic) return;
+      if (_hasRelaySubscription) {
+        // A successful SUBACK, not just an open socket, is the point at which
+        // the board can safely request/retransmit an authoritative seed.
+        _relayReconnectEpoch += 1;
+        notifyListeners();
+      }
+      _hasRelaySubscription = true;
       if (!peerSeen) {
         _startPairingAnnouncements();
       }
@@ -316,7 +359,18 @@ class RemoteSession extends ChangeNotifier {
           final payload = MqttPublishPayload.bytesToStringAsString(
             message.payload.message,
           );
-          unawaited(_handleEncryptedSignal(payload));
+          // MQTT preserves delivery order, but each AES-GCM decryption is
+          // asynchronous. Serialize authenticated dispatch so a slow earlier
+          // packet cannot arrive after an acknowledged newer board edit.
+          final generation = _relayGeneration;
+          _relayReceiveQueue = _relayReceiveQueue
+              .then((_) async {
+                if (_closed || generation != _relayGeneration) return;
+                await _handleEncryptedSignal(payload, generation);
+              })
+              .catchError((Object error, StackTrace stack) {
+                debugPrint('Remote relay packet rejected: $error');
+              });
         }
       });
     }
@@ -358,7 +412,17 @@ class RemoteSession extends ChangeNotifier {
   void _handleMqttDisconnected() {
     _stopPairingAnnouncements();
     if (_closed) return;
+    // Invalidate pending decryptions and dispatches from the retired socket.
+    // A new relay epoch must never wait behind an old suspended decrypt.
+    _relayGeneration++;
+    _relayReceiveQueue = Future<void>.value();
+    _relaySendQueue = Future<void>.value();
     if (!directConnected) {
+      // A socket's disconnected status is not evidence that its old Display
+      // still owns this Controller. Revoke authority before reconnecting;
+      // the next opposite-role handshake must provide a new Display seed.
+      peerSeen = false;
+      _knownControllerIds.clear();
       phase = RemoteConnectionPhase.disconnected;
     }
     notifyListeners();
@@ -451,14 +515,16 @@ class RemoteSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _handleEncryptedSignal(String encoded) async {
-    if (_closed) return;
+  Future<void> _handleEncryptedSignal(String encoded, int generation) async {
+    if (_closed || generation != _relayGeneration) return;
     final envelope = await _decryptMap(encoded);
+    if (_closed || generation != _relayGeneration) return;
     if (envelope == null || envelope['sender'] == _clientId) return;
     final sender = envelope['sender'];
     final kind = envelope['kind'];
     final rawPayload = envelope['payload'];
     if (sender is! String || kind is! String || rawPayload is! Map) return;
+    if (!_relaySequenceWindow.accept(sender, envelope['sequence'])) return;
     final payload = rawPayload.cast<String, Object?>();
     if (kind == 'presence' || kind == 'join') {
       final roleName = payload['role'];
@@ -506,6 +572,12 @@ class RemoteSession extends ChangeNotifier {
         await _enterMultipleControllerMode(announce: false);
       case 'bye':
         if (_knownControllerIds.remove(sender)) notifyListeners();
+        if (role == RemoteRole.controller && !directConnected) {
+          peerSeen = false;
+          phase = RemoteConnectionPhase.waiting;
+          _startPairingAnnouncements();
+          notifyListeners();
+        }
       case 'app':
         _deliverAppPayload(payload, senderId: sender);
     }
@@ -685,9 +757,13 @@ class RemoteSession extends ChangeNotifier {
       if (senderId != null && kind == 'hello') {
         unawaited(_rememberRelayPeer(senderId, appPayload));
       }
-      if (senderId != null &&
-          kind == 'disconnect' &&
-          _knownControllerIds.remove(senderId)) {
+      if (senderId != null && kind == 'disconnect') {
+        _knownControllerIds.remove(senderId);
+        if (role == RemoteRole.controller && !directConnected) {
+          peerSeen = false;
+          phase = RemoteConnectionPhase.waiting;
+          _startPairingAnnouncements();
+        }
         notifyListeners();
       }
       _messages.add(RemoteAppMessage(kind, appPayload, senderId: senderId));
@@ -716,6 +792,15 @@ class RemoteSession extends ChangeNotifier {
   }
 
   Future<void> _sendRelayTransport(RemoteTransportMessage message) async {
+    // Source UI checks can race an asynchronous disconnect. The transport is
+    // the final authority fence for all in-flight Controller edit messages.
+    if (role == RemoteRole.controller &&
+        !peerSeen &&
+        (message.kind == 'proposal' ||
+            message.kind == 'runtimeProposal' ||
+            message.kind == 'controlCommand')) {
+      return;
+    }
     if (!_mqttConnected) {
       throw StateError('Relay transport is unavailable.');
     }
@@ -737,22 +822,40 @@ class RemoteSession extends ChangeNotifier {
 
   Future<void> _publishSignal(String kind, Map<String, Object?> payload) async {
     final client = _mqtt;
+    final generation = _relayGeneration;
     if (_closed ||
         client == null ||
         client.connectionStatus?.state != MqttConnectionState.connected) {
       return;
     }
-    final envelope = <String, Object?>{
-      'sender': _clientId,
-      'sequence': ++_signalSequence,
-      'kind': kind,
-      'payload': payload,
-    };
-    final encoded = await _encryptMap(envelope);
-    final builder = MqttClientPayloadBuilder()..addString(encoded);
-    final bytes = builder.payload;
-    if (bytes == null) return;
-    client.publishMessage(_topic, MqttQos.atMostOnce, bytes);
+    // A later proposal must never overtake an earlier one just because its
+    // encryption finished first. The new socket gets an independent queue.
+    final publish = _relaySendQueue.then((_) async {
+      if (_closed || generation != _relayGeneration || client != _mqtt) {
+        return;
+      }
+      final envelope = <String, Object?>{
+        'sender': _clientId,
+        'sequence': ++_signalSequence,
+        'kind': kind,
+        'payload': payload,
+      };
+      final encoded = await _encryptMap(envelope);
+      if (_closed || generation != _relayGeneration || client != _mqtt) {
+        return;
+      }
+      if (client.connectionStatus?.state != MqttConnectionState.connected) {
+        return;
+      }
+      final builder = MqttClientPayloadBuilder()..addString(encoded);
+      final bytes = builder.payload;
+      if (bytes == null) return;
+      client.publishMessage(_topic, MqttQos.atMostOnce, bytes);
+    });
+    _relaySendQueue = publish.catchError((Object error, StackTrace stack) {
+      debugPrint('Remote relay send failed: $error');
+    });
+    await _relaySendQueue;
   }
 
   Future<String> _encryptMap(Map<String, Object?> value) async {
@@ -838,6 +941,7 @@ class RemoteSession extends ChangeNotifier {
       // Best-effort notification.
     }
     _closed = true;
+    _relayGeneration++;
     _stopPairingAnnouncements();
     phase = RemoteConnectionPhase.disconnected;
     peerSeen = false;

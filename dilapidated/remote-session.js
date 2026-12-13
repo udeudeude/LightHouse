@@ -171,10 +171,10 @@
      emit('paired');
      sendApp('hello',{role:role});
     }
-    // Reply to the first join only; otherwise two peers could endlessly
-    // exchange presence/join announcements after pairing.
-    if(kind==='join'&&role==='display'&&newlyPaired)
-     sendSignal('presence',{role:role});
+    // Reply once when either peer first discovers the other. A late Display
+    // otherwise misses the Controller's original join and never pairs.
+    // Subsequent presence packets must not cause an announcement loop.
+    if(newlyPaired)sendSignal('presence',{role:role});
    }else if(kind==='app'){
     var app=payload;
     if(typeof app.kind!=='string'||!app.payload||
