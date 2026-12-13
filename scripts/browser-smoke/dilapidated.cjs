@@ -2178,13 +2178,22 @@ async function run(name,engine,origin){
           scratch.width=image.naturalWidth;scratch.height=image.naturalHeight;
           const ctx=scratch.getContext('2d');
           ctx.drawImage(image,0,0);
-          const p=ctx.getImageData(Math.floor(scratch.width/2),
-            Math.floor(scratch.height/2),1,1).data;
-          return {width:scratch.width,height:scratch.height,
-            red:p[0],green:p[1],blue:p[2],alpha:p[3]};
+          // Test nine inset points, not only the center. A sticky Safari
+          // menu footer can obscure the bottom of a reference while its
+          // center remains white (observed in an earlier WebKit capture).
+          const offsets=[.15,.5,.85],bad=[];
+          for(const fy of offsets)for(const fx of offsets){
+            const x=Math.min(scratch.width-1,Math.floor(scratch.width*fx));
+            const y=Math.min(scratch.height-1,Math.floor(scratch.height*fy));
+            const p=ctx.getImageData(x,y,1,1).data;
+            if(p[0]<245||p[1]<245||p[2]<245||p[3]!==255)
+              bad.push({x,y,rgba:Array.from(p)});
+          }
+          return {width:scratch.width,height:scratch.height,bad};
         },png.toString('base64'));
-        if(pixels.red<245||pixels.green<245||pixels.blue<245||pixels.alpha!==255)
-          throw Error(label+': '+id+' is not visibly white: '+JSON.stringify(pixels));
+        if(pixels.bad.length)
+          throw Error(label+': '+id+' is partly obscured or not white: '+
+            JSON.stringify(pixels));
       }
       return scale;
     }
