@@ -4,18 +4,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/ui/ripple_overlay.dart';
 
 void main() {
-  test('Controller awaits a fresh Display seed after losing relay authority', () {
-    final source = File('lib/ui/board_screen.dart').readAsStringSync();
+  test(
+    'Controller awaits a fresh Display seed after losing relay authority',
+    () {
+      final source = File('lib/ui/board_screen.dart').readAsStringSync();
 
-    expect(source, contains('final peerJustLost = !session.peerSeen'));
-    expect(source, contains('if (peerJustLost && session.role'));
-    expect(source, contains('_remotePendingState = null;'));
-    expect(source, contains('_controller.cancelTransform();'));
-    expect(source, contains('bool get _remoteControllerInputBlocked'));
-    expect(source, contains('ignoring: _remoteDisplayInputBlocked ||'));
-    expect(source, contains('ignoring: _remoteDisplayMode ||'));
-    expect(source, contains('if (!_remoteSeedReceived || !session.peerSeen) return;'));
-  });
+      expect(source, contains('final peerJustLost = !session.peerSeen'));
+      expect(source, contains('if (peerJustLost && session.role'));
+      expect(source, contains('_remotePendingState = null;'));
+      expect(source, contains('_controller.cancelTransform();'));
+      expect(source, contains('bool get _remoteControllerInputBlocked'));
+      expect(source, contains('ignoring: _remoteDisplayInputBlocked ||'));
+      expect(source, contains('ignoring: _remoteDisplayMode ||'));
+      expect(
+        source,
+        contains('if (!_remoteSeedReceived || !session.peerSeen) return;'),
+      );
+    },
+  );
 
   test('Remote proposal acknowledgements are processed serially', () {
     final source = File('lib/ui/board_screen.dart').readAsStringSync();
