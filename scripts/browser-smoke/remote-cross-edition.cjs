@@ -1,0 +1,188 @@
+// Actual modern Flutter web app paired with an independently loaded ES5 board.
+// The broker is local and MQTT 3.1.1; encryption is the real product Web Crypto
+// and Dart AES-GCM, not a mocked Remote API. No historical-iPad claim.
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const crypto=require('node:crypto');
+const {WebSocketServer}=require('ws');
+const {chromium,webkit}=require('playwright');
+const root=path.resolve(process.argv[2]||'build/web');
+const code='ABC234',salt='LightHouse Remote pairing code v1';
+const derived=crypto.pbkdf2Sync(code,salt,100000,48,'sha256');
+const room=derived.subarray(0,12).toString('base64url');
+const key=derived.subarray(16,48).toString('base64url');
+const topic='lighthouse/remote/v1/'+room;
+const tests=[];
+function variable(n){const a=[];do{let v=n%128;n=Math.floor(n/128);a.push(v|(n?128:0));}while(n);return Buffer.from(a);}
+function packet(type,body){return Buffer.concat([Buffer.from([type]),variable(body.length),body]);}
+function unseal(encoded){
+ const bytes=Buffer.from(encoded,'base64url');
+ const dec=crypto.createDecipheriv('aes-256-gcm',derived.subarray(16,48),bytes.subarray(0,12));
+ dec.setAuthTag(bytes.subarray(12,28));
+ return JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]).toString('utf8'));
+}
+function broker(){
+ const wss=new WebSocketServer({host:'127.0.0.1',port:0,path:'/mqtt'});
+ const clients=new Set(),record=[];
+ let nextId=0;
+ wss.on('connection',socket=>{
+  const client={socket,id:++nextId,topics:new Set()};clients.add(client);
+  socket.on('close',()=>clients.delete(client));
+  socket.on('message',(raw,binary)=>{
+   if(!binary)return;
+   const data=Buffer.from(raw);let at=0;
+   while(at<data.length){
+    const header=data[at++];let size=0,weight=1,digit;
+    do{digit=data[at++];size+=(digit&127)*weight;weight*=128;}while(digit&128);
+    const body=data.subarray(at,at+size);at+=size;
+    const type=header>>4;
+    if(type===1)socket.send(Buffer.from([0x20,2,0,0]));
+    else if(type===8){
+     const nameSize=body.readUInt16BE(2),name=body.subarray(4,4+nameSize).toString();
+     client.topics.add(name);
+     socket.send(Buffer.from([0x90,3,body[0],body[1],1]));
+    }else if(type===3){
+     const nameSize=body.readUInt16BE(0),name=body.subarray(2,2+nameSize).toString();
+     const encoded=body.subarray(2+nameSize).toString('utf8');
+     if(name!==topic)throw Error('Unexpected MQTT room');
+     const plaintext=unseal(encoded);
+     record.push({from:client.id,kind:plaintext.kind,
+      appKind:plaintext.kind==='app'?plaintext.payload.kind:null,
+      role:plaintext.payload.role||plaintext.payload.payload?.role||null,
+      stateElements:plaintext.payload.payload?.state?.elements?.length??null,
+      stateTitle:plaintext.payload.payload?.state?.title??null,
+      seq:plaintext.sequence});
+     const outgoing=packet(0x30,body);
+     for(const peer of clients)if(peer.topics.has(name)&&peer.socket.readyState===1)
+      peer.socket.send(outgoing);
+    }else if(type===12)socket.send(Buffer.from([0xd0,0]));
+   }
+  });
+ });
+ return {wss,clients,record};
+}
+function server(){
+ return http.createServer((req,res)=>{
+  let name;
+  try{name=decodeURIComponent((req.url||'').split('?')[0]);}catch(e){res.writeHead(400).end();return;}
+  if(!/^\\/(LightHouse\\/)?[A-Za-z0-9_./-]*$/.test(name)||name.includes('..')){
+   res.writeHead(404).end();return;
+  }
+  const rel=name.startsWith('/LightHouse/')?name.slice(12):'dilapidated/'+name.slice(1);
+  const filename=path.join(root,rel||'index.html');
+  fs.readFile(filename,(error,data)=>{
+   if(error){res.writeHead(404).end();return;}
+   const ext=path.extname(filename);
+   const mime={'.html':'text/html','.js':'application/javascript','.json':'application/json',
+    '.wasm':'application/wasm','.png':'image/png','.svg':'image/svg+xml',
+    '.css':'text/css','.ttf':'font/ttf','.otf':'font/otf','.woff':'font/woff',
+    '.woff2':'font/woff2','.ico':'image/x-icon'}[ext]||'application/octet-stream';
+   res.writeHead(200,{'Content-Type':mime,'Cache-Control':'no-store'});res.end(data);
+  });
+ });
+}
+async function waitUntil(fn,ms=30000){
+ const end=Date.now()+ms;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,180));}
+ throw Error('Timed out waiting for real encrypted modern/legacy packet exchange');
+}
+async function run(name,engine,modernRole,origin,relay){
+ const result={browser:name,modernRole,status:'running',checks:[],record:[],screenshots:[]};
+ let browser,modernContext,oldContext;
+ const start=relay.record.length;
+ try{
+  browser=await engine.launch({headless:true});
+  modernContext=await browser.newContext({viewport:{width:540,height:980}});
+  oldContext=await browser.newContext({viewport:{width:414,height:896}});
+  const inject=port=>{
+   const Base=window.WebSocket;
+   function Redirect(url,protocols){
+    return new Base(String(url)==='wss://broker.emqx.io:8084/mqtt'?
+      'ws://127.0.0.1:'+port+'/mqtt':url,protocols);
+   }
+   Redirect.prototype=Base.prototype;
+   ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(k=>Redirect[k]=Base[k]);
+   window.WebSocket=Redirect;
+  };
+  for(const ctx of [modernContext,oldContext])await ctx.addInitScript(inject,relay.wss.address().port);
+  await modernContext.addInitScript(()=>{
+   localStorage.setItem('flutter.lighthouse-manual-logical-pixels-per-mm','4.8');
+   localStorage.setItem('lighthouse-manual-logical-pixels-per-mm','4.8');
+  });
+  const modern=await modernContext.newPage();
+  const old=await oldContext.newPage();
+  const modernUrl=origin+'/LightHouse/index.html#lhRoom='+room+'&lhKey='+key+'&lhRole='+modernRole;
+  const oldRole=modernRole==='controller'?'display':'controller';
+  await Promise.all([modern.goto(modernUrl),old.goto(origin+'/board.html')]);
+  if(oldRole==='display'){
+   await old.evaluate(()=>{
+    window.DilapidatedRemoteBoard.applyProposal({
+     format:'lighthouse-board',version:4,title:'Cross edition authority',
+     underlay:'none',elements:[{id:'cross-piece',kind:'pyramid',size:'large',
+      pose:'upright',headingDegrees:0,illumination:'wall',
+      position:{xMm:22,yMm:28}}],structures:[]
+    },'seed');
+   });
+  }
+  await old.evaluate(({oldRole,code})=>{
+   document.getElementById('remoteRole').value=oldRole;
+   document.getElementById('remoteCode').value=code;
+   document.getElementById('remoteConnect').click();
+  },{oldRole,code});
+  const packets=()=>relay.record.slice(start);
+  await waitUntil(()=>packets().some(p=>p.kind==='presence'&&p.role==='controller')&&
+    packets().some(p=>p.kind==='presence'&&p.role==='display'),35000);
+  result.checks.push('Real Dart/ES5 encrypted MQTT handshake in opposite roles');
+  await waitUntil(()=>packets().some(p=>p.appKind==='seed')&&
+    packets().some(p=>p.appKind==='hello'),35000);
+  result.checks.push('Authoritative Display seed and opposite-role application hello');
+  if(oldRole==='controller'){
+   await old.waitForFunction(()=>window.DilapidatedRemoteUI.active(),null,{timeout:20000});
+   const before=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   await old.locator('#menu').click();
+   await old.locator('#add').click();
+   await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,before,{timeout:15000});
+   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>before)&&
+    packets().some(p=>p.appKind==='state'&&p.stateElements>before),25000);
+   result.checks.push('Real legacy Controller Add edit, modern Flutter Display authoritative state acknowledgement');
+  }else{
+   await old.waitForFunction(()=>window.DilapidatedRemoteUI.active(),null,{timeout:20000});
+   if((await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().title))!=='Cross edition authority')
+    throw Error('Legacy Display source board altered while awaiting modern Controller');
+   result.checks.push('Modern Flutter Controller joins seeded legacy Display without changing authority');
+  }
+  fs.mkdirSync('remote-cross-edition-atlas',{recursive:true});
+  await modern.screenshot({path:'remote-cross-edition-atlas/'+name+'-modern-'+modernRole+'.png',fullPage:true});
+  await old.screenshot({path:'remote-cross-edition-atlas/'+name+'-legacy-'+oldRole+'.png',fullPage:true});
+  result.screenshots.push(name+'-modern-'+modernRole+'.png',name+'-legacy-'+oldRole+'.png');
+  result.status='passed';
+ }catch(error){
+  result.status='failed';result.error=String(error.stack||error);
+ }finally{
+  result.record=relay.record.slice(start).map(x=>x);
+  await oldContext?.close().catch(()=>{});
+  await modernContext?.close().catch(()=>{});
+  await browser?.close().catch(()=>{});
+ }
+ return result;
+}
+(async()=>{
+ const relay=broker(),site=server();
+ const brokerPort=await new Promise(resolve=>relay.wss.on('listening',()=>resolve(relay.wss.address().port)));
+ const sitePort=await new Promise(resolve=>site.listen(0,'127.0.0.1',()=>resolve(site.address().port)));
+ const origin='http://127.0.0.1:'+sitePort;
+ try{
+  for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+   for(const role of ['display','controller']){
+    const result=await run(name,engine,role,origin,relay);
+    tests.push(result);
+    console.log(name+'/'+role+': '+result.status+'; '+result.checks.join('; ')+(result.error?'\n'+result.error:''));
+   }
+  }
+ }finally{
+  for(const client of relay.clients)client.socket.terminate();
+  await new Promise(resolve=>relay.wss.close(resolve));
+  await new Promise(resolve=>site.close(resolve));
+ }
+ fs.writeFileSync('remote-cross-edition-results.json',JSON.stringify(tests,null,2));
+ if(tests.some(x=>x.status!=='passed'))process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1;});
