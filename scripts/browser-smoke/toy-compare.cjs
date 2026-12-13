@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
 const source=path.resolve('modern-toy-atlas');
 const live=path.resolve('dilapidated-toy-atlas');
 const fixtures=JSON.parse(fs.readFileSync(path.join(source,'manifest.json'),'utf8'));
-if(fixtures.length!==11)throw Error('Expected eleven source-generated toy scenes');
+if(fixtures.length!==16)throw Error('Expected sixteen source-generated toy scenes');
 const results=[];
 async function main(){
   const browser=await chromium.launch({headless:true});
@@ -88,12 +88,12 @@ async function main(){
     row.meanChannelError>4.5);
   fs.writeFileSync('modern-toy-comparison.json',
     JSON.stringify({count:results.length,results,unacceptable},null,2)+'\n');
-  if(results.length!==22||unacceptable.length)
+  if(results.length!==32||unacceptable.length)
     throw Error('Real modern-to-historical toy raster mismatch: '+
       unacceptable.map(row=>row.engine+' '+row.toy+
         ' coverage '+row.sourceCoverage.toFixed(2)+' / '+
         row.browserCoverage.toFixed(2)+
         ' intensity '+row.intensityRatio.toFixed(2)).join('; '));
-  console.log('22 genuine modern painter / real Chromium-WebKit toy scene comparisons passed.');
+  console.log('32 genuine modern painter / real Chromium-WebKit toy scene comparisons passed.');
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});
