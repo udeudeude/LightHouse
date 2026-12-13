@@ -4513,6 +4513,56 @@ async function run(name,engine,origin){
        rectGridPixels.infiniteCenter<rectGridPixels.infiniteNeighbor+12)
       throw Error('Real Canvas grid boundaries/shading differ from modern geometry: '+
         JSON.stringify(rectGridPixels));
+    // Complete modern BoardUnderlay catalog: actual Canvas readback for
+    // every supported illustration or lattice, not just labels/command mocks.
+    // Leave qualitative side-by-side judgment open until an atlas is reviewed.
+    const underlayCatalogPixels=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+      const input=document.getElementById('ppm'),savedPpm=input.value;
+      const names=[
+        'grid3x3','grid3x4','grid4x4','grid5x5','grid5x6',
+        'martianChessHalf','martianChess2','chess8x8','infiniteSquare',
+        'infiniteHex','volcano','wheel','launchpad23','twinWin',
+        'looneyLudo1','looneyLudo4','lunarInvaders1','lunarInvaders2',
+        'petalBattle','sandships','martianBackgammon','worldWar5'];
+      const counts={},seed=name=>board.applyProposal({
+        format:'lighthouse-board',version:4,title:'Underlay catalog pixel audit',
+        underlay:name,tableData:{checkerUnderlays:false},
+        elements:[],structures:[]},'seed');
+      const illumination=()=>{
+        const w=canvas.width,h=canvas.height;
+        const pixels=ctx.getImageData(0,0,w,h).data;
+        let lit=0;
+        for(let y=Math.floor(h*.25);y<Math.ceil(h*.75);y+=2)
+          for(let x=Math.floor(w*.10);x<Math.ceil(w*.90);x+=2)
+            if(pixels[(y*w+x)*4]>38)lit++;
+        return lit;
+      };
+      try{
+        input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        if(!seed('none'))return {error:'empty seed rejected'};
+        const baseline=illumination();
+        for(const name of names){
+          if(!seed(name))return {error:'seed rejected: '+name};
+          const documentState=board.exportState();
+          if(documentState.underlay!==name)
+            return {error:'underlay changed on export: '+name};
+          counts[name]=illumination()-baseline;
+        }
+        return {counts,baseline};
+      }finally{
+        input.value=savedPpm;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    });
+    if(underlayCatalogPixels.error||
+      Object.keys(underlayCatalogPixels.counts||{}).length!==22||
+      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<25))
+      throw Error('Real Chromium/WebKit underlay catalog is missing visible pixels: '+
+        JSON.stringify(underlayCatalogPixels));
+    result.underlayCatalogPixels=underlayCatalogPixels.counts;
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
