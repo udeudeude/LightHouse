@@ -4534,9 +4534,13 @@ async function run(name,engine,origin){
         const w=canvas.width,h=canvas.height;
         const pixels=ctx.getImageData(0,0,w,h).data;
         let lit=0;
-        for(let y=Math.floor(h*.25);y<Math.ceil(h*.75);y+=2)
-          for(let x=Math.floor(w*.10);x<Math.ceil(w*.90);x+=2)
-            if(pixels[(y*w+x)*4]>38)lit++;
+        // Rectangular grid strokes are subpixel-thin (min .7px). A 2px
+        // stride can miss them entirely in WebKit despite visible Canvas
+        // output. Visit every pixel and use a low positive-luminance
+        // threshold; detailed art-specific brightness checks run above.
+        for(let y=Math.floor(h*.25);y<Math.ceil(h*.75);y++)
+          for(let x=Math.floor(w*.10);x<Math.ceil(w*.90);x++)
+            if(pixels[(y*w+x)*4]>12)lit++;
         return lit;
       };
       try{
@@ -4559,7 +4563,7 @@ async function run(name,engine,origin){
     });
     if(underlayCatalogPixels.error||
       Object.keys(underlayCatalogPixels.counts||{}).length!==22||
-      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<25))
+      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<40))
       throw Error('Real Chromium/WebKit underlay catalog is missing visible pixels: '+
         JSON.stringify(underlayCatalogPixels));
     result.underlayCatalogPixels=underlayCatalogPixels.counts;
