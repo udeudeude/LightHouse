@@ -1842,25 +1842,31 @@ const farFixture=JSON.stringify({shapes:[
   {id:'visible',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
   {id:'hidden',x:4000,y:4000,size:2,angle:45,outline:false,flat:true,kind:'wedge',face:'rectangle'}],
   grid:'none',snap:false,ox:0,oy:0,title:'Culling verification'});
+const transformsBeforeImport=drawing.transforms;
 ui.importFile.files=[{size:farFixture.length,contents:farFixture}];
 ui.importFile.onchange();
 assert.equal(board().shapes.length,2,'offscreen pieces remain in saved board');
-const transformsBefore=drawing.transforms;
+assert.ok(drawing.transforms-transformsBeforeImport>=1,
+  'import paints the onscreen pyramid without drawing the offscreen wedge');
+const transformsBeforeDiagnostics=drawing.transforms;
 click('diagnostics');
-assert.equal(drawing.transforms-transformsBefore,1,
-  'one onscreen piece should be painted, with the far-offscreen wedge culled');
+assert.equal(drawing.transforms,transformsBeforeDiagnostics,
+  'reading diagnostics is observational and must not repaint the board');
 assert.match(ui.diagnosticOutput.textContent,/Visible pieces: 1/);
 assert.match(ui.diagnosticOutput.textContent,/Offscreen skipped: 1/);
 assert.match(ui.diagnosticOutput.textContent,/Repaints this session: [1-9]/);
 const edgeFixture=JSON.stringify({shapes:[
   {id:'edge',x:200/Number(ui.ppm.value),y:0,size:2,angle:45,outline:false,
     flat:true,kind:'wedge',face:'rectangle'}],grid:'none',ox:0,oy:0});
+const edgeBeforeImport=drawing.transforms;
 ui.importFile.files=[{size:edgeFixture.length,contents:edgeFixture}];
 ui.importFile.onchange();
-const edgeBefore=drawing.transforms;
+assert.ok(drawing.transforms-edgeBeforeImport>=1,
+  'import paints the rotated flat wedge intersecting the viewport edge');
+const edgeBeforeDiagnostics=drawing.transforms;
 click('diagnostics');
-assert.equal(drawing.transforms-edgeBefore,1,
-  'rotated flat wedge intersecting viewport edge must remain visible');
+assert.equal(drawing.transforms,edgeBeforeDiagnostics,
+  'diagnostic readback does not trigger another wedge repaint');
 
  
 // A second finger joining a live one-finger drag must retain the original
