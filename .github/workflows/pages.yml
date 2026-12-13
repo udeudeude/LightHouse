@@ -75,6 +75,22 @@ jobs:
           flutter-version: '3.47.9'
           cache: true
       - run: flutter pub get
+      - name: Render genuine modern underlay painter references at matched physical scale
+        env:
+          RUN_MODERN_UNDERLAY_ATLAS: '1'
+        run: flutter test test/ui/underlay_reference_atlas_test.dart
+      - name: Preserve modern Flutter underlay references
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-underlay-source-reference
+          path: modern-underlay-atlas/
+          if-no-files-found: error
+      - name: Preserve genuine modern physical piece and lighting references
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-piece-source-reference
+          path: modern-piece-atlas/
+          if-no-files-found: error
       - run: flutter build web --release --base-href /LightHouse/
       - name: Stage full Lighthouse HTML experiment when available
         uses: actions/download-artifact@v4
@@ -144,6 +160,16 @@ jobs:
         with:
           name: lighthouse-staged-site
           path: build/web
+      - name: Restore modern Flutter source underlay reference screenshots
+        uses: actions/download-artifact@v4
+        with:
+          name: modern-underlay-source-reference
+          path: modern-underlay-atlas
+      - name: Restore modern physical piece and lighting references
+        uses: actions/download-artifact@v4
+        with:
+          name: modern-piece-source-reference
+          path: modern-piece-atlas
       # Preserve the existing non-gating full Flutter renderer diagnostic.
       - name: Smoke-test full Lighthouse in Chromium and Safari WebKit
         timeout-minutes: 6
@@ -160,6 +186,18 @@ jobs:
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
+      - name: Compare matched modern Flutter painter and Dilapidated browser raster screenshots
+        timeout-minutes: 8
+        run: node scripts/browser-smoke/underlay-compare.cjs modern-underlay-atlas dilapidated-underlay-atlas
+      - name: Preserve modern-versus-historical visual comparison and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-versus-dilapidated-underlay-comparison
+          path: |
+            modern-underlay-comparison.json
+            underlay-modern-comparisons/
+          if-no-files-found: warn
       - name: Verify Abandoned two-finger gestures in Chromium and Safari WebKit
         timeout-minutes: 3
         run: node scripts/browser-smoke/abandoned.cjs build/web/legacy/index.html
@@ -190,6 +228,13 @@ jobs:
         with:
           name: dilapidated-underlay-visual-atlas
           path: dilapidated-underlay-atlas/
+          if-no-files-found: warn
+      - name: Preserve physical piece and lighting screenshot acceptance matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dilapidated-piece-lighting-atlas
+          path: dilapidated-piece-atlas/
           if-no-files-found: warn
 
   deploy:

@@ -4797,6 +4797,32 @@ async function run(name,engine,origin){
     }
     result.visualAtlasCount=Object.keys(underlayCatalogPixels.counts).length;
     result.visualAtlasImages=result.visualAtlasCount*2;
+    // Compare real physical-piece lighting on the same Canvas as the
+    // independently generated modern Flutter painter fixtures.
+    const pieceManifest=JSON.parse(fs.readFileSync(
+      path.join(process.cwd(),'modern-piece-atlas','manifest.json'),'utf8'));
+    if(pieceManifest.length!==8)
+      throw Error('Incomplete genuine modern piece fixture matrix');
+    const pieceFolder=path.join(process.cwd(),'dilapidated-piece-atlas',name);
+    fs.mkdirSync(pieceFolder,{recursive:true});
+    for(const fixture of pieceManifest){
+      const accepted=await atlasPage.evaluate(board=>{
+        const input=document.getElementById('ppm');
+        input.value='2';
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        const result=window.DilapidatedRemoteBoard.applyProposal(board,'seed');
+        return result&&
+          window.DilapidatedRemoteBoard.exportState().elements.length===
+          board.elements.length;
+      },fixture.board);
+      if(!accepted)throw Error('Real browser rejected modern scene '+fixture.name);
+      const target=path.join(pieceFolder,fixture.file);
+      await atlasPage.locator('#c').screenshot({path:target,scale:'css'});
+      if(fs.statSync(target).size<250)
+        throw Error('Missing visible piece scene pixels: '+fixture.name);
+    }
+    result.pieceAppearanceScenes=pieceManifest.length;
     await atlasContext.close();
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
