@@ -67,7 +67,7 @@ async function run(name,engine,origin){
       const pickerContrast=await page.evaluate(()=>{
         const style=getComputedStyle(document.getElementById('lhLanguage'));
         function luminance(color){
-          const nums=(color.match(/[\\d.]+/g)||[]).slice(0,3).map(Number);
+          const nums=(color.match(/[0-9.]+/g)||[]).slice(0,3).map(Number);
           if(nums.length!==3)return -1;
           return nums.map(n=>{const x=n/255;return x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4)})
             .reduce((sum,n,i)=>sum+n*[0.2126,0.7152,0.0722][i],0);
