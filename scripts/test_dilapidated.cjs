@@ -1526,6 +1526,12 @@ assert.ok(Math.abs(nested[0].x)<1e-8,'Undo must restore pre-drag position');
 click('redo');
 assert.equal(board().shapes[0].group,board().shapes[1].group,
   'Redo must recreate automatic nesting');
+assert.deepEqual(exported().structures[0].memberIds,['large','small'],
+ 'automatic nests export modern largest-first member order, not element order');
+click('undo');
+assert.equal(exported().structures.length,0,
+ 'Undo of ordered natural nest remains one atomic gesture');
+click('redo');
 collisionScene({secondX:23,firstOutline:false,secondOutline:false});
 const collisionPixels=[];
 const formerTranslate=canvasContext.translate;
