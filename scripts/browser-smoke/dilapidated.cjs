@@ -5189,6 +5189,8 @@ async function run(name,engine,origin){
     const matrixContext=await browser.newContext({viewport:{width:568,height:320},
       deviceScaleFactor:2,isMobile:true,hasTouch:true});
     const matrixPage=await matrixContext.newPage();
+    const matrixRemotePage=await matrixContext.newPage();
+    await matrixRemotePage.goto(origin+'/board.html',{waitUntil:'load'});
     matrixPage.on('pageerror',error=>result.errors.push('toy matrix: '+error.message));
     await matrixPage.goto(origin+'/board.html',{waitUntil:'load'});
     await matrixPage.waitForFunction(()=>window.DilapidatedRemoteBoard&&
@@ -5217,7 +5219,7 @@ async function run(name,engine,origin){
         const exported=board.exportState();
         document.getElementById(button).click();
         return {baseline,geometry:JSON.stringify(exported.elements),
-          structures:JSON.stringify(exported.structures)};
+          structures:JSON.stringify(exported.structures),seed:exported};
       },button);
       await matrixPage.waitForTimeout(240);
       const after=await matrixPage.evaluate(()=>{
@@ -5231,7 +5233,8 @@ async function run(name,engine,origin){
         return {brightness,active:board.localRuntimeState().activeToys,
           geometry:JSON.stringify(state.elements),
           structures:JSON.stringify(state.structures),
-          status:document.getElementById('toyStatus').textContent};
+          status:document.getElementById('toyStatus').textContent,
+          frame:board.localRuntimeState()};
       });
       if(after.geometry!==before.geometry||after.structures!==before.structures)
         throw Error(label+' changed physical elements or structure during a visual-only start');
@@ -5241,6 +5244,28 @@ async function run(name,engine,origin){
         throw Error('Entropy Delete did not visibly activate');
       if(expectPixels&&after.brightness===before.baseline)
         throw Error(label+' did not change live Canvas pixels');
+      // Project the ACTUAL emitted runtime to a distinct read-only Table
+      // Display, rather than injecting a hand-authored toy fixture. This
+      // checks the combined runtime contract without remote writes or Undo.
+      if(wire){
+        const projection=await matrixRemotePage.evaluate(({seed,frame})=>{
+          const remote=window.DilapidatedRemoteBoard;
+          remote.setRemotePaired(false);
+          if(!remote.applyProposal(seed,'seed'))return {accepted:false,reason:'seed'};
+          const original=JSON.stringify(remote.exportState());
+          remote.setRemotePaired(true,'display',false);
+          const accepted=remote.applyRuntime(frame);
+          return {accepted,untouched:JSON.stringify(remote.exportState())===original};
+        },{seed:before.seed,frame:after.frame});
+        if(!projection.accepted||!projection.untouched)
+          throw Error(label+' Remote projection or board privacy failed: '+
+            JSON.stringify(projection));
+        const remotePath=path.join(matrixFolder,
+          label.toLowerCase().replace(/[^a-z]+/g,'-')+'-remote.png');
+        await matrixRemotePage.locator('#c').screenshot({path:remotePath,scale:'css'});
+        if(fs.statSync(remotePath).size<250)
+          throw Error(label+' Remote Canvas capture is empty');
+      }
       const screenshotPath=path.join(matrixFolder,
         label.toLowerCase().replace(/[^a-z]+/g,'-')+'.png');
       await matrixPage.locator('#c').screenshot({path:screenshotPath,scale:'css'});
