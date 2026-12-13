@@ -162,7 +162,8 @@
  function apply(){
   code=core.get();if(!catalog[code])code='en';
   staticLabels();helpText();
-  var stateIds=['lhMenuSearchStatus','remoteStatus','remoteControlStatus','toyStatus',
+  var stateIds=['lhMenuSearchStatus','remoteStatus','remoteControlStatus',
+   'remoteAllowInput','remoteShowShapes','toyStatus',
    'displayGuideStatus','importStatus','namedStatus','namedPickerStatus',
    'structureStatus','calibrationStatus','zendoStatus','diceStatus','diceStatusSecond',
    'recoveryReason'];
@@ -180,7 +181,8 @@
  var oldSet=core.set;
  core.set=function(value){var selected=oldSet(value);apply();return selected;};
  if(picker.addEventListener)picker.addEventListener('change',apply,false);
- var statusIds=['lhMenuSearchStatus','remoteStatus','remoteControlStatus','toyStatus',
+ var statusIds=['lhMenuSearchStatus','remoteStatus','remoteControlStatus',
+  'remoteAllowInput','remoteShowShapes','toyStatus',
   'displayGuideStatus','importStatus','namedStatus','namedPickerStatus',
   'structureStatus','calibrationStatus','zendoStatus','diceStatus','diceStatusSecond',
   'recoveryReason'];
