@@ -5188,13 +5188,18 @@ async function run(name,engine,origin){
         api.setRemotePaired(true,'display',false);
         if(!api.applyRuntime(runtime))return {seed:true,runtime:false};
         return {seed:true,runtime:true,
-          unchanged:JSON.stringify(api.exportState())===before};
+          unchanged:JSON.stringify(api.exportState())===before,
+          png:document.getElementById('c').toDataURL('image/png')};
       },fixture);
       if(!accepted.seed||!accepted.runtime||!accepted.unchanged)
         throw Error('Modern source toy frame was not accepted without a board write: '+
           fixture.name+' '+JSON.stringify(accepted));
       const target=path.join(toyReferenceFolder,fixture.file);
-      await atlasPage.locator('#c').screenshot({path:target,scale:'css'});
+      // Read Canvas synchronously with the applied frame. A delayed
+      // screenshot would otherwise capture a later Radar/toy clock tick.
+      if(!accepted.png||!accepted.png.startsWith('data:image/png;base64,'))
+        throw Error('Missing real Canvas PNG from '+fixture.name);
+      fs.writeFileSync(target,Buffer.from(accepted.png.split(',')[1],'base64'));
       if(fs.statSync(target).size<250)
         throw Error('Missing real Canvas source-scene pixels: '+fixture.name);
     }
