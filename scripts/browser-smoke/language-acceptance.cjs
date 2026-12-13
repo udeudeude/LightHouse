@@ -80,6 +80,19 @@ async function run(name,engine,origin){
         ensure(sample.remote!=='Remote disconnected.',
           name+'/'+code+' Remote status not translated');
       }
+      // This is intentionally a horizontally scrollable navigation ribbon. At
+      // 320px, offscreen categories are expected; only the scrolled-to action
+      // must occupy an accessible, unclipped hit area.
+      for(const key of ['file','edit','boards','toys','zendo','display','remote','instructions']){
+        const target=page.locator('#lhJump-'+key);
+        await target.scrollIntoViewIfNeeded();
+        const bounds=await target.boundingBox();
+        ensure(bounds&&bounds.width>=44&&bounds.height>=44&&bounds.x>=-1&&
+          bounds.x+bounds.width<=321,
+          name+'/'+code+'/'+key+' focused category inaccessible at 320px: '+
+          JSON.stringify(bounds));
+      }
+      await page.locator('#lhJump-display').click();
       const safetyEnglish='Remote paired. Waiting for the Table Display board...';
       await page.evaluate(text=>{document.getElementById('remoteStatus').textContent=text;},safetyEnglish);
       await page.waitForFunction(({english,code})=>{
@@ -88,8 +101,6 @@ async function run(name,engine,origin){
       },{english:safetyEnglish,code},{timeout:3000});
       await page.evaluate(()=>{document.getElementById('remoteStatus').textContent='Remote disconnected.';});
       await page.waitForFunction(()=>document.getElementById('remoteStatus').textContent!=='Remote paired. Waiting for the Table Display board...');
-      ensure(sample.geometry.every(x=>x.width>=36&&x.height>=36&&x.left>=0&&x.right<=320),
-        name+'/'+code+' navigation clipped at 320px: '+JSON.stringify(sample.geometry));
       await page.locator('#lhJump-file').click();
       const boardBefore=sample.board;
       await page.locator('#add').click();
