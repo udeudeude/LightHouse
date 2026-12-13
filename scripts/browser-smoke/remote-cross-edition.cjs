@@ -86,7 +86,7 @@ async function waitUntil(fn,ms=30000){
  throw Error('Timed out waiting for real encrypted modern/legacy packet exchange');
 }
 async function run(name,engine,modernRole,origin,relay){
- const result={browser:name,modernRole,status:'running',checks:[],record:[],screenshots:[]};
+ const result={browser:name,modernRole,status:'running',checks:[],record:[],screenshots:[],diagnostics:[]};
  let browser,modernContext,oldContext;
  const start=relay.record.length;
  try{
@@ -113,6 +113,16 @@ async function run(name,engine,modernRole,origin,relay){
   });
   const modern=await modernContext.newPage();
   const old=await oldContext.newPage();
+  modern.on('pageerror',e=>result.diagnostics.push('modern pageerror: '+String(e)));
+  modern.on('console',m=>{if(['error','warning'].includes(m.type()))result.diagnostics.push('modern console: '+m.text());});
+  modern.on('websocket',w=>{
+   result.diagnostics.push('modern websocket: '+w.url());
+   w.on('socketerror',e=>result.diagnostics.push('modern socket error: '+String(e)));
+   w.on('close',()=>result.diagnostics.push('modern websocket closed'));
+  });
+  modern.on('response',res=>{if(res.status()>=400)result.diagnostics.push('modern HTTP '+res.status()+': '+res.url());});
+  modern.on('requestfailed',req=>result.diagnostics.push('modern request failed: '+req.url()+': '+req.failure()));
+  old.on('pageerror',e=>result.diagnostics.push('legacy pageerror: '+String(e)));
   const modernUrl=origin+'/LightHouse/index.html#lhRoom='+room+'&lhKey='+key+'&lhRole='+modernRole;
   const oldRole=modernRole==='controller'?'display':'controller';
   await Promise.all([modern.goto(modernUrl),old.goto(origin+'/board.html')]);
@@ -133,7 +143,7 @@ async function run(name,engine,modernRole,origin,relay){
   },{oldRole,code});
   const packets=()=>relay.record.slice(start);
   await waitUntil(()=>packets().some(p=>p.kind==='presence'&&p.role==='controller')&&
-    packets().some(p=>p.kind==='presence'&&p.role==='display'),35000);
+    packets().some(p=>p.kind==='presence'&&p.role==='display'),18000);
   result.checks.push('Real Dart/ES5 encrypted MQTT handshake in opposite roles');
   await waitUntil(()=>packets().some(p=>p.appKind==='seed')&&
     packets().some(p=>p.appKind==='hello'),35000);
@@ -160,8 +170,28 @@ async function run(name,engine,modernRole,origin,relay){
   result.status='passed';
  }catch(error){
   result.status='failed';result.error=String(error.stack||error);
+  try {
+   const info=await modernContext?.pages()[0]?.evaluate(()=>({
+    location:location.href,readyState:document.readyState,
+    cookie:document.cookie,flutterViews:document.querySelectorAll('flutter-view').length,
+    bodyText:document.body?.innerText?.slice(0,1800),
+    bodyHtmlStart:document.body?.innerHTML?.slice(0,300)
+   }));
+   result.diagnostics.push('modern DOM: '+JSON.stringify(info));
+  }catch(e){result.diagnostics.push('modern DOM inaccessible: '+String(e));}
  }finally{
   result.record=relay.record.slice(start).map(x=>x);
+  fs.mkdirSync('remote-cross-edition-atlas',{recursive:true});
+  for(const [context,label] of [[modernContext,'modern'],[oldContext,'legacy']]){
+   try{
+    const page=context?.pages()[0];
+    if(page&&!page.isClosed()){
+     const file='remote-cross-edition-atlas/'+name+'-'+label+'-'+modernRole+'-'+result.status+'.png';
+     await page.screenshot({path:file,timeout:8000});
+     result.screenshots.push(path.basename(file));
+    }
+   }catch(e){result.diagnostics.push(label+' screenshot failed: '+String(e));}
+  }
   await oldContext?.close().catch(()=>{});
   await modernContext?.close().catch(()=>{});
   await browser?.close().catch(()=>{});
