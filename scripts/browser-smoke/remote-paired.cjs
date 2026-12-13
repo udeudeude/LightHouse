@@ -66,7 +66,7 @@ const staticServer=http.createServer((req,res)=>{
  }catch(error){res.writeHead(500).end(String(error));}
 });
 async function runEngine(name,engine,origin,brokerPort,broker){
- let browser=null,displayContext=null,controllerContext=null;
+ let browser=null,displayContext=null,controllerContext=null,display=null,controller=null;
  const result={browser:name,checks:[],screenshots:[],errors:[]};
  try{
   browser=await engine.launch({headless:true});
@@ -84,7 +84,8 @@ async function runEngine(name,engine,origin,brokerPort,broker){
   };
   await displayContext.addInitScript(inject,{port:brokerPort});
   await controllerContext.addInitScript(inject,{port:brokerPort});
-  const display=await displayContext.newPage(),controller=await controllerContext.newPage();
+  display=await displayContext.newPage();
+  controller=await controllerContext.newPage();
   for(const p of [display,controller])p.on('pageerror',e=>result.errors.push(e.message));
   await Promise.all([display.goto(origin+'/board.html'),controller.goto(origin+'/board.html')]);
   const initial={format:'lighthouse-board',version:4,title:'Authoritative from Display',
@@ -116,7 +117,7 @@ async function runEngine(name,engine,origin,brokerPort,broker){
   });
   await controller.waitForFunction(()=>window.DilapidatedRemoteBoard.exportState().title==='Authoritative from Display'
    &&/Controller connected/.test(document.getElementById('remoteStatus').textContent),
-   null,{timeout:35000});
+   null,{timeout:11000});
   result.checks.push('Encrypted MQTT pairing, Display seed, source-structured board transfer');
   const both=await Promise.all([display,controller].map(p=>p.evaluate(()=>({
    paired:window.DilapidatedRemoteUI.active(),
@@ -216,7 +217,31 @@ async function runEngine(name,engine,origin,brokerPort,broker){
   result.screenshots.push(name+'-display.png',name+'-controller.png');
   if(result.errors.length)throw Error('Uncaught browser errors: '+result.errors.join('; '));
   result.status='passed';
- }catch(e){result.status='failed';result.error=String(e.stack||e);}
+ }catch(e){
+  result.status='failed';result.error=String(e.stack||e);
+  result.diagnostics={
+   mqttPublications:broker.record.slice(-50),brokerConnections:broker.closedCount,
+   clients:[...broker.clients].map(x=>({id:x.id,topics:[...x.topics],open:x.socket.readyState===1})),
+  };
+  for(const [role,page] of [['display',display],['controller',controller]]){
+   if(!page)continue;
+   try{
+    result.diagnostics[role]=await page.evaluate(()=>({
+     status:document.getElementById('remoteStatus').textContent,
+     role:document.getElementById('remoteRole').value,
+     code:document.getElementById('remoteCode').value.length,
+     active:window.DilapidatedRemoteUI.active(),
+     connected:window.__pairedRemoteSession?.connected(),
+     sessionPhase:window.__pairedRemoteSession?.status(),
+     title:window.DilapidatedRemoteBoard.exportState().title,
+     cryptoSupported:window.DilapidatedRemoteWire.supported()
+    }));
+    const filename=name+'-failure-'+role+'.png';
+    await page.screenshot({path:'remote-paired-atlas/'+filename,fullPage:true});
+    result.screenshots.push(filename);
+   }catch(error){result.diagnostics[role]=String(error);}
+  }
+ }
  finally{
   if(displayContext)await displayContext.close().catch(()=>{});
   if(controllerContext)await controllerContext.close().catch(()=>{});
@@ -242,5 +267,6 @@ async function runEngine(name,engine,origin,brokerPort,broker){
  }
  fs.writeFileSync('remote-paired-results.json',JSON.stringify(results,null,2));
  for(const r of results)console.log(r.browser+': '+r.status+'; '+r.checks.join('; ')+(r.error?'\n'+r.error:''));
+ for(const r of results)if(r.diagnostics)console.log(r.browser+' diagnostics: '+JSON.stringify(r.diagnostics));
  if(results.some(r=>r.status!=='passed'))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});
