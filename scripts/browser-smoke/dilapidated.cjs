@@ -5169,7 +5169,7 @@ async function run(name,engine,origin){
     // both real browser engines for the subsequent pixel comparison.
     const modernToyFixture=JSON.parse(fs.readFileSync(
       path.join(process.cwd(),'modern-toy-atlas','manifest.json'),'utf8'));
-    if(modernToyFixture.length!==11)
+    if(modernToyFixture.length!==16)
       throw Error('Incomplete modern-source toy painting references');
     const toyReferenceFolder=path.join(process.cwd(),'dilapidated-toy-atlas',
       name,'modern-source');
