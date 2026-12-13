@@ -90,6 +90,30 @@ enum RemoteConnectionPhase {
   failed,
 }
 
+/// Bounded anti-replay window for authenticated relay envelopes.
+///
+/// Rejects old, duplicated, reordered, or ill-formed sequence numbers
+/// independently for each authenticated sender. A new sender may start at 1
+/// after reconnect, but the same session's existing sender may never rewind.
+class RemoteRelaySequenceWindow {
+  final Map<String, int> _lastBySender = <String, int>{};
+  static const int maximumSenders = 64;
+
+  bool accept(String sender, Object? sequence) {
+    if (sender.isEmpty || sender.length > 128 ||
+        sequence is! int || sequence < 1) {
+      return false;
+    }
+    final previous = _lastBySender[sender];
+    if (previous != null && sequence <= previous) return false;
+    if (previous == null && _lastBySender.length >= maximumSenders) {
+      return false;
+    }
+    _lastBySender[sender] = sequence;
+    return true;
+  }
+}
+
 class RemoteSession extends ChangeNotifier {
   RemoteSession._({
     required this.roomId,
@@ -202,6 +226,9 @@ class RemoteSession extends ChangeNotifier {
   bool _closed = false;
   int _signalSequence = 0;
   Future<void>? _relayConnectFuture;
+  Future<void> _relayReceiveQueue = Future<void>.value();
+  final RemoteRelaySequenceWindow _relaySequenceWindow =
+      RemoteRelaySequenceWindow();
   Timer? _pairingAnnouncementTimer;
   final Set<String> _knownControllerIds = <String>{};
   String? _directPeerId;
@@ -316,7 +343,14 @@ class RemoteSession extends ChangeNotifier {
           final payload = MqttPublishPayload.bytesToStringAsString(
             message.payload.message,
           );
-          unawaited(_handleEncryptedSignal(payload));
+          // MQTT preserves delivery order, but each AES-GCM decryption is
+          // asynchronous. Serialize authenticated dispatch so a slow earlier
+          // packet cannot arrive after an acknowledged newer board edit.
+          _relayReceiveQueue = _relayReceiveQueue
+              .then((_) => _handleEncryptedSignal(payload))
+              .catchError((Object error, StackTrace stack) {
+                debugPrint('Remote relay packet rejected: $error');
+              });
         }
       });
     }
@@ -359,6 +393,11 @@ class RemoteSession extends ChangeNotifier {
     _stopPairingAnnouncements();
     if (_closed) return;
     if (!directConnected) {
+      // A socket's disconnected status is not evidence that its old Display
+      // still owns this Controller. Revoke authority before reconnecting;
+      // the next opposite-role handshake must provide a new Display seed.
+      peerSeen = false;
+      _knownControllerIds.clear();
       phase = RemoteConnectionPhase.disconnected;
     }
     notifyListeners();
@@ -459,6 +498,7 @@ class RemoteSession extends ChangeNotifier {
     final kind = envelope['kind'];
     final rawPayload = envelope['payload'];
     if (sender is! String || kind is! String || rawPayload is! Map) return;
+    if (!_relaySequenceWindow.accept(sender, envelope['sequence'])) return;
     final payload = rawPayload.cast<String, Object?>();
     if (kind == 'presence' || kind == 'join') {
       final roleName = payload['role'];
@@ -506,6 +546,12 @@ class RemoteSession extends ChangeNotifier {
         await _enterMultipleControllerMode(announce: false);
       case 'bye':
         if (_knownControllerIds.remove(sender)) notifyListeners();
+        if (role == RemoteRole.controller && !directConnected) {
+          peerSeen = false;
+          phase = RemoteConnectionPhase.waiting;
+          _startPairingAnnouncements();
+          notifyListeners();
+        }
       case 'app':
         _deliverAppPayload(payload, senderId: sender);
     }
@@ -685,9 +731,13 @@ class RemoteSession extends ChangeNotifier {
       if (senderId != null && kind == 'hello') {
         unawaited(_rememberRelayPeer(senderId, appPayload));
       }
-      if (senderId != null &&
-          kind == 'disconnect' &&
-          _knownControllerIds.remove(senderId)) {
+      if (senderId != null && kind == 'disconnect') {
+        _knownControllerIds.remove(senderId);
+        if (role == RemoteRole.controller && !directConnected) {
+          peerSeen = false;
+          phase = RemoteConnectionPhase.waiting;
+          _startPairingAnnouncements();
+        }
         notifyListeners();
       }
       _messages.add(RemoteAppMessage(kind, appPayload, senderId: senderId));
