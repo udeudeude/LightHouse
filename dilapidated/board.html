@@ -1278,7 +1278,7 @@ var previous=remoteRuntime;
  // Source-matched triangle and square phases run from the sender's toyClock,
  // not the instant a Display first saw its first packet after reconnect.
  var remoteClock=null;
- if((triangleBounce||squareChase)&&payload.toyClock!==undefined){
+ if((triangleBounce||squareChase||nestCycle)&&payload.toyClock!==undefined){
   remoteClock=payload.toyClock;
   if(typeof remoteClock!=='number'||!isFinite(remoteClock)||
      remoteClock<0||remoteClock>315360000)return false;
