@@ -4411,8 +4411,8 @@ async function run(name,engine,origin){
       const canvas=document.getElementById('c');
       const ppm=board.dimensions().pixelsPerMm;
       const ctx=canvas.getContext('2d');
-      const pixel=()=>ctx.getImageData(Math.round(2.1*ppm),
-        Math.round(2.1*ppm),1,1).data[0];
+      const pixel=()=>ctx.getImageData(Math.round(2.25*ppm),
+        Math.round(2.25*ppm),1,1).data[0];
       const baseline=JSON.stringify(board.exportState());
       const darkBefore=pixel();
       document.getElementById('cornerRicochet').click();
@@ -4428,6 +4428,36 @@ async function run(name,engine,origin){
     if(Object.values(ricochetPixels).some(value=>!value))
       throw Error('Chromium/WebKit Corner Ricochet real-pixel regression: '+
         JSON.stringify(ricochetPixels));
+    // A moving projectile exposes the four fixed, subdued corner launchers.
+    await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Moving ricochets',underlay:'none',elements:[],structures:[]},'seed');
+      document.getElementById('cornerRicochet').click();
+    });
+    await page.waitForTimeout(150);
+    const ricochetVisual=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ctx=canvas.getContext('2d');
+      const marker=ctx.getImageData(7,7,1,1).data[0];
+      const balls=board.cornerRicochetState();
+      const moved=balls.length===4&&balls[0].xMm>6;
+      const png=canvas.toDataURL('image/png');
+      document.getElementById('stopRicochet').click();
+      return {moved,marker:marker>=30&&marker<=95,
+        cleared:ctx.getImageData(7,7,1,1).data[0]<15,
+        stopped:board.cornerRicochetState().length===0,png};
+    });
+    const ricochetPng=ricochetVisual.png;
+    delete ricochetVisual.png;
+    if(Object.values(ricochetVisual).some(value=>!value))
+      throw Error('Moving Corner Ricochet source geometry: '+
+        JSON.stringify(ricochetVisual));
+    const projectileAtlas=path.join(process.cwd(),'dilapidated-toy-atlas',name);
+    fs.mkdirSync(projectileAtlas,{recursive:true});
+    fs.writeFileSync(path.join(projectileAtlas,'corner-ricochet-moving.png'),
+      Buffer.from(ricochetPng.split(',')[1],'base64'));
 
     // Real Canvas pixels and browser events, independent of Node's canvas mock.
     const gunPaint=await page.evaluate(()=>{
@@ -4508,6 +4538,7 @@ async function run(name,engine,origin){
         impacts:[{position:{xMm:48,yMm:40},lifeSeconds:.5}]};
       const applied=board.applyRuntime(frame);
       const bright=pixel();
+      const mount=ctx.getImageData(7,7,1,1).data[0];
       const hidden=board.applyControlCommand({
         command:'setDisplayShapesVisible',visible:false});
       const darkHidden=pixel();
@@ -4521,6 +4552,7 @@ async function run(name,engine,origin){
       const darkAgain=pixel();
       board.setRemotePaired(false);
       return {seeded:true,originalDark:dark<15,applied,visible:bright>90,
+        remoteCornerLaunchers:mount>=30&&mount<=95,
         hidden,darkHidden:darkHidden<15,shown,shownAgain:brightAgain>90,
         rejected,retained:survived>90,cleared,erased:darkAgain<15,
         boardUnchanged:JSON.stringify(board.exportState())===baseline};
