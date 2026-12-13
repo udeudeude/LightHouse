@@ -2141,6 +2141,7 @@ async function run(name,engine,origin){
     if(squareIsHidden)await page.locator('#ref').evaluate(el=>el.click());
     if((await page.locator('#ref').getAttribute('aria-expanded'))!=='true')
       throw Error('Physical reference square toggle is not accessible');
+    fs.mkdirSync('dilapidated-calibration-atlas',{recursive:true});
     async function checkPhysicalReferences(label){
       const scale=await page.evaluate(()=>
         window.DilapidatedRemoteBoard.dimensions().pixelsPerMm);
@@ -2165,6 +2166,8 @@ async function run(name,engine,origin){
       // hidden, transparent or visually obstructed ruler/square.
       for(const id of ['rulerReference','reference','crosscheckReference']){
         const png=await page.locator('#'+id).screenshot({scale:'css'});
+        fs.writeFileSync('dilapidated-calibration-atlas/'+name+'-'+
+          label.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+id+'.png',png);
         const pixels=await page.evaluate(async base64=>{
           const image=new Image();
           await new Promise((resolve,reject)=>{
@@ -2186,11 +2189,19 @@ async function run(name,engine,origin){
       return scale;
     }
     await checkPhysicalReferences('portrait at 6.5 logical px/mm');
-    fs.mkdirSync('dilapidated-calibration-atlas',{recursive:true});
     await page.screenshot({path:'dilapidated-calibration-atlas/'+name+'-portrait.png',
       scale:'css'});
     await page.setViewportSize({width:568,height:320});
     await assertPhysicalCalibration('landscape calibration resize');
+    const shortDisplayBars=await page.evaluate(()=>({
+      active:document.getElementById('panel').getAttribute('data-lh-display'),
+      nav:getComputedStyle(document.getElementById('lhMenuNavigation')).position,
+      footer:getComputedStyle(document.getElementById('lhMenuFooter')).position
+    }));
+    if(shortDisplayBars.active!=='true'||shortDisplayBars.nav!=='static'||
+      shortDisplayBars.footer!=='static')
+      throw Error('Short landscape calibration reference obstructed by sticky bars: '+
+        JSON.stringify(shortDisplayBars));
     await checkPhysicalReferences('landscape at 6.5 logical px/mm');
     await page.screenshot({path:'dilapidated-calibration-atlas/'+name+'-landscape.png',
       scale:'css'});
