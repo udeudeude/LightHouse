@@ -110,7 +110,6 @@ void main() {
     },
   );
 
-
   test('modern piece geometry and illumination reference scenes', () async {
     // The same serialized board is imported by each real browser below.
     // This covers illumination, physical geometry and visual overlap without
@@ -139,60 +138,141 @@ void main() {
     final scenes = <(String, BoardState)>[
       (
         'upright-full-sizes',
-        BoardState(elements: [
-          piece('s', PyramidSize.small, PyramidPose.upright, 70, 224),
-          piece('m', PyramidSize.medium, PyramidPose.upright, 103.5, 224),
-          piece('l', PyramidSize.large, PyramidPose.upright, 137, 224),
-        ]),
+        BoardState(
+          elements: [
+            piece('s', PyramidSize.small, PyramidPose.upright, 70, 224),
+            piece('m', PyramidSize.medium, PyramidPose.upright, 103.5, 224),
+            piece('l', PyramidSize.large, PyramidPose.upright, 137, 224),
+          ],
+        ),
       ),
       (
         'upright-wall-sizes',
-        BoardState(elements: [
-          piece('s', PyramidSize.small, PyramidPose.upright, 70, 224,
-            illumination: IlluminationPattern.wall),
-          piece('m', PyramidSize.medium, PyramidPose.upright, 103.5, 224,
-            illumination: IlluminationPattern.wall),
-          piece('l', PyramidSize.large, PyramidPose.upright, 137, 224,
-            illumination: IlluminationPattern.wall),
-        ]),
+        BoardState(
+          elements: [
+            piece(
+              's',
+              PyramidSize.small,
+              PyramidPose.upright,
+              70,
+              224,
+              illumination: IlluminationPattern.wall,
+            ),
+            piece(
+              'm',
+              PyramidSize.medium,
+              PyramidPose.upright,
+              103.5,
+              224,
+              illumination: IlluminationPattern.wall,
+            ),
+            piece(
+              'l',
+              PyramidSize.large,
+              PyramidPose.upright,
+              137,
+              224,
+              illumination: IlluminationPattern.wall,
+            ),
+          ],
+        ),
       ),
       (
         'flat-triangles-rotated',
-        BoardState(elements: [
-          piece('s', PyramidSize.small, PyramidPose.flat, 70, 224),
-          piece('m', PyramidSize.medium, PyramidPose.flat, 103.5, 224,
-            heading: 33),
-          piece('l', PyramidSize.large, PyramidPose.flat, 137, 224,
-            heading: 90),
-        ]),
+        BoardState(
+          elements: [
+            piece('s', PyramidSize.small, PyramidPose.flat, 70, 224),
+            piece(
+              'm',
+              PyramidSize.medium,
+              PyramidPose.flat,
+              103.5,
+              224,
+              heading: 33,
+            ),
+            piece(
+              'l',
+              PyramidSize.large,
+              PyramidPose.flat,
+              137,
+              224,
+              heading: 90,
+            ),
+          ],
+        ),
       ),
       (
         'wedge-faces-and-block',
-        BoardState(elements: [
-          piece('w1', PyramidSize.small, PyramidPose.flat, 70, 224,
-            kind: LightPieceKind.wedge),
-          piece('w2', PyramidSize.medium, PyramidPose.flat, 103.5, 224,
-            kind: LightPieceKind.wedge, face: WedgeFlatFace.rectangle),
-          piece('b', PyramidSize.large, PyramidPose.flat, 137, 224,
-            kind: LightPieceKind.block, heading: -28),
-        ]),
+        BoardState(
+          elements: [
+            piece(
+              'w1',
+              PyramidSize.small,
+              PyramidPose.flat,
+              70,
+              224,
+              kind: LightPieceKind.wedge,
+            ),
+            piece(
+              'w2',
+              PyramidSize.medium,
+              PyramidPose.flat,
+              103.5,
+              224,
+              kind: LightPieceKind.wedge,
+              face: WedgeFlatFace.rectangle,
+            ),
+            piece(
+              'b',
+              PyramidSize.large,
+              PyramidPose.flat,
+              137,
+              224,
+              kind: LightPieceKind.block,
+              heading: -28,
+            ),
+          ],
+        ),
       ),
       (
         'overlapping-filled-and-hollow',
-        BoardState(elements: [
-          piece('under', PyramidSize.large, PyramidPose.upright, 103.5, 224),
-          piece('over', PyramidSize.medium, PyramidPose.upright, 103.5, 224,
-            illumination: IlluminationPattern.wall),
-        ]),
+        BoardState(
+          elements: [
+            piece('under', PyramidSize.large, PyramidPose.upright, 103.5, 224),
+            piece(
+              'over',
+              PyramidSize.medium,
+              PyramidPose.upright,
+              103.5,
+              224,
+              illumination: IlluminationPattern.wall,
+            ),
+          ],
+        ),
       ),
       (
         'rotated-hollow-and-flat',
-        BoardState(elements: [
-          piece('a', PyramidSize.large, PyramidPose.upright, 88, 224,
-            illumination: IlluminationPattern.wall, heading: 27),
-          piece('b', PyramidSize.medium, PyramidPose.flat, 119, 224,
-            heading: 64),
-        ]),
+        BoardState(
+          elements: [
+            piece(
+              'a',
+              PyramidSize.large,
+              PyramidPose.upright,
+              88,
+              224,
+              illumination: IlluminationPattern.wall,
+              heading: 27,
+            ),
+            piece(
+              'b',
+              PyramidSize.medium,
+              PyramidPose.flat,
+              119,
+              224,
+              heading: 64,
+            ),
+          ],
+        ),
       ),
       (
         'grid-overlap',
@@ -201,20 +281,41 @@ void main() {
           tableData: {'checkerUnderlays': true},
           elements: [
             piece('p', PyramidSize.large, PyramidPose.upright, 103.5, 224),
-            piece('q', PyramidSize.small, PyramidPose.flat, 119, 237,
-              heading: 25),
+            piece(
+              'q',
+              PyramidSize.small,
+              PyramidPose.flat,
+              119,
+              237,
+              heading: 25,
+            ),
           ],
         ),
       ),
       (
         'mixed-piece-cluster',
-        BoardState(elements: [
-          piece('a', PyramidSize.large, PyramidPose.upright, 97, 218,
-            illumination: IlluminationPattern.wall, heading: 8),
-          piece('b', PyramidSize.small, PyramidPose.upright, 105, 224),
-          piece('c', PyramidSize.medium, PyramidPose.flat, 115, 230,
-            heading: -42),
-        ]),
+        BoardState(
+          elements: [
+            piece(
+              'a',
+              PyramidSize.large,
+              PyramidPose.upright,
+              97,
+              218,
+              illumination: IlluminationPattern.wall,
+              heading: 8,
+            ),
+            piece('b', PyramidSize.small, PyramidPose.upright, 105, 224),
+            piece(
+              'c',
+              PyramidSize.medium,
+              PyramidPose.flat,
+              115,
+              230,
+              heading: -42,
+            ),
+          ],
+        ),
       ),
     ];
     final save = Platform.environment['RUN_MODERN_UNDERLAY_ATLAS'] == '1';
