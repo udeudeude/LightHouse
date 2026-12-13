@@ -5163,6 +5163,180 @@ async function run(name,engine,origin){
     }
     result.pieceAppearanceScenes=pieceManifest.length;
     await atlasContext.close();
+
+    // Cross-browser acceptance matrix for every ordinary non-Zendo toy.
+    // Dice Bubble and Zendo have independent, deeper interaction suites.
+    // The existing browser tests cover source physics and time; this suite
+    // additionally tests their shared start/stop and board integrity contract.
+    const toyMatrix=[
+      ['Light Lottery','lightLottery','lightLottery','stopLottery',true],
+      ['Entropy Delete','entropy',null,'entropy',false],
+      ['Turn Timer','turnTimer','turnTimer','stopTurnTimer',true],
+      ['Red Sweep','redSweep','redSweep','redSweep',true],
+      ['Ghost Paths','ghostPaths','ghostPaths','ghostPaths',false],
+      ['Random Event Zone','eventZone','eventZone',null,true],
+      ['Breathing','breathing','breathing','breathing',true],
+      ['Nest Cycle','nestCycle','nestCycle','nestCycle',false],
+      ['Radar','radar','radar','radar',true],
+      ['Side Guns','sideGuns','sideGuns','stopGuns',true],
+      ['Corner Ricochet','cornerRicochet','projectiles','stopRicochet',true],
+      ['Hot Potato','hotPotato','hotPotato','stopPotato',true],
+      ['Constellation Draw','constellation','constellationDraw','constellation',true],
+      ['Heartbeat','heartbeat','heartbeat','heartbeat',true],
+      ['Triangle Bounce','triangleBounce','triangleBounce','triangleBounce',true],
+      ['Square Chase','squareChase','squareChase','squareChase',true]
+    ];
+    // Reconcile this acceptance inventory directly with Modern Lighthouse's
+    // _ToyKind enum. The sixteen ordinary controls plus independently covered
+    // Dice Bubble and Zendo must account for every production toy.
+    const modernToysFile=path.resolve(__dirname,'../../lib/ui/board_screen.dart');
+    const modernToySource=fs.readFileSync(modernToysFile,'utf8');
+    const modernEnum=modernToySource.match(/enum _ToyKind\s*\{([\s\S]*?)\n\s*const _ToyKind/);
+    if(!modernEnum)throw Error('Cannot locate modern _ToyKind source');
+    const modernToyNames=modernEnum[1].split('\n').map(line=>{
+      const match=line.match(/^\s*\w+\('([^']+)'/);
+      return match?match[1]:null;
+    }).filter(Boolean);
+    const coveredToyNames=toyMatrix.map(entry=>entry[0]).concat(['Dice Bubble','Zendo Stones']);
+    if(modernToyNames.length!==18||
+       modernToyNames.slice().sort().join('|')!==coveredToyNames.slice().sort().join('|'))
+      throw Error('Cross-edition toy inventory drift: '+JSON.stringify({
+        modern:modernToyNames,acceptance:coveredToyNames}));
+    result.modernToySourceCount=modernToyNames.length;
+    const matrixContext=await browser.newContext({viewport:{width:568,height:320},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    // Controller and Display are separate devices. Using tabs in a single
+    // browser context triggered legitimate autosave-conflict warnings on every
+    // Remote screenshot, obscuring the very images this matrix was reviewing.
+    const matrixRemoteContext=await browser.newContext({viewport:{width:568,height:320},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    const matrixPage=await matrixContext.newPage();
+    const matrixRemotePage=await matrixRemoteContext.newPage();
+    await matrixRemotePage.goto(origin+'/board.html',{waitUntil:'load'});
+    matrixPage.on('pageerror',error=>result.errors.push('toy matrix: '+error.message));
+    matrixRemotePage.on('pageerror',error=>result.errors.push('toy display: '+error.message));
+    await matrixPage.goto(origin+'/board.html',{waitUntil:'load'});
+    await matrixPage.waitForFunction(()=>window.DilapidatedRemoteBoard&&
+      document.getElementById('c').width===568);
+    const matrixFolder=path.join(process.cwd(),'dilapidated-toy-atlas',name,'all-toys');
+    fs.mkdirSync(matrixFolder,{recursive:true});
+    const matrixResults=[];
+    for(const [label,button,wire,stop,expectPixels] of toyMatrix){
+      const before=await matrixPage.evaluate(button=>{
+        const board=window.DilapidatedRemoteBoard;
+        board.setRemotePaired(false);board.clearRemoteRuntime();
+        const seed={format:'lighthouse-board',version:4,title:'Toy matrix',underlay:'none',
+          elements:[
+            {id:'small',kind:'pyramid',size:'small',pose:'upright',
+              position:{xMm:20,yMm:12},headingDegrees:0,illumination:'full'},
+            {id:'medium',kind:'pyramid',size:'medium',pose:'upright',
+              position:{xMm:44,yMm:30},headingDegrees:45,illumination:'wall'},
+            {id:'large',kind:'pyramid',size:'large',pose:'flat',
+              position:{xMm:73,yMm:38},headingDegrees:90,illumination:'full'}],
+          structures:[]};
+        if(!board.applyProposal(seed,'seed'))throw Error('Cannot seed '+button);
+        const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),
+          pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        let baseline=0;
+        for(let i=0;i<pixels.length;i+=4)baseline+=pixels[i]+pixels[i+1]+pixels[i+2];
+        const exported=board.exportState();
+        document.getElementById(button).click();
+        return {baseline,geometry:JSON.stringify(exported.elements),
+          structures:JSON.stringify(exported.structures),seed:exported};
+      },button);
+      await matrixPage.waitForTimeout(240);
+      const after=await matrixPage.evaluate(()=>{
+        const board=window.DilapidatedRemoteBoard,
+          canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),
+          pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        let brightness=0;
+        for(let i=0;i<pixels.length;i+=4)
+          brightness+=pixels[i]+pixels[i+1]+pixels[i+2];
+        const state=board.exportState();
+        return {brightness,active:board.localRuntimeState().activeToys,
+          geometry:JSON.stringify(state.elements),
+          structures:JSON.stringify(state.structures),
+          status:document.getElementById('toyStatus').textContent,
+          frame:board.localRuntimeState()};
+      });
+      if(after.geometry!==before.geometry||after.structures!==before.structures)
+        throw Error(label+' changed physical elements or structure during a visual-only start');
+      if(wire&&!(wire==='projectiles'?
+          after.frame.projectiles&&after.frame.projectiles.length>=4:
+          after.active.includes(wire)))
+        throw Error(label+' never entered its runtime state: '+JSON.stringify(after));
+      if(!wire&&!after.status.includes('Entropy Delete'))
+        throw Error('Entropy Delete did not visibly activate');
+      if(expectPixels&&after.brightness===before.baseline)
+        throw Error(label+' did not change live Canvas pixels');
+      // Project the ACTUAL emitted runtime to a distinct read-only Table
+      // Display, rather than injecting a hand-authored toy fixture. This
+      // checks the combined runtime contract without remote writes or Undo.
+      if(wire){
+        const projection=await matrixRemotePage.evaluate(({seed,frame})=>{
+          const remote=window.DilapidatedRemoteBoard;
+          remote.setRemotePaired(false);
+          remote.clearRemoteRuntime();
+          if(!remote.applyProposal(seed,'seed'))return {accepted:false,reason:'seed'};
+          const original=JSON.stringify(remote.exportState());
+          const canvas=document.getElementById('c');
+          const visualSignature=()=>{
+            const pixels=canvas.getContext('2d').getImageData(
+              0,0,canvas.width,canvas.height).data;
+            let total=0;
+            for(let i=0;i<pixels.length;i+=4)
+              total+=pixels[i]+pixels[i+1]+pixels[i+2];
+            return total;
+          };
+          remote.setRemotePaired(true,'display',false);
+          // Baseline AFTER entering Display mode; a role transition alone
+          // must never masquerade as a successfully painted toy frame.
+          const baselinePixels=visualSignature();
+          const accepted=remote.applyRuntime(frame);
+          const received=remote.remoteRuntimeState();
+          const warning=document.getElementById('saveWarning');
+          return {accepted,untouched:JSON.stringify(remote.exportState())===original,
+            pixelsChanged:visualSignature()!==baselinePixels,
+            remoteStatePresent:!!received,
+            warning:warning&&warning.style.display!=='none'?warning.textContent:''};
+        },{seed:before.seed,frame:after.frame});
+        if(!projection.accepted||!projection.untouched||projection.warning||
+           !projection.remoteStatePresent||(expectPixels&&!projection.pixelsChanged))
+          throw Error(label+' Remote pixel projection or board privacy failed: '+
+            JSON.stringify(projection));
+        const remotePath=path.join(matrixFolder,
+          label.toLowerCase().replace(/[^a-z]+/g,'-')+'-remote.png');
+        await matrixRemotePage.locator('#c').screenshot({path:remotePath,scale:'css'});
+        if(fs.statSync(remotePath).size<250)
+          throw Error(label+' Remote Canvas capture is empty');
+      }
+      const screenshotPath=path.join(matrixFolder,
+        label.toLowerCase().replace(/[^a-z]+/g,'-')+'.png');
+      await matrixPage.locator('#c').screenshot({path:screenshotPath,scale:'css'});
+      if(fs.statSync(screenshotPath).size<250)
+        throw Error(label+' visual capture is empty');
+      if(stop)await matrixPage.evaluate(id=>document.getElementById(id).click(),stop);
+      const cleared=await matrixPage.evaluate(wire=>{
+        const runtime=window.DilapidatedRemoteBoard.localRuntimeState();
+        return !wire||(wire==='projectiles'?!runtime.projectiles||!runtime.projectiles.length:
+          !runtime.activeToys.includes(wire));
+      },wire);
+      if(stop&&!cleared)throw Error(label+' failed to stop its runtime');
+      // Entropy Delete intentionally has no lightweight Remote toy field,
+      // but its armed/cancelled state must still be independently observed.
+      if(stop&&!wire){
+        const disabled=await matrixPage.evaluate(()=>
+          document.getElementById('entropy').textContent.includes('off')&&
+          !document.getElementById('toyStatus').textContent.includes('Entropy Delete'));
+        if(!disabled)throw Error(label+' failed to cancel before deleting a piece');
+      }
+      matrixResults.push({toy:label,active:true,visible:after.brightness!==before.baseline,
+        stopped:!!stop,geometryPreserved:true});
+    }
+    await matrixContext.close();
+    await matrixRemoteContext.close();
+    if(matrixResults.length!==16)throw Error('Incomplete non-Zendo toy matrix');
+    result.nonZendoToyMatrix=matrixResults;
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
