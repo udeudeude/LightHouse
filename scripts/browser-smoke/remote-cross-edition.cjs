@@ -24,7 +24,7 @@ function unseal(encoded){
 function broker(){
  const wss=new WebSocketServer({host:'127.0.0.1',port:0,path:'/mqtt'});
  const clients=new Set(),record=[];
- let nextId=0;
+ let nextId=0,held=[],holdStateFrom=null;
  wss.on('connection',socket=>{
   const client={socket,id:++nextId,topics:new Set()};clients.add(client);
   socket.on('close',()=>clients.delete(client));
@@ -56,13 +56,28 @@ function broker(){
       redSweepY:typeof app.redSweepY==='number'?app.redSweepY:null,
       seq:plaintext.sequence});
      const outgoing=packet(0x30,body);
-     for(const peer of clients)if(peer.topics.has(name)&&peer.socket.readyState===1)
-      peer.socket.send(outgoing);
+     for(const peer of clients)if(peer.topics.has(name)&&peer.socket.readyState===1){
+      // Controlled delivery delay operates on the genuine encrypted frame,
+      // not on an application mock. Reverse only Display state acks.
+      if(client.id===holdStateFrom&&peer.id!==client.id&&
+         plaintext.kind==='app'&&plaintext.payload.kind==='state')
+       held.push({peer,outgoing});
+      else peer.socket.send(outgoing);
+     }
     }else if(type===12)socket.send(Buffer.from([0xd0,0]));
    }
   });
  });
- return {wss,clients,record};
+ return {wss,clients,record,
+  holdDisplayAcksFrom(id){holdStateFrom=id;held=[];},
+  heldCount(){return held.length;},
+  releaseReversed(){
+   holdStateFrom=null;
+   const release=held.splice(0).reverse();
+   for(const {peer,outgoing} of release)if(peer.socket.readyState===1)
+    peer.socket.send(outgoing);
+  }
+ };
 }
 function server(){
  return http.createServer((req,res)=>{
@@ -160,6 +175,26 @@ async function run(name,engine,modernRole,origin,relay){
    await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>before)&&
     packets().some(p=>p.appKind==='state'&&p.stateElements>before),25000);
    result.checks.push('Real legacy Controller Add edit, modern Flutter Display authoritative state acknowledgement');
+   // Delay two authentic modern Display acknowledgements, release newest
+   // first, and verify the old Controller keeps the newer optimistic board.
+   const modernDisplayId=packets().find(p=>p.kind==='presence'&&p.role==='display')?.from;
+   if(!modernDisplayId)throw Error('Modern Display encrypted relay socket was not identified');
+   relay.holdDisplayAcksFrom(modernDisplayId);
+   let count=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   for(let i=0;i<2;i++){
+    if(!await old.locator('#add').isVisible())await old.locator('#menu').click();
+    await old.locator('#add').click();
+    await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
+     count,{timeout:12000});
+    count++;
+    await waitUntil(()=>packets().some(p=>p.appKind==='state'&&p.stateElements>=count),12000);
+   }
+   if(relay.heldCount()<2)throw Error('Modern delayed-ack fixture intercepted fewer than two states');
+   relay.releaseReversed();
+   await new Promise(r=>setTimeout(r,500));
+   if(await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length)!==count)
+    throw Error('Older Display ACK rolled back a newer legacy Controller edit');
+   result.checks.push('Two real modern-to-legacy encrypted state acknowledgements reversed without rollback');
    await old.waitForFunction(()=>!document.getElementById('remoteAllowInput').disabled,
     null,{timeout:8000});
    await old.evaluate(()=>document.getElementById('remoteAllowInput').click());
@@ -195,6 +230,26 @@ async function run(name,engine,modernRole,origin,relay){
    await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
     before,{timeout:12000});
    result.checks.push('Actual modern Flutter Controller double-tap, legacy Display adoption and authoritative acknowledgement');
+   // Reverse two authentic legacy Display acknowledgements to a modern
+   // Controller. The next Flutter gesture must retain BOTH earlier adds.
+   const legacyDisplayId=packets().find(p=>p.kind==='presence'&&p.role==='display')?.from;
+   if(!legacyDisplayId)throw Error('Legacy Display encrypted relay socket was not identified');
+   relay.holdDisplayAcksFrom(legacyDisplayId);
+   let count=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   for(const [x,y] of [[360,480],[395,560]]){
+    await modern.mouse.dblclick(x,y,{delay:100});
+    await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
+     count,{timeout:17000});
+    count++;
+   }
+   if(relay.heldCount()<2)throw Error('Legacy delayed-ack fixture intercepted fewer than two states');
+   relay.releaseReversed();
+   await new Promise(r=>setTimeout(r,600));
+   await modern.mouse.dblclick(420,675,{delay:100});
+   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>count),20000);
+   await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
+    count,{timeout:15000});
+   result.checks.push('Two real legacy-to-modern encrypted state acknowledgements reversed without newer Flutter edits disappearing');
    // Force loss of the modern MQTT socket; the Display must re-seed before
    // edits resume. A stale Controller snapshot cannot overwrite a newer board.
    const currentModernId=packets().find(p=>p.kind==='presence'&&p.role==='controller')?.from;
