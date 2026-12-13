@@ -2212,6 +2212,14 @@ async function run(name,engine,origin){
       throw Error('Short landscape calibration reference obstructed by sticky bars: '+
         JSON.stringify(shortDisplayBars));
     await checkPhysicalReferences('landscape at 6.5 logical px/mm');
+    // The old menu permits All categories, so a calibration square can
+    // be visible there as well as under Display. Neither mode may place
+    // the sticky footer on top of its measurable white area.
+    await page.locator('#lhJump-all').click();
+    if((await page.locator('#panel').getAttribute('data-lh-display'))!=='true')
+      throw Error('All menu left its visible calibration reference behind sticky bars');
+    await checkPhysicalReferences('landscape All at 6.5 logical px/mm');
+    await page.locator('#lhJump-display').click();
     await page.screenshot({path:'dilapidated-calibration-atlas/'+name+'-landscape.png',
       scale:'css'});
     await page.reload({waitUntil:'load'});
@@ -2261,6 +2269,8 @@ async function run(name,engine,origin){
     if((await page.locator('#menu').getAttribute('aria-expanded'))!=='true')
       await page.locator('#menu').click();
     await page.locator('#lhJump-file').click();
+    if((await page.locator('#panel').getAttribute('data-lh-display'))!=='false')
+      throw Error('File menu did not recover sticky navigation after calibration');
     await page.locator('#close').evaluate(el=>el.click());
     // The next tests exercise gestures on their existing default-screen
     // fixtures. Restoring their original display calibration is essential:
