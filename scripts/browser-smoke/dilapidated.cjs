@@ -15,12 +15,17 @@ const zendoAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-stones.js')
 const zendoRuleAsset=fs.readFileSync(path.join(path.dirname(file),'zendo-rules.js'),'utf8');
 const menuAsset=fs.readFileSync(path.join(path.dirname(file),'menu-navigation.js'),'utf8');
 const languageAsset=fs.readFileSync(path.join(path.dirname(file),'language-ui.js'),'utf8');
+const languageAccessibilityAsset=fs.readFileSync(path.join(path.dirname(file),'language-accessibility.js'),'utf8');
 const remoteAssets=Object.fromEntries(['remote-wire.js','remote-relay.js','remote-session.js','remote-ui.js'].map(name=>[
   '/'+name,fs.readFileSync(path.join(path.dirname(file),name),'utf8')]));
 const server=http.createServer((req,res)=>{
   if(req.url==='/language-ui.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
     res.end(languageAsset);return;
+  }
+  if(req.url==='/language-accessibility.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
+    res.end(languageAccessibilityAsset);return;
   }
   if(req.url==='/menu-navigation.js'){
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
