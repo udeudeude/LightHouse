@@ -33,7 +33,10 @@ async function run(name,engine,origin){
     await page.locator('#lhJump-display').click();
     ensure(await page.locator('#lhLanguage').count()===1,'Language picker missing');
     for(const code of langs){
+      const beforeLanguage=await page.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
       await page.locator('#lhLanguage').selectOption(code);
+      const afterLanguage=await page.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+      ensure(beforeLanguage===afterLanguage,name+'/'+code+' language changed authoritative board data');
       const sample=await page.evaluate((code)=>{
         const lang=window.DilapidatedLanguage,extra=window.DilapidatedAccessibility;
         const id=value=>document.getElementById(value);
@@ -77,6 +80,14 @@ async function run(name,engine,origin){
         ensure(sample.remote!=='Remote disconnected.',
           name+'/'+code+' Remote status not translated');
       }
+      const safetyEnglish='Remote paired. Waiting for the Table Display board...';
+      await page.evaluate(text=>{document.getElementById('remoteStatus').textContent=text;},safetyEnglish);
+      await page.waitForFunction(({english,code})=>{
+        const shown=document.getElementById('remoteStatus').textContent;
+        return code==='en'?shown===english:shown!==english;
+      },{english:safetyEnglish,code},{timeout:3000});
+      await page.evaluate(()=>{document.getElementById('remoteStatus').textContent='Remote disconnected.';});
+      await page.waitForFunction(()=>document.getElementById('remoteStatus').textContent!=='Remote paired. Waiting for the Table Display board...');
       ensure(sample.geometry.every(x=>x.width>=36&&x.height>=36&&x.left>=0&&x.right<=320),
         name+'/'+code+' navigation clipped at 320px: '+JSON.stringify(sample.geometry));
       await page.locator('#lhJump-file').click();
