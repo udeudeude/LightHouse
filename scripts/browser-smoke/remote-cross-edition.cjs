@@ -285,10 +285,12 @@ async function run(name,engine,modernRole,origin,relay){
    if(!latestControllerId)throw Error('Reconnected Controller identity missing');
    const baseline=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
    relay.holdControllerProposalsFrom(latestControllerId);
-   for(const [x,y] of [[195,755],[315,825]]){
+   const reorderedPositions=[[195,755],[315,825]];
+   for(let i=0;i<reorderedPositions.length;i++){
+    const [x,y]=reorderedPositions[i];
     await modern.mouse.dblclick(x,y,{delay:100});
     await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&
-     p.from===latestControllerId&&p.stateElements>baseline+relay.heldCount()),16000);
+     p.from===latestControllerId&&p.stateElements>=baseline+i+1),16000);
    }
    if(relay.heldCount()<2)throw Error('Two genuine encrypted Controller proposals not intercepted');
    if(await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length)!==baseline)
