@@ -4707,6 +4707,46 @@ async function run(name,engine,origin){
       throw Error('Real Chromium/WebKit underlay catalog has bad pixel coverage or nonblack background: '+
         JSON.stringify(underlayCatalogPixels));
     result.underlayCatalogPixels=underlayCatalogPixels.counts;
+    // The catalog's positive pixel count previously missed a serious
+    // modern-ID mismatch: Martian Chess 4x4 and 4x8 silently painted an
+    // infinite grid. Compare exact modern BoardUnderlay.columns/rows
+    // boundaries with Canvas pixels, including physical empty margins.
+    const martianFinite=await atlasPage.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const input=document.getElementById('ppm');
+      input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+      document.getElementById('resetView').click();
+      const ctx=document.getElementById('c').getContext('2d');
+      const sample=(x,y)=>{
+        let bright=0;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+          bright=Math.max(bright,ctx.getImageData(x+dx,y+dy,1,1).data[0]);
+        return bright;
+      };
+      const result={};
+      for(const item of [
+        {name:'martianChessHalf',width:4,height:4},
+        {name:'martianChess2',width:4,height:8}
+      ]){
+        if(!board.applyProposal({format:'lighthouse-board',version:4,
+          title:'Finite Martian Chess geometry',underlay:item.name,
+          tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed'))
+          return {error:'Unable to stage '+item.name};
+        // viewport 414x896, 2px/mm, 27mm/cell:
+        // x = 99..315 for both, y=340..556 / 232..664.
+        const left=207-item.width*27,top=448-item.height*27;
+        result[item.name]={outer:sample(left,448),
+          inside:sample(207,top),outsideLeft:sample(72,448),
+          outsideBottom:sample(207,720)};
+      }
+      return result;
+    });
+    if(martianFinite.error||
+      Object.values(martianFinite).some(p=>p.outer<25||p.inside<25||
+        p.outsideLeft>12||p.outsideBottom>12))
+      throw Error('Finite modern Martian Chess geometry failed in real browser: '+
+        JSON.stringify(martianFinite));
+    result.martianFinitePixels=martianFinite;
     // Preserve genuine Canvas screenshots of the entire modern catalog.
     // Artifact images can be reviewed against source Flutter references;
     // passing pixel checks alone never establishes qualitative equivalence.
