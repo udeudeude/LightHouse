@@ -30,20 +30,25 @@ void main() {
           LightElement(
             id: 'small',
             size: PyramidSize.small,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(70, 225),
           ),
           LightElement(
             id: 'medium',
             size: PyramidSize.medium,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+
             position: const PhysicalPoint(104, 225),
             illumination: IlluminationPattern.wall,
           ),
           LightElement(
             id: 'large',
             size: PyramidSize.large,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(140, 225),
           ),
         ],
@@ -311,19 +316,25 @@ void main() {
           LightElement(
             id: 'nest-large',
             size: PyramidSize.large,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(104, 225),
           ),
           LightElement(
             id: 'nest-medium',
             size: PyramidSize.medium,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(104, 225),
           ),
           LightElement(
             id: 'nest-small',
             size: PyramidSize.small,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(104, 225),
           ),
         ],
@@ -377,7 +388,9 @@ void main() {
           LightElement(
             id: 'flat-pyramid',
             size: PyramidSize.large,
-            pose: PyramidPose.flat,
+            pose: PyramidPose.flat,            headingDegrees: 0,
+            illumination: IlluminationPattern.full,
+
             position: const PhysicalPoint(104, 225),
           ),
         ],
@@ -398,7 +411,8 @@ void main() {
           LightElement(
             id: 'hollow-pyramid',
             size: PyramidSize.large,
-            pose: PyramidPose.upright,
+            pose: PyramidPose.upright,            headingDegrees: 0,
+
             position: const PhysicalPoint(104, 225),
             illumination: IlluminationPattern.wall,
           ),
