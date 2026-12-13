@@ -200,6 +200,24 @@ async function main(){
  assert.equal(messages.at(-1).payload.ghostTrails,undefined,
   'terminal clear does not leak old movement samples');
 
+ // Actual Flutter receivers need spatial coordinates, intensity and bursts.
+ // Previously the encrypted Remote silently dropped these computed fields.
+ localToyFrame={activeToys:[],effectOpacities:{'pyramid-1':.22},
+  burstCenter:{x:42,y:36,xMm:42,yMm:36},burstProgress:.4,
+  ghostTrailActive:true,ghostTrails:[{id:'pyramid-1',points:[[1,2],[3,4]]}],
+  ghostTrailsModern:{'pyramid-1':[{x:42,y:36,xMm:42,yMm:36},
+                                 {x:43,y:36,xMm:43,yMm:36}]}};
+ localToyChanged();await fireTimers();
+ const spatialPacket=messages.at(-1).payload;
+ assert.equal(spatialPacket.effectOpacities['pyramid-1'],.22);
+ assert.equal(spatialPacket.burstCenter.x,42);
+ assert.equal(spatialPacket.burstProgress,.4);
+ assert.equal(spatialPacket.ghostTrailActive,true);
+ assert.equal(spatialPacket.ghostTrails['pyramid-1'][1].x,43);
+ assert.equal(Array.isArray(spatialPacket.ghostTrails),false,
+  'modern peer requires a PhysicalPoint map, not the compact legacy array');
+ assert.equal(JSON.stringify(documentState),beforeDisplayBoard,
+  'spatial toy projection cannot edit Display board');
  // Static Constellation Draw needs the ordered IDs, not just an activity bit.
  localToyFrame={activeToys:['constellationDraw'],
   constellationElementIds:['pyramid-1','pyramid-2']};
@@ -507,6 +525,13 @@ async function main(){
  assert.equal(messages.at(-1).kind,'runtimeProposal');
  assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1).payload.diceFaces)),
   {kinds:['d20','color'],results:[19,4]});
+ localToyFrame={activeToys:[],effectOpacities:{'pyramid-1':.09},
+  burstCenter:{x:60,y:75,xMm:60,yMm:75},burstProgress:.83};
+ localToyChanged();await fireTimers();
+ assert.equal(messages.at(-1).kind,'runtimeProposal');
+ assert.equal(messages.at(-1).payload.effectOpacities['pyramid-1'],.09);
+ assert.equal(messages.at(-1).payload.burstCenter.y,75);
+ assert.equal(messages.at(-1).payload.burstProgress,.83);
  const modernFirst={revision:2,rollSerial:3,selectedIds:['d20#1'],
   faces:{'d20#1':19},xFraction:.12,yFraction:.14,sizeScale:1};
  const modernSecond={revision:4,rollSerial:6,selectedIds:['color#1'],
