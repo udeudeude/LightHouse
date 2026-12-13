@@ -264,13 +264,14 @@ async function run(name,engine,modernRole,origin,relay){
    if(recovered.slice(0,seedAt).some(p=>
     p.appKind==='proposal'||p.appKind==='runtimeProposal'||p.appKind==='controlCommand'))
     throw Error('Controller published a ghost edit before the new authoritative seed');
-   const count=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
-   if(count<=before)throw Error('Authoritative Display board was lost during reconnect');
+   const countAfterReconnect=await old.evaluate(
+    ()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   if(countAfterReconnect<=before)throw Error('Authoritative Display board was lost during reconnect');
    await modern.mouse.dblclick(420,610,{delay:100});
-   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>count)&&
-    packets().some(p=>p.appKind==='state'&&p.stateElements>count),25000);
+   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>countAfterReconnect)&&
+    packets().some(p=>p.appKind==='state'&&p.stateElements>countAfterReconnect),25000);
    await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
-    count,{timeout:12000});
+    countAfterReconnect,{timeout:12000});
    result.checks.push('Modern Controller real socket loss, fail-closed proposals, Display reseed and fresh post-reconnect edit');
   }
   // Pairing keys remain transient on both web editions, never saved to
