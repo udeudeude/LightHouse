@@ -64,6 +64,19 @@ async function run(name,engine,origin){
       },code);
       ensure(sample.code===code&&sample.savedLanguage===code,
         name+'/'+code+' picker/storage mismatch');
+      const pickerContrast=await page.evaluate(()=>{
+        const style=getComputedStyle(document.getElementById('lhLanguage'));
+        function luminance(color){
+          const nums=(color.match(/[\\d.]+/g)||[]).slice(0,3).map(Number);
+          if(nums.length!==3)return -1;
+          return nums.map(n=>{const x=n/255;return x<=0.04045?x/12.92:Math.pow((x+0.055)/1.055,2.4)})
+            .reduce((sum,n,i)=>sum+n*[0.2126,0.7152,0.0722][i],0);
+        }
+        const ink=luminance(style.webkitTextFillColor||style.color);
+        const paper=luminance(style.backgroundColor);
+        return (Math.max(ink,paper)+0.05)/(Math.min(ink,paper)+0.05);
+      });
+      ensure(pickerContrast>=7,name+'/'+code+' unreadable language selection: contrast '+pickerContrast);
       ensure(sample.sections.length===8&&sample.sections.every(x=>x.label),
         name+'/'+code+' lost a navigation section');
       ensure(sample.sections.every(x=>x.heading===x.aria),
@@ -130,6 +143,17 @@ async function run(name,engine,origin){
       await page.locator('#lhJump-instructions').click();
       await page.locator('#helpToggle').click();
       ensure(await page.locator('#keyboardHelp').isVisible(),name+'/'+code+' help inaccessible');
+      const helpFocus=await page.evaluate(()=>{
+        const dialog=document.getElementById('keyboardHelp');
+        const first=document.querySelector('#lhLocalizedHelp h3');
+        const box=first?first.getBoundingClientRect():null;
+        return {focused:document.activeElement.id,scroll:dialog.scrollTop,
+          firstGuideY:box?box.top:null};
+      });
+      ensure(helpFocus.focused==='helpTitle'&&helpFocus.scroll<=2,
+        name+'/'+code+' help opened below the essential instructions: '+JSON.stringify(helpFocus));
+      if(code!=='en')ensure(helpFocus.firstGuideY>=0&&helpFocus.firstGuideY<568,
+        name+'/'+code+' essential localized help offscreen: '+JSON.stringify(helpFocus));
       if(code!=='en')ensure(await page.locator('#lhLocalizedHelp h3').count()===4,
         name+'/'+code+' localized gesture/keyboard/safety help incomplete');
       fs.mkdirSync('dilapidated-language-atlas',{recursive:true});
