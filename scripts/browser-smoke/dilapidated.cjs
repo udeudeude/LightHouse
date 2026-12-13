@@ -180,7 +180,38 @@ async function run(name,engine,origin){
       throw Error('Main toolbar clips a control at 320-pixel width');
     if(narrow[0].right>narrow[1].left+1||narrow[1].right>narrow[2].left+1)
       throw Error('Responsive toolbar controls overlap');
+    // A cropped product title is not a discoverable menu. These must be
+    // genuine 44px controls, with a fully visible label on 320px Safari.
+    const portraitBar=await page.evaluate(()=>{
+      const ids=['menu','undo','redo'],out={};
+      for(const id of ids){
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        out[id]={label:el.textContent.trim(),height:r.height,width:r.width,
+          left:r.left,right:r.right,top:r.top,bottom:r.bottom};
+      }
+      out.titleHidden=getComputedStyle(document.querySelector('#menu .lhToolbarTitle')).display==='none';
+      return out;
+    });
+    if(!portraitBar.menu.label.startsWith('☰ Menu')||!portraitBar.titleHidden||
+      ['menu','undo','redo'].some(id=>portraitBar[id].height<44||
+        portraitBar[id].top<0||portraitBar[id].bottom>51||
+        portraitBar[id].left<0||portraitBar[id].right>320))
+      throw Error('Compact 320px toolbar label/target acceptance failed: '+
+        JSON.stringify(portraitBar));
     await page.locator('#menu').click();
+    fs.mkdirSync('dilapidated-responsive-atlas',{recursive:true});
+    const portraitPanel=await page.evaluate(()=>{
+      const p=document.getElementById('panel').getBoundingClientRect();
+      return {top:p.top,bottom:p.bottom,left:p.left,right:p.right,
+        expanded:document.getElementById('menu').getAttribute('aria-expanded')};
+    });
+    if(portraitPanel.expanded!=='true'||portraitPanel.top<48||
+      portraitPanel.bottom>568||portraitPanel.left<0||portraitPanel.right>320)
+      throw Error('Portrait menu overlaps toolbar or falls outside viewport: '+
+        JSON.stringify(portraitPanel));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-portrait.png',
+      scale:'css'});
+
     // Real-browser navigation: one tap reaches commands formerly buried in
     // a long, unstructured menu; filtering never changes the board.
     const sections=await page.locator('#lhMenuNavigation .lhMenuLinks button').allTextContents();
@@ -228,6 +259,90 @@ async function run(name,engine,origin){
     if(!(await page.locator('#diceToggle').isVisible())||
       (await page.locator('#add').isVisible()))
       throw Error('Clearing search failed to restore the chosen Toys tab');
+    // Exercise an actual browser orientation-style resize with the menu
+    // open, rather than trusting static CSS or only portrait geometry.
+    await page.setViewportSize({width:568,height:320});
+    const landscape=await page.evaluate(()=>{
+      const box=id=>{
+        const r=document.getElementById(id).getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,
+          width:r.width,height:r.height};
+      };
+      const p=document.getElementById('panel');
+      return {bar:['menu','undo','redo'].map(box),panel:box('panel'),
+        nav:box('lhMenuNavigation'),search:box('lhMenuSearch'),
+        close:box('close'),scrollable:p.scrollHeight>p.clientHeight,
+        expanded:document.getElementById('menu').getAttribute('aria-expanded')};
+    });
+    if(landscape.expanded!=='true'||landscape.panel.top<48||
+      landscape.panel.bottom>320||landscape.panel.left<0||
+      landscape.panel.right>568||landscape.nav.bottom>landscape.panel.bottom||
+      landscape.search.height<44||
+      landscape.bar.some(rect=>rect.height<44||rect.left<0||
+        rect.right>568||rect.bottom>51))
+      throw Error('Landscape menu toolbar/index/scroll geometry failed: '+
+        JSON.stringify(landscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape.png',
+      scale:'css'});
+    // A full, tall File tab must scroll on 320px-high landscape screens,
+    // without losing the sticky Close control.
+    await page.locator('#lhJump-file').click();
+    const landscapeFile=await page.evaluate(()=>{
+      const panel=document.getElementById('panel'),close=document.getElementById('close');
+      panel.scrollTop=panel.scrollHeight;
+      const r=close.getBoundingClientRect(),p=panel.getBoundingClientRect();
+      return {scrollable:panel.scrollHeight>panel.clientHeight,
+        closeTop:r.top,closeBottom:r.bottom,closeHeight:r.height,
+        panelBottom:p.bottom};
+    });
+    if(!landscapeFile.scrollable||landscapeFile.closeHeight<44||
+      landscapeFile.closeTop<48||
+      landscapeFile.closeBottom>landscapeFile.panelBottom+1)
+      throw Error('Landscape File menu cannot scroll while retaining Close: '+
+        JSON.stringify(landscapeFile));
+    await page.locator('#lhJump-toys').click();
+    // Short landscape must not hide either Dice Bubble's close/roll controls
+    // outside the glass, even when both independent windows are visible.
+    await page.locator('#diceToggle').evaluate(el=>el.click());
+    await page.locator('#diceToggleSecond').evaluate(el=>el.click());
+    const diceLandscape=await page.evaluate(()=>{
+      return ['diceBubble','diceBubbleSecond'].map(id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        const close=document.getElementById(id==='diceBubble'?'diceClose':'diceCloseSecond')
+          .getBoundingClientRect();
+        return {id,visible:getComputedStyle(el).display!=='none',
+          left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,
+          contentHeight:el.scrollHeight,closeHeight:close.height,
+          closeTop:close.top,closeBottom:close.bottom};
+      });
+    });
+    if(diceLandscape.some(win=>!win.visible||win.left<0||win.right>568||
+      win.top<0||win.bottom>321||win.height>263||win.closeHeight<44))
+      throw Error('Dual Dice Bubble controls clip in landscape: '+
+        JSON.stringify(diceLandscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape-dice.png',
+      scale:'css'});
+    await page.locator('#diceCloseSecond').evaluate(el=>el.click());
+    await page.locator('#diceClose').evaluate(el=>el.click());
+    // The Master-rule picker previously had a fixed 174px top margin, which
+    // left its bottom below 320px and made several rule options unreachable.
+    await page.evaluate(()=>window.DilapidatedZendoRules.open());
+    const zendoLandscape=await page.evaluate(()=>{
+      const el=document.getElementById('zendoRulesPanel'),r=el.getBoundingClientRect();
+      return {visible:getComputedStyle(el).display!=='none',
+        top:r.top,bottom:r.bottom,left:r.left,right:r.right,
+        height:r.height,scrollable:el.scrollHeight>el.clientHeight};
+    });
+    if(!zendoLandscape.visible||zendoLandscape.top<50||
+      zendoLandscape.bottom>321||zendoLandscape.left<0||
+      zendoLandscape.right>568||zendoLandscape.height<100)
+      throw Error('Master rule controls clip in short landscape: '+
+        JSON.stringify(zendoLandscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape-zendo.png',
+      scale:'css'});
+    await page.locator('#zendoRulesClose').evaluate(el=>el.click());
+    result.responsiveScreenshots=4;
+    await page.setViewportSize({width:320,height:568});
     await page.locator('#lhJump-display').click();
     if(!(await page.locator('#sharpTips').isVisible()))
       throw Error('Display section is missing the sharp triangle control');
@@ -4592,6 +4707,46 @@ async function run(name,engine,origin){
       throw Error('Real Chromium/WebKit underlay catalog has bad pixel coverage or nonblack background: '+
         JSON.stringify(underlayCatalogPixels));
     result.underlayCatalogPixels=underlayCatalogPixels.counts;
+    // The catalog's positive pixel count previously missed a serious
+    // modern-ID mismatch: Martian Chess 4x4 and 4x8 silently painted an
+    // infinite grid. Compare exact modern BoardUnderlay.columns/rows
+    // boundaries with Canvas pixels, including physical empty margins.
+    const martianFinite=await atlasPage.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const input=document.getElementById('ppm');
+      input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+      document.getElementById('resetView').click();
+      const ctx=document.getElementById('c').getContext('2d');
+      const sample=(x,y)=>{
+        let bright=0;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)
+          bright=Math.max(bright,ctx.getImageData(x+dx,y+dy,1,1).data[0]);
+        return bright;
+      };
+      const result={};
+      for(const item of [
+        {name:'martianChessHalf',width:4,height:4},
+        {name:'martianChess2',width:4,height:8}
+      ]){
+        if(!board.applyProposal({format:'lighthouse-board',version:4,
+          title:'Finite Martian Chess geometry',underlay:item.name,
+          tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed'))
+          return {error:'Unable to stage '+item.name};
+        // viewport 414x896, 2px/mm, 27mm/cell:
+        // x = 99..315 for both, y=340..556 / 232..664.
+        const left=207-item.width*27,top=448-item.height*27;
+        result[item.name]={outer:sample(left,448),
+          inside:sample(207,top),outsideLeft:sample(72,448),
+          outsideBottom:sample(207,720)};
+      }
+      return result;
+    });
+    if(martianFinite.error||
+      Object.values(martianFinite).some(p=>p.outer<25||p.inside<25||
+        p.outsideLeft>12||p.outsideBottom>12))
+      throw Error('Finite modern Martian Chess geometry failed in real browser: '+
+        JSON.stringify(martianFinite));
+    result.martianFinitePixels=martianFinite;
     // Preserve genuine Canvas screenshots of the entire modern catalog.
     // Artifact images can be reviewed against source Flutter references;
     // passing pixel checks alone never establishes qualitative equivalence.
