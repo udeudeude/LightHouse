@@ -500,10 +500,8 @@ class RemoteSession extends ChangeNotifier {
   Future<void> _handleEncryptedSignal(String encoded, int generation) async {
     if (_closed || generation != _relayGeneration) return;
     final envelope = await _decryptMap(encoded);
-    if (_closed || generation != _relayGeneration ||
-        envelope == null || envelope['sender'] == _clientId) {
-      return;
-    }
+    if (_closed || generation != _relayGeneration) return;
+    if (envelope == null || envelope['sender'] == _clientId) return;
     final sender = envelope['sender'];
     final kind = envelope['kind'];
     final rawPayload = envelope['payload'];
