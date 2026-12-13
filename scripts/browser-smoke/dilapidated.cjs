@@ -5305,6 +5305,14 @@ async function run(name,engine,origin){
           !runtime.activeToys.includes(wire));
       },wire);
       if(stop&&!cleared)throw Error(label+' failed to stop its runtime');
+      // Entropy Delete intentionally has no lightweight Remote toy field,
+      // but its armed/cancelled state must still be independently observed.
+      if(stop&&!wire){
+        const disabled=await matrixPage.evaluate(()=>
+          document.getElementById('entropy').textContent.includes('off')&&
+          !document.getElementById('toyStatus').textContent.includes('Entropy Delete'));
+        if(!disabled)throw Error(label+' failed to cancel before deleting a piece');
+      }
       matrixResults.push({toy:label,active:true,visible:after.brightness!==before.baseline,
         stopped:!!stop,geometryPreserved:true});
     }
