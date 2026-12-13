@@ -100,10 +100,8 @@ class RemoteRelaySequenceWindow {
   static const int maximumSenders = 64;
 
   bool accept(String sender, Object? sequence) {
-    if (sender.isEmpty || sender.length > 128 ||
-        sequence is! int || sequence < 1) {
-      return false;
-    }
+    if (sender.isEmpty || sender.length > 128) return false;
+    if (sequence is! int || sequence < 1) return false;
     final previous = _lastBySender[sender];
     if (previous != null && sequence <= previous) return false;
     if (previous == null && _lastBySender.length >= maximumSenders) {
