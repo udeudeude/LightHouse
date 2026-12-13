@@ -52,6 +52,9 @@ function broker(){
       role:plaintext.payload.role||plaintext.payload.payload?.role||null,
       stateElements:plaintext.payload.payload?.state?.elements?.length??null,
       stateTitle:plaintext.payload.payload?.state?.title??null,
+      privateMasterFields:!!(plaintext.payload.payload?.state?.tableData&&
+       (Object.hasOwn(plaintext.payload.payload.state.tableData,'zendoRuleIndex')||
+        Object.hasOwn(plaintext.payload.payload.state.tableData,'zendoRuleVisible'))),
       runtimeToys:Array.isArray(app.activeToys)?app.activeToys.slice(0,24):[],
       redSweepY:typeof app.redSweepY==='number'?app.redSweepY:null,
       seq:plaintext.sequence});
@@ -146,16 +149,19 @@ async function run(name,engine,modernRole,origin,relay){
   const modernUrl=origin+'/LightHouse/index.html#lhRoom='+room+'&lhKey='+key+'&lhRole='+modernRole;
   const oldRole=modernRole==='controller'?'display':'controller';
   await Promise.all([modern.goto(modernUrl),old.goto(origin+'/board.html')]);
-  if(oldRole==='display'){
-   await old.evaluate(()=>{
-    window.DilapidatedRemoteBoard.applyProposal({
-     format:'lighthouse-board',version:4,title:'Cross edition authority',
-     underlay:'none',elements:[{id:'cross-piece',kind:'pyramid',size:'large',
-      pose:'upright',headingDegrees:0,illumination:'wall',
-      position:{xMm:22,yMm:28}}],structures:[]
-    },'seed');
-   });
-  }
+  // Both peers begin with a private Master card. Pairing or adopting a
+  // remote board must not publish, import or erase either device's secret.
+  await old.evaluate(oldRole=>{
+   const state={
+    format:'lighthouse-board',version:4,title:'Cross edition authority',
+    underlay:'none',tableData:{zendoRuleIndex:23,zendoRuleVisible:true},
+    elements:oldRole==='display'?[{id:'cross-piece',kind:'pyramid',
+     size:'large',pose:'upright',headingDegrees:0,illumination:'wall',
+     position:{xMm:22,yMm:28}}]:[],structures:[]
+   };
+   if(!window.DilapidatedRemoteBoard.applyProposal(state,'seed'))
+    throw Error('Could not prime local private Master rule');
+  },oldRole);
   await old.evaluate(({oldRole,code})=>{
    document.getElementById('remoteRole').value=oldRole;
    document.getElementById('remoteCode').value=code;
@@ -318,6 +324,15 @@ async function run(name,engine,modernRole,origin,relay){
     throw Error('Role swap corrupted the authoritative legacy board');
    result.checks.push('Real Flutter Swap Roles menu sends authenticated role transition; lightweight peer fails closed preserving board');
   }
+  if(packets().some(p=>p.privateMasterFields))
+   throw Error('A real encrypted cross-edition board packet disclosed the Master rule');
+  const localRule=await old.evaluate(()=>{
+   const data=window.DilapidatedRemoteBoard.exportState().tableData||{};
+   return {index:data.zendoRuleIndex,visible:data.zendoRuleVisible};
+  });
+  if(localRule.index!==23||localRule.visible!==true)
+   throw Error('Remote seed or proposal erased the local Zendo Master rule');
+  result.checks.push('No private Master rule on the wire; real legacy Master rule preserved locally');
   // Pairing keys remain transient on both web editions, never saved to
   // browser storage or cookies. The encrypted MQTT broker authenticated all
   // recorded publications using the actual session key.
