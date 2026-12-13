@@ -817,6 +817,20 @@ function cornerRicochetState(){
  return toyRicochets.map(function(p){return{xMm:p.x,yMm:p.y,
   velocityX:p.vx,velocityY:p.vy,edgeHits:p.hits,escaping:p.escaping};});
 }
+// Modern PhysicalPoint uses x/y, while older lightweight peers use xMm/yMm.
+// Send both, and keep the old local runtime fixture shape unchanged.
+function wireMmPoint(x,y){return{x:x,y:y,xMm:x,yMm:y};}
+function modernGhostTrailFrame(compact){
+ var trails=Object.create(null),bx=(c.width/2+ox)/ppm,
+  by=(c.height/2+oy)/ppm,i,j,p,points;
+ for(i=0;i<compact.length;i++){
+  p=compact[i];points=[];
+  for(j=0;j<p.points.length;j++)points.push(wireMmPoint(
+   bx+p.points[j][0],by+p.points[j][1]));
+  trails[p.id]=points;
+ }
+ return trails;
+}
 function localRuntimeState(){
  var now=toyNow(),toys=[],frame={activeToys:toys,roundedTriangleTips:!sharpTriangleTips},duration,position,i,p;
  if(toyTimer){
@@ -834,7 +848,9 @@ function localRuntimeState(){
  if(toyRadarAt){toys.push('radar');frame.radarAngleDegrees=radarPosition(now,toyRadarAt,toyRadarOffset);}
  if(toyHeartbeatAt){toys.push('heartbeat');frame.heartbeatOddId=toyHeartbeatOddId;
   frame.heartbeatElapsedMs=Math.max(0,now-toyHeartbeatAt);}
- if(ghostPathsActive){toys.push('ghostPaths');frame.ghostTrails=ghostPathsWire();}
+ if(ghostPathsActive){toys.push('ghostPaths');frame.ghostTrailActive=true;
+   frame.ghostTrails=ghostPathsWire();
+   frame.ghostTrailsModern=modernGhostTrailFrame(frame.ghostTrails);}
  var constellationIds=constellationLiveIds(toyConstellationIds);
  if(constellationIds.length>=2){toys.push('constellationDraw');
   frame.constellationElementIds=constellationIds;}
@@ -847,25 +863,25 @@ function localRuntimeState(){
   frame.projectiles=[];
   for(i=0;i<toyRicochets.length;i++){
    p=toyRicochets[i];
-   frame.projectiles.push({position:{xMm:p.x,yMm:p.y},
-    velocity:{xMm:p.vx,yMm:p.vy},radiusMm:p.r,
+   frame.projectiles.push({position:wireMmPoint(p.x,p.y),
+    velocity:wireMmPoint(p.vx,p.vy),radiusMm:p.r,
     ricochet:true,edgeHits:p.hits,escaping:!!p.escaping});
   }
   for(i=0;i<gunShots.length;i++){
-   p=gunShots[i];frame.projectiles.push({position:{xMm:p.x,yMm:p.y},
-    velocity:{xMm:p.vx,yMm:p.vy},radiusMm:p.r,
+   p=gunShots[i];frame.projectiles.push({position:wireMmPoint(p.x,p.y),
+    velocity:wireMmPoint(p.vx,p.vy),radiusMm:p.r,
     ricochet:false,edgeHits:0,escaping:false});
   }
  }
  if(gunImpacts.length){
   frame.impacts=[];
   for(i=0;i<gunImpacts.length;i++){
-   p=gunImpacts[i];frame.impacts.push({position:{xMm:p.x,yMm:p.y},
+   p=gunImpacts[i];frame.impacts.push({position:wireMmPoint(p.x,p.y),
     lifeSeconds:Math.max(0,Math.min(.8,(p.endsAt-now)/1000))});
   }
  }
  var localZone=randomEventFrame(now,toyEventZone);
- if(localZone){toys.push('eventZone');frame.eventZoneCenter=localZone.center;
+ if(localZone){toys.push('eventZone');frame.eventZoneCenter=wireMmPoint(localZone.center.xMm,localZone.center.yMm);
   frame.eventZoneRadiusMm=localZone.radiusMm;
   frame.eventZoneProgress=localZone.progress;frame.eventZoneDismiss=localZone.dismiss;}
  if(toyTriangleAt)toys.push('triangleBounce');
@@ -881,7 +897,7 @@ function localRuntimeState(){
  // represented by persistent activeToys entries.
  frame.effectOpacities=localLightOpacities(now);
  var burst=localLotteryBurst(now);
- frame.burstCenter=burst?burst.center:null;
+ frame.burstCenter=burst?wireMmPoint(burst.center.xMm,burst.center.yMm):null;
  frame.burstProgress=burst?burst.progress:null;
  var dice=window.DilapidatedDiceBubble,secondDice=window.DilapidatedSecondDiceBubble;
  var diceFrame=dice&&dice.localRuntimeState?dice.localRuntimeState():null;
@@ -1007,9 +1023,8 @@ function applyRemoteRuntime(payload){
   burstCenter=payload.burstCenter===undefined?null:payload.burstCenter;
   burstProgress=payload.burstProgress===undefined?null:payload.burstProgress;
   if(burstCenter!==null){
-   if(!burstCenter||Object.prototype.toString.call(burstCenter)!=='[object Object]'||
-      !validWirePoint(burstCenter,10000))return false;
-   burstCenter={xMm:burstCenter.xMm,yMm:burstCenter.yMm};
+   burstCenter=normalizeRemotePoint(burstCenter,10000);
+   if(!burstCenter)return false;
   }
   if(burstProgress!==null&&
      (typeof burstProgress!=='number'||!isFinite(burstProgress)||
@@ -1028,13 +1043,12 @@ function applyRemoteRuntime(payload){
    // Modern peers may advertise a toy without compact projection fields.
    if(zc===undefined||zr===undefined||zp===undefined||zd===undefined)eventZone=false;
    else{
-    if(!zc||Object.prototype.toString.call(zc)!=='[object Object]'||
-       typeof zc.xMm!=='number'||!isFinite(zc.xMm)||zc.xMm<0||zc.xMm>10000||
-       typeof zc.yMm!=='number'||!isFinite(zc.yMm)||zc.yMm<0||zc.yMm>10000||
+    var zPoint=normalizeRemotePoint(zc,10000);
+    if(!zPoint||zPoint.xMm<0||zPoint.yMm<0||
        typeof zr!=='number'||!isFinite(zr)||zr<6||zr>1000||
        typeof zp!=='number'||!isFinite(zp)||zp<0||zp>1||
        typeof zd!=='number'||!isFinite(zd)||zd<0||zd>1)return false;
-    zoneFrame={center:{xMm:zc.xMm,yMm:zc.yMm},radiusMm:zr,progress:zp,dismiss:zd};
+    zoneFrame={center:zPoint,radiusMm:zr,progress:zp,dismiss:zd};
     zoneKey=JSON.stringify(zoneFrame);
    }
   }
@@ -1170,13 +1184,12 @@ if(ghost){
       points.length>84)return false;
    for(gj=0;gj<points.length;gj++){
     point=points[gj];
-    if(!point||Object.prototype.toString.call(point)!=='[object Object]'||
-       typeof point.xMm!=='number'||!isFinite(point.xMm)||Math.abs(point.xMm)>10000||
-       typeof point.yMm!=='number'||!isFinite(point.yMm)||Math.abs(point.yMm)>10000)return false;
+    var resolvedPoint=normalizeRemotePoint(point,10000);
+    if(!resolvedPoint)return false;
     // Modern points are absolute physical-table coordinates, whereas
     // the lightweight Canvas trail painter expects board-local coordinates.
     if(gj>=points.length-42)wirePoints.push({
-     xMm:point.xMm-originMmX,yMm:point.yMm-originMmY});
+     xMm:resolvedPoint.xMm-originMmX,yMm:resolvedPoint.yMm-originMmY});
    }
    // Keep the most informative sixteen recent traces, bounded for old Safari.
    if(toyPiece(gk)&&points.length>=2)
@@ -1195,10 +1208,20 @@ if(ghost){
   rawProjectiles=payload.projectiles,rawImpacts=payload.impacts,
   rawAngles=payload.sideGunAnglesDegrees,rawAmmo=payload.sideGunAmmo,
   pi,gunPos,gunVel,gunRadius,gunEntry,gunHit,gunLife;
- function validWirePoint(point,limit){
-  return point&&Object.prototype.toString.call(point)==='[object Object]'&&
-   typeof point.xMm==='number'&&isFinite(point.xMm)&&Math.abs(point.xMm)<=limit&&
-   typeof point.yMm==='number'&&isFinite(point.yMm)&&Math.abs(point.yMm)<=limit;
+ // Accept modern {x,y} and lightweight {xMm,yMm}, rejecting
+ // contradictory aliases and incomplete coordinates atomically.
+ function normalizeRemotePoint(point,limit){
+  if(!point||Object.prototype.toString.call(point)!=='[object Object]')return null;
+  var modern=point.x!==undefined||point.y!==undefined,
+   legacy=point.xMm!==undefined||point.yMm!==undefined;
+  if(!modern&&!legacy)return null;
+  var x=modern?point.x:point.xMm,y=modern?point.y:point.yMm;
+  if(typeof x!=='number'||!isFinite(x)||Math.abs(x)>limit||
+     typeof y!=='number'||!isFinite(y)||Math.abs(y)>limit)return null;
+  if(modern&&legacy&&(typeof point.xMm!=='number'||!isFinite(point.xMm)||
+     typeof point.yMm!=='number'||!isFinite(point.yMm)||
+     Math.abs(point.xMm-x)>0.000001||Math.abs(point.yMm-y)>0.000001))return null;
+  return{xMm:x,yMm:y};
  }
  if(rawProjectiles!==undefined&&rawProjectiles!==null){
   if(Object.prototype.toString.call(rawProjectiles)!=='[object Array]'||
@@ -1207,15 +1230,17 @@ if(ghost){
    gunEntry=rawProjectiles[pi];
    if(!gunEntry||Object.prototype.toString.call(gunEntry)!=='[object Object]')return false;
    gunPos=gunEntry.position;gunVel=gunEntry.velocity;gunRadius=gunEntry.radiusMm;
-   if(!validWirePoint(gunPos,10000)||!validWirePoint(gunVel,1000)||
+   var resolvedPos=normalizeRemotePoint(gunPos,10000),
+     resolvedVel=normalizeRemotePoint(gunVel,1000);
+   if(!resolvedPos||!resolvedVel||
       typeof gunRadius!=='number'||!isFinite(gunRadius)||gunRadius<=0||gunRadius>10||
       gunEntry.ricochet!==undefined&&typeof gunEntry.ricochet!=='boolean'||
       gunEntry.escaping!==undefined&&typeof gunEntry.escaping!=='boolean'||
       gunEntry.edgeHits!==undefined&&(typeof gunEntry.edgeHits!=='number'||
        !isFinite(gunEntry.edgeHits)||Math.floor(gunEntry.edgeHits)!==gunEntry.edgeHits||
        gunEntry.edgeHits<0||gunEntry.edgeHits>100))return false;
-   remoteProjectiles.push({position:{xMm:gunPos.xMm,yMm:gunPos.yMm},
-    velocity:{xMm:gunVel.xMm,yMm:gunVel.yMm},radiusMm:gunRadius,
+   remoteProjectiles.push({position:resolvedPos,
+    velocity:resolvedVel,radiusMm:gunRadius,
     ricochet:gunEntry.ricochet===true,edgeHits:gunEntry.edgeHits||0,
     escaping:gunEntry.escaping===true});
   }
@@ -1227,10 +1252,10 @@ if(ghost){
   for(pi=0;pi<rawImpacts.length;pi++){
    gunHit=rawImpacts[pi];
    if(!gunHit||Object.prototype.toString.call(gunHit)!=='[object Object]'||
-      !validWirePoint(gunHit.position,10000))return false;
+      !normalizeRemotePoint(gunHit.position,10000))return false;
    gunLife=gunHit.lifeSeconds;
    if(typeof gunLife!=='number'||!isFinite(gunLife)||gunLife<0||gunLife>1.2)return false;
-   remoteImpacts.push({position:{xMm:gunHit.position.xMm,yMm:gunHit.position.yMm},
+   remoteImpacts.push({position:normalizeRemotePoint(gunHit.position,10000),
     lifeSeconds:gunLife});
   }
   impactKey=JSON.stringify(remoteImpacts);
