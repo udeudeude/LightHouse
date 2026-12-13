@@ -2263,14 +2263,18 @@ async function run(name,engine,origin){
       el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await assertPhysicalCalibration('restored 6.5 physical scale');
-    // The following existing gesture scenario opens File and presses Add.
-    // Restore its original File category, not a hidden Display category,
-    // after the independent calibration scenario has finished.
+    // File must regain its sticky navigation after Display references,
+    // then restore the suite's pre-calibration All category. Subsequent
+    // end-to-end scenarios combine File imports with Edit collision and
+    // structure controls; leaving File selected hides those controls.
     if((await page.locator('#menu').getAttribute('aria-expanded'))!=='true')
       await page.locator('#menu').click();
     await page.locator('#lhJump-file').click();
     if((await page.locator('#panel').getAttribute('data-lh-display'))!=='false')
       throw Error('File menu did not recover sticky navigation after calibration');
+    await page.locator('#lhJump-all').click();
+    if((await page.locator('#lhJump-all').getAttribute('aria-pressed'))!=='true')
+      throw Error('Calibration tests did not restore cross-category All menu');
     await page.locator('#close').evaluate(el=>el.click());
     // The next tests exercise gestures on their existing default-screen
     // fixtures. Restoring their original display calibration is essential:
