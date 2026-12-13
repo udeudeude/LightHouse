@@ -10,9 +10,12 @@ const {chromium} = require('playwright');
 
 const modernRoot = path.resolve(process.argv[2] || 'modern-underlay-atlas');
 const oldRoot = path.resolve(process.argv[3] || 'dilapidated-underlay-atlas');
+const pieceRoot = path.resolve('modern-piece-atlas');
+const oldPieceRoot = path.resolve('dilapidated-piece-atlas');
 const outRoot = path.resolve('underlay-modern-comparisons');
 const metrics = [];
 const metadata = JSON.parse(fs.readFileSync(path.join(modernRoot,'metadata.json'),'utf8'));
+const pieceFixtures = JSON.parse(fs.readFileSync(path.join(pieceRoot,'manifest.json'),'utf8'));
 
 async function compare(page, modernPath, oldPath, makeScreenshot, outputPath) {
   const modern = 'data:image/png;base64,'+fs.readFileSync(modernPath).toString('base64');
@@ -144,13 +147,27 @@ async function main(){
         metrics.push(result);
       }
     }
+    for(const engine of ['Chromium','WebKit']){
+      for(const fixture of pieceFixtures){
+        const modern=path.join(pieceRoot,fixture.file);
+        const old=path.join(oldPieceRoot,engine,fixture.file);
+        if(!fs.existsSync(modern)||!fs.existsSync(old))
+          throw Error('Missing matched modern/old piece scene '+fixture.name);
+        const screenshot=engine==='Chromium';
+        const target=path.join(outRoot,fixture.file);
+        const scores=await compare(page,modern,old,screenshot,target);
+        metrics.push({browser:engine,underlay:'piece:'+fixture.name,
+          pixelsPerMm:2,...scores});
+      }
+    }
   }finally{await context.close();await browser.close();}
   const sorted=[...metrics].sort((a,b)=>
     Math.min(a.modernToHistorical,a.historicalToModern)-
     Math.min(b.modernToHistorical,b.historicalToModern));
   const report={
     matched:metrics.length,
-    comparedUnderlays:[...new Set(metrics.map(m=>m.underlay))].length,
+    comparedUnderlays:[...new Set(metadata.map(m=>m.underlay))].length,
+    comparedPieceScenes:pieceFixtures.length,
     worst:sorted.slice(0,14),
     metrics
   };
@@ -165,7 +182,8 @@ async function main(){
   // This report is an honest diagnostic until actual comparison images
   // have been inspected and per-board acceptance thresholds established.
   // Do not silently equate screenshot capture with full visual parity.
-  if(report.matched!==88||report.comparedUnderlays!==22)
+  if(report.matched!==88+pieceFixtures.length*2||
+    report.comparedUnderlays!==22||report.comparedPieceScenes!==8)
     throw Error('Incomplete modern/Dilapidated screenshot matrix');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
