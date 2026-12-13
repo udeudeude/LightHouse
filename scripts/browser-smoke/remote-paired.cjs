@@ -57,7 +57,7 @@ function mqttBroker(){
 }
 const staticServer=http.createServer((req,res)=>{
  const name=(req.url||'').split('?')[0].replace(/^\/+/,'');
- if(!/^(board\.html|remote-(?:wire|relay|session|ui)\.js|menu-navigation\.js|language-ui\.js|dice-(?:bubble|geometry)\.js|zendo-(?:stones|rules)\.js)$/.test(name))
+ if(!/^(board\.html|remote-(?:wire|relay|session|ui)\.js|menu-navigation\.js|language-ui\.js|language-accessibility\.js|dice-(?:bubble|geometry)\.js|zendo-(?:stones|rules)\.js)$/.test(name))
   return res.writeHead(404).end();
  try{
   const data=fs.readFileSync(path.join(root,name));
