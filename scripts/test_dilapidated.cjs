@@ -5489,3 +5489,48 @@ canvasContext.moveTo=gridOldMove;canvasContext.lineTo=gridOldLine;
 canvasContext.stroke=gridOldStroke;canvasContext.strokeRect=gridOldStrokeRect;
 canvasContext.fillRect=gridOldFillRect;
 console.log('Dilapidated Lighthouse: modern rectangular underlay line weights, exact boundary counts, checker shading and bounded Canvas work.');
+
+
+// Ten minutes of simulated *active* Safari time: prove that the fast 50-ms
+// Canvas clock does not issue 12,000 expensive UI reflows, leak retained
+// samples, save board edits, or keep repainting after the toy is stopped.
+// This is algorithmic software acceptance, not a real iPad battery test.
+click('clear');
+ui.grid.value='none';ui.grid.onchange();
+const soakBoardBefore=exported();
+click('redSweep');click('radar');
+assert.equal(toyIntervals.size,1,'two continuous effects share one ticker');
+assert.equal(Array.from(toyIntervalDelays.values())[0],50);
+const beforeSoakPaints=context.paintFrames;
+const beforeSoakUi=context.toyUiRefreshes;
+const beforeSoakWrites=context.toyUiWrites;
+for(let soakTick=0;soakTick<12000;soakTick++)advanceToys(50);
+const soakUiCost=context.toyUiRefreshes-beforeSoakUi;
+const soakWrites=context.toyUiWrites-beforeSoakWrites;
+assert.ok(context.paintFrames-beforeSoakPaints>=11999,
+  'ten-minute visible animation should continue painting');
+assert.ok(soakUiCost>1000&&soakUiCost<=2500,
+  'fifty-millisecond Canvas should not force equally fast menu refreshes: '+soakUiCost);
+assert.ok(soakWrites<=6,
+  'stable toy controls should not repeatedly replace identical HTML: '+soakWrites);
+assert.ok(context.recentPaints.length<=120,
+  'long-lived drawing histories must stay bounded');
+assert.deepEqual(exported().elements,soakBoardBefore.elements,
+  'a visual-only continuous toy must not alter the saved physical board');
+const paintedAtSuspend=context.paintFrames;
+document.hidden=true;events['document:visibilitychange']();
+assert.equal(toyIntervals.size,0,'hidden Safari stops the animation interval');
+for(let hiddenTick=0;hiddenTick<100;hiddenTick++)advanceToys(50);
+assert.equal(context.paintFrames,paintedAtSuspend,
+  'hidden time must not consume Canvas paint cycles');
+document.hidden=false;events['document:visibilitychange']();
+assert.equal(toyIntervals.size,1,'visible Safari resumes one shared ticker');
+click('radar');click('redSweep');
+assert.equal(toyIntervals.size,0,'stopping all effects releases the clock');
+const stoppedPaints=context.paintFrames;
+for(let idleTick=0;idleTick<200;idleTick++)advanceToys(50);
+assert.equal(context.paintFrames,stoppedPaints,
+  'idle board must not keep repainting after its last animation ends');
+assert.match(context.boardDiagnostics(),/Toy clock interval: 0 ms/);
+assert.match(ui.toyStatus.innerHTML,/Toys inactive/);
+console.log('Dilapidated Lighthouse: 10-minute virtual-time Canvas soak, throttled DOM, bounded memory, background pause and true idle passed.');
