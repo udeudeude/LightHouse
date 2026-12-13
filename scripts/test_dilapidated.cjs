@@ -2661,6 +2661,57 @@ assert.equal(remoteBoard.applyRuntime({activeToys:[],
  eventZoneCenter:null,eventZoneRadiusMm:null,eventZoneProgress:null,
  eventZoneDismiss:0}),true);
 assert.equal(remoteBoard.remoteRuntimeState().eventZone,null);
+// Actual Flutter Remote uses PhysicalPoint.toJson with x/y, NOT xMm/yMm.
+// Mirror its source contract and test whole-frame atomicity for mixed aliases.
+assert.match(modernToySource,/'x': point\.xMm/);
+assert.match(modernToySource,/'y': point\.yMm/);
+const trueModernBurst={activeToys:[],effectOpacities:{[modernLightId]:.31},
+ burstCenter:{x:65,y:80},burstProgress:.35};
+assert.equal(remoteBoard.applyRuntime(trueModernBurst),true);
+assert.deepEqual(JSON.parse(JSON.stringify(remoteBoard.remoteRuntimeState().burstCenter)),
+ {xMm:65,yMm:80});
+const goodModernSnapshot=JSON.stringify(remoteBoard.remoteRuntimeState());
+for(const bad of [{x:65,yMm:80},{x:65,y:80,xMm:61,yMm:80},
+ {x:NaN,y:80},{x:65,y:Infinity},{x:10001,y:80}]){
+ assert.equal(remoteBoard.applyRuntime({...trueModernBurst,burstCenter:bad}),false,
+  'reject incomplete, contradictory and nonfinite modern PhysicalPoint bursts');
+ assert.equal(JSON.stringify(remoteBoard.remoteRuntimeState()),goodModernSnapshot,
+  'a bad modern burst must never erase the valid frame');
+}
+assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:true,
+ ghostTrails:{[modernLightId]:[
+  {x:modernTrailAnchor.xMm-20,y:modernTrailAnchor.yMm},
+  {x:modernTrailAnchor.xMm,y:modernTrailAnchor.yMm}]} }),true);
+assert.equal(remoteBoard.remoteRuntimeState().ghostTrails[modernLightId].length,2);
+const modernGhostSnapshot=JSON.stringify(remoteBoard.remoteRuntimeState());
+assert.equal(remoteBoard.applyRuntime({activeToys:[],ghostTrailActive:true,
+ ghostTrails:{[modernLightId]:[
+  {x:modernTrailAnchor.xMm-20,y:modernTrailAnchor.yMm},
+  {x:modernTrailAnchor.xMm,y:modernTrailAnchor.yMm,yMm:7}]}}),false);
+assert.equal(JSON.stringify(remoteBoard.remoteRuntimeState()),modernGhostSnapshot);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ eventZoneCenter:{x:60,y:75},eventZoneRadiusMm:14,
+ eventZoneProgress:.65,eventZoneDismiss:.2}),true);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone.center.xMm,60);
+assert.equal(remoteBoard.remoteRuntimeState().eventZone.center.yMm,75);
+assert.equal(remoteBoard.applyRuntime({activeToys:[],
+ eventZoneCenter:{x:60,y:75,xMm:60,yMm:70},eventZoneRadiusMm:14,
+ eventZoneProgress:.65,eventZoneDismiss:.2}),false);
+const modernProjectileFrame={activeToys:[],projectiles:[{
+ position:{x:28,y:34},velocity:{x:42,y:22},radiusMm:2.1,
+ ricochet:true,edgeHits:2,escaping:false}],
+ impacts:[{position:{x:35,y:45},lifeSeconds:.7}]};
+assert.equal(remoteBoard.applyRuntime(modernProjectileFrame),true);
+assert.equal(remoteBoard.remoteRuntimeState().projectiles[0].position.xMm,28);
+assert.equal(remoteBoard.remoteRuntimeState().projectiles[0].velocity.yMm,22);
+assert.equal(remoteBoard.remoteRuntimeState().impacts[0].position.xMm,35);
+const modernProjectileSnapshot=JSON.stringify(remoteBoard.remoteRuntimeState());
+assert.equal(remoteBoard.applyRuntime({...modernProjectileFrame,projectiles:[{
+ ...modernProjectileFrame.projectiles[0],position:{x:28,y:34,xMm:99,yMm:34}}]}),false);
+assert.equal(JSON.stringify(remoteBoard.remoteRuntimeState()),modernProjectileSnapshot);
+assert.equal(remoteBoard.applyRuntime({activeToys:[]}),true);
+assert.equal(JSON.stringify(exported()),beforeRemoteToy,
+ 'real modern x/y runtime cannot alter authoritative geometry or saves');
 // Modern Constellation Draw is a transient selected-ID list, independent of
 // activeToys. Ensure the same frame also clears and rejects unknown members.
 const modernConstellationIds=exported().elements.slice(0,2).map(e=>e.id);
@@ -4496,6 +4547,14 @@ const ghostTrail=ghostAfter.trails['ghost-track'];
 const ghostFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.ok(ghostFrame.activeToys.includes('ghostPaths'));
 assert.equal(ghostFrame.ghostTrails.length,1,'one live trail is relayed');
+assert.equal(ghostFrame.ghostTrailActive,true);
+assert.equal(Object.keys(ghostFrame.ghostTrailsModern).length,1);
+assert.equal(ghostFrame.ghostTrailsModern['ghost-track'].length,42);
+assert.equal(typeof ghostFrame.ghostTrailsModern['ghost-track'][0].x,'number');
+assert.equal(ghostFrame.ghostTrailsModern['ghost-track'][0].x,
+ ghostFrame.ghostTrailsModern['ghost-track'][0].xMm);
+assert.equal(ghostFrame.ghostTrailsModern['ghost-track'][0].y,
+ ghostFrame.ghostTrailsModern['ghost-track'][0].yMm);
 assert.equal(ghostFrame.ghostTrails[0].id,'ghost-track');
 assert.equal(ghostFrame.ghostTrails[0].points.length,42,
  'lightweight Remote keeps a maximum of 42 recent samples');
@@ -4802,6 +4861,9 @@ for(let i=0;i<20;i++){
 const crowdAfterMoves=JSON.stringify(exported());
 const crowdFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.equal(crowdFrame.ghostTrails.length,16);
+assert.equal(Object.keys(crowdFrame.ghostTrailsModern).length,16);
+assert.ok(crowdFrame.ghostTrailsModern['ghost-crowd-19'].length===2);
+assert.ok(!crowdFrame.ghostTrailsModern['ghost-crowd-0']);
 assert.equal(crowdFrame.ghostTrails[0].id,'ghost-crowd-19',
  'recently moved 17th through 20th pyramids must not be starved by first 16');
 assert.ok(!crowdFrame.ghostTrails.some(t=>t.id==='ghost-crowd-0'));
@@ -4974,6 +5036,11 @@ console.log('Dilapidated Lighthouse: bounded Corner Ricochet dynamics, suspensio
  assert.equal(localGunWire.projectiles.length,1);
  assert.equal(localGunWire.projectiles[0].ricochet,false);
  assert.equal(localGunWire.projectiles[0].radiusMm,.8);
+assert.equal(localGunWire.projectiles[0].position.x,
+ localGunWire.projectiles[0].position.xMm,
+ 'local shot provides modern x and older xMm for Remote interoperability');
+assert.equal(localGunWire.projectiles[0].velocity.y,
+ localGunWire.projectiles[0].velocity.yMm);
  assert.ok(Math.abs(Math.hypot(gunState.shots[0].vx,
    gunState.shots[0].vy)-85)<.00001);
  assert.equal(exported().elements.length,0,'firing at empty space is harmless');
