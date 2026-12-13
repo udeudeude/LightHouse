@@ -2136,7 +2136,7 @@ click('snapNearestStack');
 assert.equal(JSON.stringify(exported()),duplicateBefore,
  'duplicate size prevents modern nearest stack without saving Undo');
 manualFixture([
- Object.assign(manualPiece('joined-large',2,true,'target-id'),{x:9}),
+ Object.assign(manualPiece('joined-large',2,true,'target-id','pyramid','stack'),{x:9}),
  Object.assign(manualPiece('joined-medium',1,false,'target-id','pyramid','stack'),{x:9}),
  manualPiece('joining-small',0)
 ]);
