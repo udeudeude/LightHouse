@@ -264,7 +264,15 @@
   if(frame.hotPotatoChoiceId!==undefined)payload.hotPotatoChoiceId=frame.hotPotatoChoiceId;
   if(frame.hotPotatoPreviousId!==undefined)payload.hotPotatoPreviousId=frame.hotPotatoPreviousId;
   if(frame.constellationElementIds!==undefined)payload.constellationElementIds=frame.constellationElementIds;
-   if(frame.ghostTrails!==undefined)payload.ghostTrails=frame.ghostTrails;
+   // Publish the actual Flutter-compatible spatial runtime, not merely
+   // legacy toy flags. Painting in modern Lighthouse consumes these fields.
+   if(frame.effectOpacities!==undefined)payload.effectOpacities=frame.effectOpacities;
+   if(frame.burstCenter!==undefined)payload.burstCenter=frame.burstCenter;
+   if(frame.burstProgress!==undefined)payload.burstProgress=frame.burstProgress;
+   if(frame.ghostTrailActive!==undefined)payload.ghostTrailActive=frame.ghostTrailActive;
+   if(frame.ghostTrailsModern!==undefined)
+    payload.ghostTrails=frame.ghostTrailsModern;
+   else if(frame.ghostTrails!==undefined)payload.ghostTrails=frame.ghostTrails;
   if(frame.diceFaces!==undefined)payload.diceFaces=frame.diceFaces;
   // Retain legacy compact dice for old peers, but also send the actual
   // modern first/second snapshots so paired editions can show both windows.

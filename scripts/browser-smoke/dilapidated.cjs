@@ -4252,13 +4252,13 @@ async function run(name,engine,origin){
         const modernAnchor=board.exportState().elements[0].position;
         const modernTrails=board.applyRuntime({activeToys:[],
           ghostTrailActive:true,ghostTrails:{'ghost-peer':[
-            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
-            {xMm:modernAnchor.xMm-3,yMm:modernAnchor.yMm}]}});
+            {x:modernAnchor.xMm-20,y:modernAnchor.yMm},
+            {x:modernAnchor.xMm-3,y:modernAnchor.yMm}]}});
         const modernBright=sample()>baseline+18;
         const modernInvalid=!board.applyRuntime({activeToys:[],
           ghostTrailActive:true,ghostTrails:{'ghost-peer':[
-            {xMm:modernAnchor.xMm-20,yMm:modernAnchor.yMm},
-            {xMm:Infinity,yMm:modernAnchor.yMm}]}});
+            {x:modernAnchor.xMm-20,y:modernAnchor.yMm},
+            {x:Infinity,y:modernAnchor.yMm}]}});
         const modernPreserved=sample()>baseline+18;
         const stopped=board.applyRuntime({activeToys:[],
           ghostTrailActive:false,ghostTrails:{}})&&sample()<baseline+8;
@@ -4268,7 +4268,7 @@ async function run(name,engine,origin){
         const ringSample=()=>ctx.getImageData(ringX,ringY,1,1).data[0];
         const ringBaseline=ringSample();
         const modernZone=board.applyRuntime({activeToys:[],
-          eventZoneCenter:{xMm:cx/ppm,yMm:cy/ppm},
+          eventZoneCenter:{x:cx/ppm,y:cy/ppm},
           eventZoneRadiusMm:15,eventZoneProgress:.75,eventZoneDismiss:0});
         const zoneVisible=ringSample()>ringBaseline+18;
         // Modern paints the same 70% white ring in local and Remote views.
@@ -4540,9 +4540,9 @@ async function run(name,engine,origin){
       const pixel=()=>ctx.getImageData(Math.round(40*ppm),Math.round(45*ppm),1,1).data[0];
       const dark=pixel();
       board.setRemotePaired(true,'display');
-      const frame={activeToys:[],projectiles:[{position:{xMm:40,yMm:45},
-        velocity:{xMm:42,yMm:17},radiusMm:2.1,ricochet:true,edgeHits:1,escaping:false}],
-        impacts:[{position:{xMm:48,yMm:40},lifeSeconds:.5}]};
+      const frame={activeToys:[],projectiles:[{position:{x:40,y:45},
+        velocity:{x:42,y:17},radiusMm:2.1,ricochet:true,edgeHits:1,escaping:false}],
+        impacts:[{position:{x:48,y:40},lifeSeconds:.5}]};
       const applied=board.applyRuntime(frame);
       const bright=pixel();
       const mount=ctx.getImageData(7,7,1,1).data[0];
@@ -4569,7 +4569,7 @@ async function run(name,engine,origin){
         command:'setDisplayShapesVisible',visible:true});
       const brightAgain=pixel();
       const rejected=board.applyRuntime({activeToys:[],projectiles:[{
-        ...frame.projectiles[0],position:{xMm:Infinity,yMm:45}}]})===false;
+        ...frame.projectiles[0],position:{x:Infinity,y:45}}]})===false;
       const survived=pixel();
       const cleared=board.applyRuntime({activeToys:[]});
       const darkAgain=pixel();
