@@ -15,7 +15,7 @@ function frame(type,body){return Buffer.concat([Buffer.from([type]),variable(bod
 function mqttBroker(){
  const clients=new Set();let counter=0;
  const wss=new WebSocketServer({host:'127.0.0.1',port:0,path:'/mqtt'});
- const broker={wss,clients,hold:false,held:[],record:[],closedCount:0};
+ const broker={wss,clients,hold:false,holdFrom:null,held:[],record:[],closedCount:0};
  wss.on('connection',socket=>{
   const client={socket,id:++counter,topics:new Set()};
   clients.add(client);
@@ -43,7 +43,7 @@ function mqttBroker(){
      const delivery=frame(0x30,Buffer.concat([bytes.subarray(0,2+n),Buffer.from(encrypted)]));
      for(const peer of clients){
       if(!peer.topics.has(topic)||peer.socket.readyState!==1)continue;
-      if(broker.hold&&peer.id!==client.id)broker.held.push({peer,delivery});
+      if(broker.hold&&client.id===broker.holdFrom&&peer.id!==client.id)broker.held.push({peer,delivery});
       else peer.socket.send(delivery);
      }
     }else if(kind===12)socket.send(Buffer.from([0xd0,0]));
@@ -140,12 +140,14 @@ async function runEngine(name,engine,origin,brokerPort,broker){
     null,{timeout:15000});
   result.checks.push('Actual Controller Canvas gesture, encrypted proposal and Display adoption');
   // The controlled broker can reverse Display acknowledgement deliveries.
+  broker.holdFrom=Math.max(...[...broker.clients].map(peer=>peer.id));
   broker.hold=true;
   await controller.locator('#undo').evaluate(el=>el.click());
   await controller.waitForFunction(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose==='upright');
   await display.waitForFunction(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose==='upright');
   await new Promise(r=>setTimeout(r,400));
   const ackCount=broker.held.length;broker.hold=false;broker.flushReverse();
+  if(ackCount===0)throw Error('Delayed acknowledgement fixture intercepted no Display packets');
   await new Promise(r=>setTimeout(r,350));
   const finalStates=await Promise.all([display,controller].map(p=>p.evaluate(()=>window.DilapidatedRemoteBoard.exportState())));
   if(finalStates.some(x=>x.elements[0].pose!=='upright'||x.title!==initial.title)||
