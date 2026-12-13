@@ -5288,11 +5288,12 @@ async function run(name,engine,origin){
         const deletionPng=snapshot();
         document.getElementById('undo').click();
         const undoRestores=geometry()===baseline&&pixel()===bright;
-        control.click(); // Off: do not leave a destructive timer running.
-        control.click(); // Arm another lifecycle, then cancel mid-fade.
+        if(control.textContent.includes('on'))control.click();
+        control.click(); // Arm a second, independently verified fade.
         now+=30001;window.tickToys();
         now+=500;window.tickToys();
-        control.click();
+        const cancelFadeStarted=pixel()>25&&pixel()<bright*.8;
+        control.click(); // Cancel midway: no physical deletion or stale fade.
         now+=2000;window.tickToys();
         const cancelled=geometry()===baseline&&pixel()===bright;
         board.setRemotePaired(true,'display',false);
@@ -5301,7 +5302,7 @@ async function run(name,engine,origin){
         const remoteSafe=geometry()===baseline&&pixel()===bright;
         board.setRemotePaired(false);
         return {seeded:true,bright:bright>145,noEarlyDelete,armed,
-          faded,stillPresent,deleted,undoRestores,cancelled,remoteSafe,
+          faded,stillPresent,deleted,undoRestores,cancelFadeStarted,cancelled,remoteSafe,
           fadePng,deletionPng};
       }finally{
         Date.now=DateNow;
