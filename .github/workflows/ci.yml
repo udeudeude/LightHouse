@@ -14,6 +14,8 @@ jobs:
           node scripts/test_abandoned.cjs
           node --check dilapidated/menu-navigation.js
           node scripts/test_dilapidated_menu.cjs
+          node --check dilapidated/language-accessibility.js
+          node scripts/test_dilapidated_language.cjs
           node scripts/test_dilapidated.cjs
           node scripts/test_dilapidated_diagnostics.cjs
           node scripts/test_dilapidated_recovery.cjs
