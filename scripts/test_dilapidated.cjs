@@ -5540,9 +5540,13 @@ assert.ok(afterSoak.samples<=120,
   'long-lived drawing histories must stay bounded');
 assert.deepEqual(exported().elements,soakBoardBefore.elements,
   'a visual-only continuous toy must not alter the saved physical board');
-const paintedAtSuspend=afterSoak.painted;
 document.hidden=true;events['document:visibilitychange']();
 assert.equal(toyIntervals.size,0,'hidden Safari stops the animation interval');
+// Gesture cancellation can repaint once at the visibility transition.
+// Measure after that transition to isolate the hidden clock's behavior.
+const paintedAtSuspend=soakMetrics().painted;
+assert.ok(paintedAtSuspend-afterSoak.painted<=1,
+  'suspending must not run a series of additional Canvas frames');
 for(let hiddenTick=0;hiddenTick<100;hiddenTick++)advanceToys(50);
 assert.equal(soakMetrics().painted,paintedAtSuspend,
   'hidden time must not consume Canvas paint cycles');
