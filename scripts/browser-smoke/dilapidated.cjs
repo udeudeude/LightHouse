@@ -2205,7 +2205,8 @@ async function run(name,engine,origin){
       el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await assertPhysicalCalibration('landscape numeric recalibration');
-    if(!calibrationMenuInitiallyOpen)await page.locator('#menu').click();
+    if((await page.locator('#menu').getAttribute('aria-expanded'))!=='true')
+      await page.locator('#menu').click();
     await page.locator('#lhJump-display').click();
     await page.locator('#ref').evaluate(el=>el.click());
     await checkPhysicalReferences('landscape at 7.25 logical px/mm');
@@ -2234,8 +2235,7 @@ async function run(name,engine,origin){
       el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await assertPhysicalCalibration('restored 6.5 physical scale');
-    if(!calibrationMenuInitiallyOpen &&
-       (await page.locator('#menu').getAttribute('aria-expanded'))==='true')
+    if((await page.locator('#menu').getAttribute('aria-expanded'))==='true')
       await page.locator('#close').evaluate(el=>el.click());
     // The next tests exercise gestures on their existing default-screen
     // fixtures. Restoring their original display calibration is essential:
