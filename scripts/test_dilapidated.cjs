@@ -1093,6 +1093,14 @@ assert.equal(lotterySelecting.burstProgress,null);
 advanceToys(120);
 assert.equal(typeof localRuntimeBoard.localRuntimeState().lotteryChoiceId,'string',
  'the first contestant should light after the opening beat');
+// Modern _randomizerRunning refuses a second Lottery or Potato run.
+// Earlier lightweight buttons silently canceled the first live result.
+const exclusiveLottery=JSON.stringify(localRuntimeBoard.localRuntimeState());
+click('hotPotato');
+click('lightLottery');
+assert.equal(JSON.stringify(localRuntimeBoard.localRuntimeState()),exclusiveLottery,
+ 're-triggering either randomizer must not steal the running Lottery');
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/);
 advanceToys(11000);
 advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
@@ -1104,6 +1112,47 @@ assert.equal(lotteryWinner.effectOpacities[lotteryWinner.lotteryChoiceId],1,
 assert.ok(exported().elements.some(piece=>piece.id===lotteryWinner.lotteryChoiceId),
  'winner must be a current pyramid in the authoritative board');
 assert.ok(lotteryWinner.lotteryWinnerAge>.32&&lotteryWinner.lotteryWinnerAge<.34);
+// Compare actual local Canvas vector geometry with modern BoardPainter's
+// 20-ray board-spanning burst. Remote already projected that geometry: the
+// local table formerly displayed only a tiny circular ring.
+const modernPainter=fs.readFileSync('lib/ui/board_painter.dart','utf8');
+assert.match(modernPainter,/const rays = 20;/);
+assert.match(modernPainter,/farthest \* \(0\.04 \+ progress \* 0\.96\)/);
+const lotterySegments=[];
+let lotteryPathPoint=null;
+const originalLotteryMove=canvasContext.moveTo;
+const originalLotteryLine=canvasContext.lineTo;
+canvasContext.moveTo=function(x,y){
+ lotteryPathPoint=[x,y];
+ return originalLotteryMove.call(this,x,y);
+};
+canvasContext.lineTo=function(x,y){
+ if(lotteryPathPoint)lotterySegments.push([lotteryPathPoint,[x,y]]);
+ lotteryPathPoint=[x,y];
+ return originalLotteryLine.call(this,x,y);
+};
+advanceToys(10);
+canvasContext.moveTo=originalLotteryMove;
+canvasContext.lineTo=originalLotteryLine;
+const rayFrame=localRuntimeBoard.localRuntimeState();
+assert.ok(rayFrame.burstProgress>.83&&rayFrame.burstProgress<.85);
+const rayPpm=localRuntimeBoard.dimensions().pixelsPerMm;
+const rayX=rayFrame.burstCenter.xMm*rayPpm;
+const rayY=rayFrame.burstCenter.yMm*rayPpm;
+const rayRadius=Math.sqrt(canvas.width*canvas.width+canvas.height*canvas.height)*
+ (.04+rayFrame.burstProgress*.96);
+function radiusFromCenter(point){
+ return Math.sqrt(Math.pow(point[0]-rayX,2)+Math.pow(point[1]-rayY,2));
+}
+const lotteryRays=lotterySegments.filter(segment=>{
+ const inner=radiusFromCenter(segment[0]);
+ const outer=radiusFromCenter(segment[1]);
+ return Math.abs(inner-rayRadius*.7)<.05&&
+  (Math.abs(outer-rayRadius*.94)<.05||
+   Math.abs(outer-rayRadius*1.06)<.05);
+});
+assert.equal(lotteryRays.length,20,
+ 'local winner burst must paint all 20 modern-source, board-wide Canvas rays');
 assert.ok(localRuntimeUpdates>0,'lottery selection and result notify the Remote publisher');
 click('stopLottery');
 assert.deepEqual(Array.from(localRuntimeBoard.localRuntimeState().activeToys),[],
@@ -4621,6 +4670,11 @@ const potatoBeforeAlpha=drawing.lightAlphas.length;
 click('hotPotato');
 let potatoFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.ok(potatoFrame.activeToys.includes('hotPotato'));
+const exclusivePotato=JSON.stringify(potatoFrame);
+click('lightLottery');
+click('hotPotato');
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState()),exclusivePotato,
+ 're-triggering either randomizer must not cancel or restart Hot Potato');
 assert.ok(exported().elements.some(e=>e.id===potatoFrame.hotPotatoChoiceId));
 assert.ok(drawing.lightAlphas.length>potatoBeforeAlpha,
  'Hot Potato repaints real pyramid illumination');

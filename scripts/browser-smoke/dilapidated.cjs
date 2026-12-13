@@ -3719,19 +3719,73 @@ async function run(name,engine,origin){
         const opening=[sample(x1),sample(x2)];
         now+=140;await wait(); // 120 ms initial blackout ends.
         const chase=[sample(x1),sample(x2)];
+        const beforeConcurrent=board.localRuntimeState();
+        document.getElementById('hotPotato').click();
+        document.getElementById('lightLottery').click();
+        const afterConcurrent=board.localRuntimeState();
+        const exclusive=beforeConcurrent.activeToys.includes('lightLottery')&&
+          afterConcurrent.activeToys.includes('lightLottery')&&
+          !afterConcurrent.activeToys.includes('hotPotato')&&
+          afterConcurrent.lotteryChoiceId===beforeConcurrent.lotteryChoiceId;
         now+=3100;await wait(); // 3-second chase ends; final 240 ms blackout.
         const blackout=[sample(x1),sample(x2)];
         now+=300;await wait(); // winner selected, burst starts.
         const burst=[sample(x1),sample(x2)];
-        now+=960;await wait(); // losing piece partially restored.
+        // Capture source-correct radial geometry at the middle of the
+        // animation, not a tiny ring immediately around the winner.
+        let lastMove=null;
+        const raySegments=[];
+        const savedMove=g.moveTo,savedLine=g.lineTo;
+        g.moveTo=function(x,y){lastMove=[x,y];return savedMove.call(this,x,y);};
+        g.lineTo=function(x,y){
+          if(lastMove)raySegments.push([lastMove,[x,y]]);
+          lastMove=[x,y];return savedLine.call(this,x,y);
+        };
+        now+=400;
+        try{await wait();}
+        finally{g.moveTo=savedMove;g.lineTo=savedLine;}
+        const winnerFrame=board.localRuntimeState();
+        const point=winnerFrame.burstCenter;
+        const progress=winnerFrame.burstProgress;
+        const center=point&&[point.xMm*ppm,point.yMm*ppm];
+        const radius=Math.sqrt(canvas.width*canvas.width+
+          canvas.height*canvas.height)*(.04+.96*progress);
+        const distance=p=>Math.hypot(p[0]-center[0],p[1]-center[1]);
+        const rays=center&&raySegments.filter(pair=>{
+          const inner=distance(pair[0]),outer=distance(pair[1]);
+          return Math.abs(inner-radius*.7)<.1&&
+            (Math.abs(outer-radius*.94)<.1||
+             Math.abs(outer-radius*1.06)<.1);
+        });
+        // wait() allows multiple 20-fps paints at the same frozen clock.
+        // Each paint contributes another 20 identical ray segments; counting
+        // all Canvas calls as a single frame falsely rejects correct geometry.
+        const angles=rays&&rays.map(pair=>{
+          const p=pair[0];
+          const radians=(Math.atan2(p[1]-center[1],p[0]-center[0])+
+            2*Math.PI)%(2*Math.PI);
+          return Math.round(radians*10/Math.PI)%20;
+        });
+        const uniqueAngles=angles&&new Set(angles);
+        const raysValid=!!rays&&rays.length>=20&&rays.length%20===0&&
+          uniqueAngles.size===20;
+        const burstPng=canvas.toDataURL('image/png');
+        now+=560;await wait(); // losing piece partially restored.
         const restore=[sample(x1),sample(x2)];
         now+=1300;await wait();
         return {
-          seeded:true,
+          seeded:true,exclusive,
           opening:opening.every(value=>value<20),
           chase:chase[0]>180&&chase[1]<20,
           blackout:blackout.every(value=>value<20),
           burst:burst[0]>180&&burst[1]<20,
+          // Require twenty rays spanning a substantial fraction of the
+          // viewport and anchored to the same physical winner as Remote.
+          rays:raysValid&&progress>.40&&progress<.55&&
+            radius>canvas.height*.40,
+          rayDiagnostic:{segments:raySegments.length,matched:rays&&rays.length,
+            uniqueAngles:uniqueAngles&&uniqueAngles.size,progress,radius},
+          burstPng,
           gradual:restore[0]>180&&restore[1]>10&&restore[1]<220,
           finish:sample(x1)>180&&sample(x2)>180,
           boardUnchanged:before===JSON.stringify(board.exportState()),
@@ -3743,9 +3797,25 @@ async function run(name,engine,origin){
         document.getElementById('stopLottery').click();
       }
     });
+    // Preserve a *real* mid-flight screenshot in both rendering engines,
+    // independently of the numerical 20-ray Canvas geometry assertion.
+    const winnerImage=lotteryPhases.burstPng;
+    delete lotteryPhases.burstPng;
+    const lotteryRayDiagnostic=lotteryPhases.rayDiagnostic;
+    delete lotteryPhases.rayDiagnostic;
     if(Object.values(lotteryPhases).some(value=>!value))
-      throw Error('Chromium/WebKit real Canvas Lottery fade regression: '+
-        JSON.stringify(lotteryPhases));
+      throw Error('Chromium/WebKit real Canvas Lottery fade/burst regression: '+
+        JSON.stringify(lotteryPhases)+'; rays='+JSON.stringify(lotteryRayDiagnostic));
+    if(typeof winnerImage!=='string'||
+       !winnerImage.startsWith('data:image/png;base64,'))
+      throw Error('Lottery winner did not produce a real Canvas PNG');
+    const toyAtlasDir=path.join(process.cwd(),'dilapidated-toy-atlas',name);
+    fs.mkdirSync(toyAtlasDir,{recursive:true});
+    const winnerCapture=path.join(toyAtlasDir,'light-lottery-burst.png');
+    fs.writeFileSync(winnerCapture,
+      Buffer.from(winnerImage.slice('data:image/png;base64,'.length),'base64'));
+    if(fs.statSync(winnerCapture).size<1000)
+      throw Error('Lottery burst screenshot was empty');
     // Real Canvas pixels in both Chromium and Safari WebKit: nested wall
     // bands must illuminate Large, Medium, Small in separate 580-ms phases,
     // with Breathing pulsing an independent piece and Remote frames repainting

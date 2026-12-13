@@ -394,9 +394,9 @@ function drawEventZone(frame,isRemote){
 }
 // Hot Potato: 30 nearby hops with accelerating delays, then a hold.
 function startHotPotato(){
+ if(toyLottery||toyPotato)return true; // Modern ignores a second randomizer until this one finishes.
  if(!s.length)return false;
  var first=randomToyPiece(null),now=toyNow();
- toyLottery=null;
  toyPotato={choice:first.id,previous:null,recent:[first.id],step:0,
   nextAt:now,delay:390,doneAt:0};
  startToyTicker();tickToys();return true;
@@ -1684,18 +1684,20 @@ function drawSweepLine(progress,isRemote){
  g.lineWidth=isRemote?3:1.5;g.stroke();
 }
 function drawToyOverlay(){
- var now=toyNow(),remote=remoteRuntime,age;
+ var now=toyNow(),remote=remoteRuntime,localBurst=localLotteryBurst(now);
  // Modern BoardPainter layers the expanding winner burst over pieces but
  // below ToyOverlayPainter's timer, sweep, radar, guns and event markers.
  drawModernRemoteBurst(remote);
- // The read-only peer projection is secondary. A local selection remains
- // authoritative for its own board, and both winner rings can be shown.
+ // The winner on this table must produce the SAME 20-ray, board-wide
+ // expanding burst as modern BoardPainter. Previously the local lottery
+ // drew only a small ring while a Remote peer received the correct burst.
+ // Render both layers without giving the Remote peer control of local state.
+ if(localBurst)drawModernRemoteBurst({burstCenter:localBurst.center,
+  burstProgress:localBurst.progress});
+ // Older lightweight peers send only a winner age, not a burst center.
+ // Preserve their small-ring fallback without duplicating a modern burst.
  if(remote&&remote.lotteryActive&&!remote.modernOpacities)
   drawLotteryRing(remote.lotteryChoiceId,remote.lotteryWinnerAge,true,!!toyLottery);
- if(toyLottery){
-  age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
-  drawLotteryRing(toyLottery.choice,age,false,false);
- }
  if(remote&&remote.turnTimerProgress!==null)
   drawTimerBorder(remote.turnTimerProgress,28,true);
  if(toyTimer)
@@ -3472,7 +3474,7 @@ bind('zendoToggle',function(){checkpoint();tableData.zendoVisible=!zendoVisible(
  if(!zendoVisible()&&meta.zendoPieceMode!=='zendo20'&&meta.zendoPieceMode!=='both'&&meta.zendoRuleIndex===-1&&meta.zendoRuleVisible!==true&&JSON.stringify(meta.zendoDifficulties||['easy'])==='["easy"]')return;
  checkpoint();meta.zendoVisible=false;meta.activeToys=next;meta.zendoPieceMode='classic';meta.zendoRuleIndex=-1;meta.zendoRuleVisible=false;meta.zendoDifficulties=['easy'];
  if(window.DilapidatedZendoRules&&window.DilapidatedZendoRules.close)window.DilapidatedZendoRules.close();
- });bind('lightLottery',function(){toyPotato=null;if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now,started:now,end:now+120+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
+ });bind('lightLottery',function(){if(toyLottery||toyPotato)return;if(!s.length){alert('Add a piece before starting Light Lottery.');return;}var now=toyNow();toyLottery={choice:null,last:now,started:now,end:now+120+3000+Math.floor(Math.random()*7001),finished:0};startToyTicker();tickToys();});
 bind('stopLottery',function(){toyLottery=null;if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
 bind('hotPotato',function(){if(!startHotPotato())alert('Add a piece before starting Hot Potato.');});
 bind('stopPotato',function(){toyPotato=null;if(!hasToyAnimation())stopToyTicker();notifyLocalToyRuntime();});
