@@ -34,6 +34,31 @@
  var clearRipples=document.getElementById('remoteClearRipples');
  var commandStatus=document.getElementById('remoteControlStatus');
  var viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
+ // Master rule choice is local to this device. The Controller's secret must
+ // never appear in an encrypted board message, and Display proposals must not
+ // silently wipe an independently chosen local secret.
+ function stateForWire(){
+  var state=board.exportState();
+  if(state.tableData){
+   delete state.tableData.zendoRuleIndex;
+   delete state.tableData.zendoRuleVisible;
+  }
+  return state;
+ }
+ function preserveLocalMasterRule(incoming){
+  if(!incoming||typeof incoming!=='object')return incoming;
+  var state=JSON.parse(JSON.stringify(incoming));
+  if(!state.tableData||Object.prototype.toString.call(state.tableData)!=='[object Object]')
+   state.tableData={};
+  var local=board.exportState().tableData||{};
+  delete state.tableData.zendoRuleIndex;
+  delete state.tableData.zendoRuleVisible;
+  if(Object.prototype.hasOwnProperty.call(local,'zendoRuleIndex'))
+   state.tableData.zendoRuleIndex=local.zendoRuleIndex;
+  if(Object.prototype.hasOwnProperty.call(local,'zendoRuleVisible'))
+   state.tableData.zendoRuleVisible=local.zendoRuleVisible;
+  return state;
+ }
  function resetViewControl(){
   viewControl={displayInteractionsEnabled:false,displayShapesVisible:true,rippleLevels:{}};
  }
@@ -147,7 +172,7 @@
   controllerRecentProposals.push(snapshot);controllerProposalChars+=snapshot.length;
  }
  function controllerStateWouldRollback(state){
-  var incoming=JSON.stringify(state),current=JSON.stringify(board.exportState());
+  var incoming=JSON.stringify(state),current=JSON.stringify(stateForWire());
   if(incoming===current)return false;
   // A board gesture has not reached (or finished reaching) the Display yet.
   // Preserve it and let the already scheduled/in-flight proposal complete.
@@ -209,7 +234,7 @@
  function outbound(kind){
   var session=active;
   if(!session||!session.connected()||(role==='controller'&&!seeded))return;
-  var state=board.exportState(),snapshot=JSON.stringify(state);
+  var state=stateForWire(),snapshot=JSON.stringify(state);
   if((kind==='state'||kind==='proposal')&&snapshot===lastSent)return;
   if(role==='controller'&&kind==='proposal')rememberControllerProposal(snapshot);
   var generation=boardDeliveryGeneration,attempt=++boardDeliveryAttempt;
@@ -311,7 +336,7 @@
  }
  function changed(){
   if(!active||!active.connected()||(role==='controller'&&!seeded))return;
-  if(role==='controller')controllerPendingSnapshot=JSON.stringify(board.exportState());
+  if(role==='controller')controllerPendingSnapshot=JSON.stringify(stateForWire());
   if(scheduled!==null)return;
   scheduled=setTimeout(function(){
    scheduled=null;outbound(role==='display'?'state':'proposal');
@@ -402,7 +427,7 @@
       if(kind==='hello'&&payload.role==='controller'){
        resetBoardDelivery();outbound('seed');
       }else if(kind==='proposal'&&payload.role==='controller'){
-       if(!board.applyProposal(payload.state)){
+       if(!board.applyProposal(preserveLocalMasterRule(payload.state))){
         notice('Remote proposal rejected (unsupported or invalid board).');return;
        }
        resetBoardDelivery();outbound('state');
@@ -428,14 +453,14 @@
         // Do not destroy a newer Controller gesture or its pending delivery.
         return;
        }
-       if(!board.applyProposal(payload.state,kind)){
+       if(!board.applyProposal(preserveLocalMasterRule(payload.state),kind)){
         notice('Remote board rejected (unsupported or invalid board).');return;
        }
        seeded=true;cancelSeedRequest();
        resetBoardDelivery();controllerPendingSnapshot=null;syncViewControl(payload.control);
        board.setRemotePaired(true,'controller',true);
        showCommandControls();
-       lastSent=JSON.stringify(board.exportState());
+       lastSent=JSON.stringify(stateForWire());
        notice('Controller connected. Changes and timer/sweep visuals are sent to the Table Display.');
        runtimeChanged();
       }else if(kind==='controlState'&&payload.role==='display'){
