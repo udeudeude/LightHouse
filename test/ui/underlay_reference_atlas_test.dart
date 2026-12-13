@@ -20,7 +20,7 @@ void main() {
     () async {
       const width = 414;
       const height = 896;
-      const size = ui.Size(width.toDouble(), height.toDouble());
+      const size = ui.Size(414, 896);
       final underlays = BoardUnderlay.values.where((value) => value.isVisible);
       expect(underlays, hasLength(22));
       final save = Platform.environment['RUN_MODERN_UNDERLAY_ATLAS'] == '1';
