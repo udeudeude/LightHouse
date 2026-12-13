@@ -5164,6 +5164,166 @@ async function run(name,engine,origin){
     result.pieceAppearanceScenes=pieceManifest.length;
     await atlasContext.close();
 
+
+    // SOURCE-COMPARATIVE TOY ACCEPTANCE: modern _paintElementOpacities
+    // overrides other lighting in a nest and derives the phase from the
+    // *sender's* toyClock / 0.58, never the receiver's join time. Exercise
+    // a late-joining Display with a real Flutter-shaped runtime frame and
+    // prove that its Canvas advances without another incoming message.
+    const sourceToys=fs.readFileSync(
+      path.resolve(__dirname,'../../lib/ui/board_screen.dart'),'utf8');
+    if(!sourceToys.includes('((_toyClock / 0.58).floor()) % 3')||
+       !sourceToys.includes('result[id] = element.size == wanted ? 1.0 : 0.025;'))
+      throw Error('Modern Nest Cycle source contract changed; update reference');
+    const modernNest=await page.evaluate(async()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),
+        ctx=canvas.getContext('2d');
+      board.setRemotePaired(false);
+      board.clearRemoteRuntime();
+      const ppm=board.dimensions().pixelsPerMm,
+        x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      const shape=(id,size,px,illumination='wall')=>({
+        id,kind:'pyramid',size,pose:'upright',headingDegrees:0,
+        illumination,position:{xMm:px/ppm,yMm:y/ppm}
+      });
+      const seed={format:'lighthouse-board',version:4,
+        title:'Modern Flutter Nest Cycle source clock',underlay:'none',
+        elements:[shape('modern-nest-l','large',x),
+          shape('modern-nest-m','medium',x),shape('modern-nest-s','small',x),
+          shape('modern-free','small',x+110,'full')],
+        structures:[{id:'source-nest',kind:'nest',
+          memberIds:['modern-nest-l','modern-nest-m','modern-nest-s']}]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const original=JSON.stringify(board.exportState()),
+        sample=(px)=>ctx.getImageData(Math.round(px),y,1,1).data[0],
+        rings=()=>[11,8.3,5.5].map(mm=>sample(x+mm*ppm)>145),
+        equal=(actual,wanted)=>JSON.stringify(actual)===JSON.stringify(wanted);
+      const DateNow=Date.now;
+      let now=DateNow();
+      try{
+        Date.now=()=>now;
+        board.setRemotePaired(true,'display',false);
+        const beforeFree=sample(x+110);
+        const received=board.applyRuntime({activeToys:['nestCycle'],
+          toyClock:1.2,effectOpacities:{
+            'modern-nest-l':.1,'modern-nest-m':.1,
+            'modern-nest-s':.1,'modern-free':.1}});
+        const small=equal(rings(),[false,false,true]);
+        const freeDimmed=sample(x+110)<Math.max(25,beforeFree*.35);
+        const lateJoinPng=canvas.toDataURL('image/png');
+        now+=600;
+        await new Promise(resolve=>setTimeout(resolve,175));
+        const large=equal(rings(),[true,false,false]);
+        const advancedPng=canvas.toDataURL('image/png');
+        const cleared=board.applyRuntime({activeToys:[]});
+        const restored=equal(rings(),[true,true,true]);
+        const untouched=JSON.stringify(board.exportState())===original;
+        return {seeded:true,received,small,large,freeDimmed,
+          cleared,restored,untouched,lateJoinPng,advancedPng};
+      }finally{
+        Date.now=DateNow;board.setRemotePaired(false);
+      }
+    });
+    const nestAtlas=path.join(process.cwd(),'dilapidated-toy-atlas',
+      name,'source-lifecycle');
+    fs.mkdirSync(nestAtlas,{recursive:true});
+    for(const [field,fileName] of [
+      ['lateJoinPng','remote-nest-sender-clock-1.2.png'],
+      ['advancedPng','remote-nest-no-new-packet-1.8.png']]){
+      if(!modernNest[field]||!modernNest[field].startsWith('data:image/png;base64,'))
+        throw Error('Missing real '+name+' Nest Cycle reference capture');
+      fs.writeFileSync(path.join(nestAtlas,fileName),
+        Buffer.from(modernNest[field].split(',')[1],'base64'));
+      delete modernNest[field];
+    }
+    if(Object.values(modernNest).some(value=>!value))
+      throw Error('Modern source-clock Nest Cycle parity: '+
+        JSON.stringify(modernNest));
+    result.modernNestSourceClock=modernNest;
+
+    // Entropy Delete is deliberately NOT a Remote visual toy: modern source
+    // waits 30 seconds, fades over 25 x 45 ms frames, deletes one element,
+    // and permits one Undo. Test genuine pixels and DOM behavior, not only
+    // a fake-Canvas Node clock or a status-string activation check.
+    if(!sourceToys.includes('const Duration(seconds: 30)')||
+       !sourceToys.includes('for (var frame = 0; frame <= 24; frame += 1)')||
+       !sourceToys.includes('const Duration(milliseconds: 45)'))
+      throw Error('Modern Entropy Delete source timing changed');
+    const entropyLifecycle=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard,
+        canvas=document.getElementById('c'),
+        ctx=canvas.getContext('2d'),
+        ppm=board.dimensions().pixelsPerMm,
+        x=Math.round(canvas.width/2),y=Math.round(canvas.height/2);
+      board.setRemotePaired(false);board.clearRemoteRuntime();
+      const seed={format:'lighthouse-board',version:4,
+        title:'Entropy Delete 30-second source lifecycle',underlay:'none',
+        elements:[{id:'entropy-real-pixels',kind:'pyramid',size:'large',
+          pose:'upright',illumination:'full',headingDegrees:0,
+          position:{xMm:x/ppm,yMm:y/ppm}}],structures:[]};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      document.getElementById('resetView').click();
+      const geometry=()=>JSON.stringify(board.exportState().elements),
+        pixel=()=>ctx.getImageData(x,y,1,1).data[0],
+        control=document.getElementById('entropy'),
+        snapshot=()=>canvas.toDataURL('image/png');
+      const DateNow=Date.now;
+      let now=DateNow();
+      try{
+        Date.now=()=>now;
+        const baseline=geometry(),bright=pixel();
+        control.click();
+        now+=29900;window.tickToys();
+        const noEarlyDelete=geometry()===baseline&&pixel()===bright;
+        now+=120;window.tickToys();
+        const armed=geometry()===baseline&&pixel()===bright;
+        now+=510;window.tickToys();
+        const faded=pixel()>25&&pixel()<bright*.8;
+        const fadePng=snapshot();
+        const stillPresent=geometry()===baseline;
+        now+=600;window.tickToys();
+        const deleted=board.exportState().elements.length===0;
+        const deletionPng=snapshot();
+        document.getElementById('undo').click();
+        const undoRestores=geometry()===baseline&&pixel()===bright;
+        control.click(); // Off: do not leave a destructive timer running.
+        control.click(); // Arm another lifecycle, then cancel mid-fade.
+        now+=30001;window.tickToys();
+        now+=500;window.tickToys();
+        control.click();
+        now+=2000;window.tickToys();
+        const cancelled=geometry()===baseline&&pixel()===bright;
+        board.setRemotePaired(true,'display',false);
+        control.click(); // A paired device must never arm Entropy Delete.
+        now+=32000;window.tickToys();
+        const remoteSafe=geometry()===baseline&&pixel()===bright;
+        board.setRemotePaired(false);
+        return {seeded:true,bright:bright>145,noEarlyDelete,armed,
+          faded,stillPresent,deleted,undoRestores,cancelled,remoteSafe,
+          fadePng,deletionPng};
+      }finally{
+        Date.now=DateNow;
+        board.setRemotePaired(false);
+        if(control.textContent.includes('on'))control.click();
+      }
+    });
+    for(const [field,fileName] of [
+      ['fadePng','entropy-30.5-seconds-fading.png'],
+      ['deletionPng','entropy-after-removal.png']]){
+      if(!entropyLifecycle[field]||
+         !entropyLifecycle[field].startsWith('data:image/png;base64,'))
+        throw Error('Missing real '+name+' Entropy Delete Canvas capture');
+      fs.writeFileSync(path.join(nestAtlas,fileName),
+        Buffer.from(entropyLifecycle[field].split(',')[1],'base64'));
+      delete entropyLifecycle[field];
+    }
+    if(Object.values(entropyLifecycle).some(value=>!value))
+      throw Error('Source-comparative Entropy Delete lifecycle: '+
+        JSON.stringify(entropyLifecycle));
+    result.modernEntropyLifecycle=entropyLifecycle;
+
     // Cross-browser acceptance matrix for every ordinary non-Zendo toy.
     // Dice Bubble and Zendo have independent, deeper interaction suites.
     // The existing browser tests cover source physics and time; this suite
