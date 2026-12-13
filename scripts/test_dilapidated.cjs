@@ -771,6 +771,44 @@ for(const [name, minCircles, minCurves] of specialExpected){
   if(name==='volcano') assert.ok(drawing.strokes>=2&&drawing.strokes<=5,
      'Volcano avoids per-cell rect strokes (selected pieces may add outlines)');
 }
+// Volcano guides must match the modern source's fixed-pixel, translucent
+// directional arrowheads at 78% of the inner-to-outer guide, not the former
+// bright, scale-dependent triangular marks at every outer endpoint.
+const volcanoArrows=[];
+const originalBeginPath=canvasContext.beginPath;
+const originalMoveTo=canvasContext.moveTo;
+const originalLineTo=canvasContext.lineTo;
+const originalStroke=canvasContext.stroke;
+let volcanoPath=[];
+canvasContext.beginPath=function(){volcanoPath=[];return originalBeginPath.apply(this,arguments);};
+canvasContext.moveTo=function(x,y){volcanoPath.push({command:'M',x,y});return originalMoveTo.apply(this,arguments);};
+canvasContext.lineTo=function(x,y){volcanoPath.push({command:'L',x,y});return originalLineTo.apply(this,arguments);};
+canvasContext.stroke=function(){
+  if(this.strokeStyle==='rgba(255,255,255,.48)')
+    volcanoArrows.push({points:volcanoPath.slice(),width:this.lineWidth});
+  return originalStroke.apply(this,arguments);
+};
+try {
+  ui.grid.value='volcano';ui.grid.onchange();
+} finally {
+  canvasContext.beginPath=originalBeginPath;
+  canvasContext.moveTo=originalMoveTo;
+  canvasContext.lineTo=originalLineTo;
+  canvasContext.stroke=originalStroke;
+}
+assert.equal(volcanoArrows.length,8,
+  'modern Volcano uses exactly eight .48-alpha guide arrowheads');
+assert.ok(volcanoArrows.every(a=>a.points.length===4 &&
+  a.points.map(p=>p.command).join('')==='MLML'),
+  'each modern Volcano arrow is two unclosed line strokes');
+const centerVolcano=board(),guideRadius=5*27*centerVolcano.ppm;
+const expectedNorthY=canvas.height/2+centerVolcano.oy-
+  guideRadius*(.53+(.60-.53)*.78);
+assert.ok(Math.abs(volcanoArrows[0].points[0].x-
+      (canvas.width/2+centerVolcano.ox))<.01 &&
+  Math.abs(volcanoArrows[0].points[0].y-expectedNorthY)<.01,
+  'modern Volcano first tip must lie 78% along the north guide');
+console.log('Dilapidated Lighthouse: Volcano guide arrows match modern physical geometry and alpha.');
 // Modern Lighthouse snaps every finished translated gesture to the nearest
 // supported underlay location. Off-board movement remains available with
 // snapping disabled; do not keep the historical 10 mm dead zone.
