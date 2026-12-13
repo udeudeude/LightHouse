@@ -5179,7 +5179,7 @@ async function run(name,engine,origin){
       ['Nest Cycle','nestCycle','nestCycle','nestCycle',false],
       ['Radar','radar','radar','radar',true],
       ['Side Guns','sideGuns','sideGuns','stopGuns',true],
-      ['Corner Ricochet','cornerRicochet','cornerRicochet','stopRicochet',true],
+      ['Corner Ricochet','cornerRicochet','projectiles','stopRicochet',true],
       ['Hot Potato','hotPotato','hotPotato','stopPotato',true],
       ['Constellation Draw','constellation','constellationDraw','constellation',true],
       ['Heartbeat','heartbeat','heartbeat','heartbeat',true],
@@ -5238,7 +5238,9 @@ async function run(name,engine,origin){
       });
       if(after.geometry!==before.geometry||after.structures!==before.structures)
         throw Error(label+' changed physical elements or structure during a visual-only start');
-      if(wire&&!after.active.includes(wire))
+      if(wire&&!(wire==='projectiles'?
+          after.frame.projectiles&&after.frame.projectiles.length>=4:
+          after.active.includes(wire)))
         throw Error(label+' never entered its runtime state: '+JSON.stringify(after));
       if(!wire&&!after.status.includes('Entropy Delete'))
         throw Error('Entropy Delete did not visibly activate');
@@ -5274,7 +5276,8 @@ async function run(name,engine,origin){
       if(stop)await matrixPage.evaluate(id=>document.getElementById(id).click(),stop);
       const cleared=await matrixPage.evaluate(wire=>{
         const runtime=window.DilapidatedRemoteBoard.localRuntimeState();
-        return !wire||!runtime.activeToys.includes(wire);
+        return !wire||(wire==='projectiles'?!runtime.projectiles||!runtime.projectiles.length:
+          !runtime.activeToys.includes(wire));
       },wire);
       if(stop&&!cleared)throw Error(label+' failed to stop its runtime');
       matrixResults.push({toy:label,active:true,visible:after.brightness!==before.baseline,
