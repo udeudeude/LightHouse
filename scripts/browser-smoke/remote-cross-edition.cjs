@@ -105,6 +105,9 @@ async function run(name,engine,modernRole,origin,relay){
   };
   for(const ctx of [modernContext,oldContext])await ctx.addInitScript(inject,relay.wss.address().port);
   await modernContext.addInitScript(()=>{
+   // The app's web calibration transfer uses this exact cookie, avoiding an
+   // untested simulator tap on the Flutter calibration screen.
+   document.cookie='lighthouse_calibration=4.8; Path=/; SameSite=Lax';
    localStorage.setItem('flutter.lighthouse-manual-logical-pixels-per-mm','4.8');
    localStorage.setItem('lighthouse-manual-logical-pixels-per-mm','4.8');
   });
