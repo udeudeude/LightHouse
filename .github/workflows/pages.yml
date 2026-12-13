@@ -186,6 +186,18 @@ jobs:
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
+      - name: Check 50-piece older-browser animation, bounded controls and idle performance
+        timeout-minutes: 4
+        run: node scripts/browser-smoke/performance.cjs build/web/dilapidated
+      - name: Preserve cross-engine performance scene screenshots and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dilapidated-performance-acceptance
+          path: |
+            dilapidated-performance-results.json
+            dilapidated-performance-atlas/
+          if-no-files-found: warn
       - name: Compare matched modern Flutter painter and Dilapidated browser raster screenshots
         timeout-minutes: 8
         run: node scripts/browser-smoke/underlay-compare.cjs modern-underlay-atlas dilapidated-underlay-atlas
