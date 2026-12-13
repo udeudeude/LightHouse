@@ -92,6 +92,13 @@ async function runEngine(name,engine,origin,brokerPort,broker){
       headingDegrees:0,illumination:'wall',position:{xMm:22,yMm:28}}],structures:[]};
   await display.evaluate(value=>window.DilapidatedRemoteBoard.applyProposal(value,'seed'),initial);
   const before=await controller.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+  // Capture the genuine session objects without altering production modules.
+  for(const p of [display,controller])await p.evaluate(()=>{
+   const mod=window.DilapidatedRemoteSession,create=mod.create;
+   mod.create=function(code,role,callbacks){
+    const session=create(code,role,callbacks);window.__pairedRemoteSession=session;return session;
+   };
+  });
   await controller.evaluate(()=>{
    document.getElementById('remoteRole').value='controller';
    document.getElementById('remoteCode').value='ABC234';
@@ -145,6 +152,46 @@ async function runEngine(name,engine,origin,brokerPort,broker){
      JSON.stringify(finalStates[0])!==initialDisplay)
    throw Error('Delayed/reversed encrypted acknowledgments corrupted board: '+JSON.stringify(finalStates));
   result.checks.push('Undo after Controller proposal and reversed/delayed relay acknowledgments ('+ackCount+' packets)');
+  // Cross-edition application shapes from the actual modern Dart source:
+  // runtimeProposal, normalized physical millimeters, per-ID opacity,
+  // and the Display's runtime echo must never enter portable table data.
+  const beforeToy=await display.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+  const sent=await controller.evaluate(()=>window.__pairedRemoteSession.sendApp('runtimeProposal',{
+   role:'controller',origin:window.__pairedRemoteSession.clientId,
+   activeToys:['turnTimer','redSweep'],
+   turnTimerProgress:.35,redSweepY:.31,
+   effectOpacities:{'relay-piece':.42},
+   burstCenter:{xMm:22,yMm:28},burstProgress:.55,
+   roundedTriangleTips:false
+  }));
+  if(!sent)throw Error('Encrypted modern-shaped spatial runtime did not publish');
+  await display.waitForFunction(()=>{
+   const s=window.DilapidatedRemoteBoard.remoteRuntimeState();
+   return s&&s.turnTimerProgress===.35&&s.redSweepY===.31&&
+    s.effectOpacities['relay-piece']===.42&&s.burstCenter.xMm===22;
+  },null,{timeout:12000});
+  const afterToy=await display.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+  if(beforeToy!==afterToy)throw Error('Transient Remote toy frame changed the saved Display board');
+  result.checks.push('Encrypted modern-shaped physical toy frames, light privacy and immutable saved board');
+  // Force a genuine socket failure and verify a new relay epoch recovers via
+  // another authoritative seed, not the previous Controller's editable copy.
+  for(const peer of [...broker.clients])peer.socket.terminate();
+  await controller.waitForFunction(()=>!window.DilapidatedRemoteUI.active(),
+   null,{timeout:12000});
+  const interrupted=await controller.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+  await controller.mouse.move(p.xMm*ppm,p.yMm*ppm);
+  await controller.mouse.down();
+  await controller.mouse.move(p.xMm*ppm+100,p.yMm*ppm,{steps:8});
+  await controller.mouse.up();
+  if(interrupted!==await controller.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState())))
+   throw Error('Controller edited during interrupted Remote authority');
+  await controller.waitForFunction(()=>/Controller connected/.test(
+   document.getElementById('remoteStatus').textContent)&&window.DilapidatedRemoteUI.active(),
+   null,{timeout:30000});
+  const reseeded=await controller.evaluate(()=>window.DilapidatedRemoteBoard.exportState());
+  if(JSON.stringify(reseeded)!==initialDisplay)
+   throw Error('Reconnect did not reseed the Controller from the Display');
+  result.checks.push('Live socket loss, locked Controller gesture, reconnect and authoritative reseed');
   // A second Controller must not quietly take over the same paired authority.
   const thirdContext=await browser.newContext({viewport:{width:414,height:896}});
   await thirdContext.addInitScript(inject,{port:brokerPort});
