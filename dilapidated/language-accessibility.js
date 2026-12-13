@@ -110,7 +110,11 @@
      if(child.nodeType===3)child.nodeValue='\u2630 '+tr('Menu');
    }
    menu.setAttribute('aria-label',tr('Menu'));
+   menu.setAttribute('title',tr('Menu'));
   }
+  var undo=doc.getElementById('undo'),redo=doc.getElementById('redo');
+  if(undo){undo.setAttribute('aria-label',core.translate('Undo'));undo.setAttribute('title',core.translate('Undo'));}
+  if(redo){redo.setAttribute('aria-label',core.translate('Redo'));redo.setAttribute('title',core.translate('Redo'));}
   var nav=doc.getElementById('lhMenuNavigation');
   if(nav)nav.setAttribute('aria-label',tr('Menu'));
   var languageLabel=doc.getElementById('lhLanguageLabel');

@@ -77,6 +77,13 @@ async function run(name,engine,origin){
         return (Math.max(ink,paper)+0.05)/(Math.min(ink,paper)+0.05);
       });
       ensure(pickerContrast>=7,name+'/'+code+' unreadable language selection: contrast '+pickerContrast);
+      const toolbar=await page.evaluate(()=>['menu','undo','redo'].map(id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        return {id,left:r.left,right:r.right,height:r.height,
+          name:el.getAttribute('aria-label')};
+      }));
+      ensure(toolbar.every(x=>x.left>=0&&x.right<=321&&x.height>=44&&x.name),
+        name+'/'+code+' translated toolbar not fully accessible: '+JSON.stringify(toolbar));
       ensure(sample.sections.length===8&&sample.sections.every(x=>x.label),
         name+'/'+code+' lost a navigation section');
       ensure(sample.sections.every(x=>x.heading===x.aria),

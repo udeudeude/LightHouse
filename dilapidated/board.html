@@ -94,6 +94,12 @@
 #toolbar #menu{min-width:90px;-webkit-flex:1 1 auto;flex:1 1 auto}
 #toolbar #undo,#toolbar #redo{-webkit-flex:0 0 auto;flex:0 0 auto}
 #toolbar #redo{margin-right:0}
+/* Keep all three toolbar actions reachable when translated labels are long. */
+@media (max-width:420px){
+ #toolbar button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #toolbar #menu{-webkit-flex:1 1 35%;flex:1 1 35%;min-width:68px}
+ #toolbar #undo,#toolbar #redo{-webkit-flex:1 1 32%;flex:1 1 32%;min-width:44px}
+}
 #toolbar .lhToolbarTitle{display:none}
 @media (min-width:700px){#toolbar .lhToolbarTitle{display:inline}}
 #panel{top:50px;max-height:calc(100% - 56px)}
