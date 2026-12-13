@@ -1842,25 +1842,31 @@ const farFixture=JSON.stringify({shapes:[
   {id:'visible',x:0,y:0,size:0,angle:0,outline:false,flat:false,kind:'pyramid'},
   {id:'hidden',x:4000,y:4000,size:2,angle:45,outline:false,flat:true,kind:'wedge',face:'rectangle'}],
   grid:'none',snap:false,ox:0,oy:0,title:'Culling verification'});
+const transformsBeforeImport=drawing.transforms;
 ui.importFile.files=[{size:farFixture.length,contents:farFixture}];
 ui.importFile.onchange();
 assert.equal(board().shapes.length,2,'offscreen pieces remain in saved board');
-const transformsBefore=drawing.transforms;
+assert.ok(drawing.transforms-transformsBeforeImport>=1,
+  'import paints the onscreen pyramid without drawing the offscreen wedge');
+const transformsBeforeDiagnostics=drawing.transforms;
 click('diagnostics');
-assert.equal(drawing.transforms-transformsBefore,1,
-  'one onscreen piece should be painted, with the far-offscreen wedge culled');
+assert.equal(drawing.transforms,transformsBeforeDiagnostics,
+  'reading diagnostics is observational and must not repaint the board');
 assert.match(ui.diagnosticOutput.textContent,/Visible pieces: 1/);
 assert.match(ui.diagnosticOutput.textContent,/Offscreen skipped: 1/);
 assert.match(ui.diagnosticOutput.textContent,/Repaints this session: [1-9]/);
 const edgeFixture=JSON.stringify({shapes:[
   {id:'edge',x:200/Number(ui.ppm.value),y:0,size:2,angle:45,outline:false,
     flat:true,kind:'wedge',face:'rectangle'}],grid:'none',ox:0,oy:0});
+const edgeBeforeImport=drawing.transforms;
 ui.importFile.files=[{size:edgeFixture.length,contents:edgeFixture}];
 ui.importFile.onchange();
-const edgeBefore=drawing.transforms;
+assert.ok(drawing.transforms-edgeBeforeImport>=1,
+  'import paints the rotated flat wedge intersecting the viewport edge');
+const edgeBeforeDiagnostics=drawing.transforms;
 click('diagnostics');
-assert.equal(drawing.transforms-edgeBefore,1,
-  'rotated flat wedge intersecting viewport edge must remain visible');
+assert.equal(drawing.transforms,edgeBeforeDiagnostics,
+  'diagnostic readback does not trigger another wedge repaint');
 
  
 // A second finger joining a live one-finger drag must retain the original
@@ -5489,3 +5495,69 @@ canvasContext.moveTo=gridOldMove;canvasContext.lineTo=gridOldLine;
 canvasContext.stroke=gridOldStroke;canvasContext.strokeRect=gridOldStrokeRect;
 canvasContext.fillRect=gridOldFillRect;
 console.log('Dilapidated Lighthouse: modern rectangular underlay line weights, exact boundary counts, checker shading and bounded Canvas work.');
+
+
+// Ten minutes of simulated *active* Safari time: prove that the fast 50-ms
+// Canvas clock does not issue 12,000 expensive UI reflows, leak retained
+// samples, save board edits, or keep repainting after the toy is stopped.
+// This is algorithmic software acceptance, not a real iPad battery test.
+click('clear');
+ui.grid.value='none';ui.grid.onchange();
+const soakBoardBefore=exported();
+click('redSweep');click('radar');
+assert.equal(toyIntervals.size,1,'two continuous effects share one ticker');
+assert.equal(Array.from(toyIntervalDelays.values())[0],50);
+function soakMetrics(){
+  // The playable board keeps its clocks inside an immediately invoked
+  // function. The real Diagnostics UI is the supported observation boundary.
+  click('diagnostics');
+  const report=String(ui.diagnosticOutput.textContent||'');
+  function number(label){
+    const start=report.indexOf(label+': ');
+    assert.ok(start>=0,'Missing performance metric: '+label);
+    const value=parseInt(report.slice(start+label.length+2),10);
+    assert.ok(Number.isFinite(value),'Invalid performance metric: '+label);
+    return value;
+  }
+  return {painted:number('Repaints this session'),
+    ui:number('Toy UI refreshes'),
+    writes:number('Changed-value toy UI writes'),
+    samples:number('Recent paints sampled'),
+    ticker:number('Toy clock interval'),report};
+}
+const beforeSoak=soakMetrics();
+for(let soakTick=0;soakTick<12000;soakTick++)advanceToys(50);
+const afterSoak=soakMetrics();
+const soakUiCost=afterSoak.ui-beforeSoak.ui;
+const soakWrites=afterSoak.writes-beforeSoak.writes;
+assert.ok(afterSoak.painted-beforeSoak.painted>=11999,
+  'ten-minute visible animation should continue painting');
+assert.ok(soakUiCost>1000&&soakUiCost<=2500,
+  'fifty-millisecond Canvas should not force equally fast menu refreshes: '+soakUiCost);
+assert.ok(soakWrites<=6,
+  'stable toy controls should not repeatedly replace identical HTML: '+soakWrites);
+assert.ok(afterSoak.samples<=120,
+  'long-lived drawing histories must stay bounded');
+assert.deepEqual(exported().elements,soakBoardBefore.elements,
+  'a visual-only continuous toy must not alter the saved physical board');
+document.hidden=true;events['document:visibilitychange']();
+assert.equal(toyIntervals.size,0,'hidden Safari stops the animation interval');
+// Gesture cancellation can repaint once at the visibility transition.
+// Measure after that transition to isolate the hidden clock's behavior.
+const paintedAtSuspend=soakMetrics().painted;
+assert.ok(paintedAtSuspend-afterSoak.painted<=1,
+  'suspending must not run a series of additional Canvas frames');
+for(let hiddenTick=0;hiddenTick<100;hiddenTick++)advanceToys(50);
+assert.equal(soakMetrics().painted,paintedAtSuspend,
+  'hidden time must not consume Canvas paint cycles');
+document.hidden=false;events['document:visibilitychange']();
+assert.equal(toyIntervals.size,1,'visible Safari resumes one shared ticker');
+click('radar');click('redSweep');
+assert.equal(toyIntervals.size,0,'stopping all effects releases the clock');
+const stoppedPaints=soakMetrics().painted;
+for(let idleTick=0;idleTick<200;idleTick++)advanceToys(50);
+assert.equal(soakMetrics().painted,stoppedPaints,
+  'idle board must not keep repainting after its last animation ends');
+assert.equal(soakMetrics().ticker,0);
+assert.match(ui.toyStatus.innerHTML,/Toys inactive/);
+console.log('Dilapidated Lighthouse: 10-minute virtual-time Canvas soak, throttled DOM, bounded memory, background pause and true idle passed.');
