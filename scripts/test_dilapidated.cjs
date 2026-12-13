@@ -1117,7 +1117,7 @@ assert.ok(lotteryWinner.lotteryWinnerAge>.32&&lotteryWinner.lotteryWinnerAge<.34
 // local table formerly displayed only a tiny circular ring.
 const modernPainter=fs.readFileSync('lib/ui/board_painter.dart','utf8');
 assert.match(modernPainter,/const rays = 20;/);
-assert.match(modernPainter,/radius \* \(0\.04 \+ progress \* 0\.96\)/);
+assert.match(modernPainter,/farthest \* \(0\.04 \+ progress \* 0\.96\)/);
 const lotterySegments=[];
 let lotteryPathPoint=null;
 const originalLotteryMove=canvasContext.moveTo;
