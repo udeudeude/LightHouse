@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/application/remote_controller_ack_reconciler.dart';
 
 void main() {
-  test('delayed and reordered acknowledgements cannot undo newer proposals', () {
+  test('reordered acknowledgements cannot undo newer edits', () {
     final gate = RemoteControllerAckReconciler();
     gate.localChanged('board-A');
     gate.proposed('board-A');

@@ -281,7 +281,8 @@ class _BoardScreenState extends State<BoardScreen>
   bool _applyingRemoteState = false;
   bool _remoteSeedReceived = false;
   bool _remotePeerSeen = false;
-  final RemoteControllerAckReconciler _remoteControllerAck = RemoteControllerAckReconciler();
+  final RemoteControllerAckReconciler _remoteControllerAck =
+      RemoteControllerAckReconciler();
   final Map<RemoteSession, int> _remoteRelayEpochs = {};
   double? _remoteDisplayWidthMm;
   double? _remoteDisplayHeightMm;
