@@ -18,8 +18,8 @@ void main() {
     expect(wire.tableData.containsKey('zendoRuleVisible'), isFalse);
     expect(wire.tableData['activeToys'], ['zendoStones', 'redSweep']);
     expect(wire.tableData['redSweepPeriodSeconds'], 14);
-    expect(local.tableData['zendoRuleIndex'], 47,
-        reason: 'Local saves and exports must keep the real Master rule');
+    // Board-file saves and exports must still keep the chosen rule.
+    expect(local.tableData['zendoRuleIndex'], 47);
   });
 
   test('Remote proposals cannot overwrite or erase local Master rule', () {
