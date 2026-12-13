@@ -38,7 +38,9 @@
     return {revision:revision,rollSerial:rollSerial,selectedIds:ids.slice(0),
       faces:faces,xFraction:xFraction,yFraction:yFraction,sizeScale:sizeScale};
   }
-  var timer=null, drag=null, rollTicks=0, rollSuspended=false, spinFrom=null, lastTouch=0;
+  var timer=null, timerMode='interval', drag=null, rollTicks=0,
+    rollSuspended=false, rollElapsedMs=0, rollStartAt=0, rollLastPaint=-100,
+    spinFrom=null, lastTouch=0, faceTouch=null, lastFaceTouch=0;
   var remoteBox=el('remoteDiceBubble'),remoteFaces=el('remoteDiceFaces');
   function notifyRuntime(){
     var ui=window.DilapidatedRemoteUI;
@@ -332,11 +334,18 @@
     if(slot===1&&window.DilapidatedSecondDiceBubble)
       window.DilapidatedSecondDiceBubble.reposition();
   }
+  function clearRollTimer(){
+    if(timer===null)return;
+    if(timerMode==='frame'&&window.cancelAnimationFrame)
+      window.cancelAnimationFrame(timer);
+    else clearInterval(timer);
+    timer=null;
+  }
   function stopRoll(){
     var wasRunning=timer!==null||rollSuspended;
-    if(timer!==null)clearInterval(timer);
-    timer=null;
+    clearRollTimer();
     rollSuspended=false;
+    rollElapsedMs=0;rollStartAt=0;rollLastPaint=-100;
     rollTicks=0;
     spinFrom=null;
     el('diceRoll').disabled=false;
@@ -349,14 +358,36 @@
     for(var i=0;i<kinds.length;i++)
       results[i]=Math.floor(Math.random()*byKind[kinds[i]][2]);
   }
+  // A 1180 ms elapsed-time roll, source-matched to Flutter's cubic-eased
+  // rotation and fading bounce. Old browsers without animation frames retain
+  // the eight-tick fallback, and neither path ever re-rolls stored faces.
+  function animateRollFrame(){
+    if(timerMode!=='frame'||timer===null)return;
+    var elapsed=Math.min(1180,rollElapsedMs+Math.max(0,now()-rollStartAt));
+    if(elapsed>=1180){stopRoll();return;}
+    // Cap expensive polyhedral Canvas repaints to approximately 25 fps.
+    if(elapsed-rollLastPaint>=39){
+      rollTicks=8*elapsed/1180;
+      rollLastPaint=elapsed;
+      render();statusNode.textContent='Rolling…';
+    }
+    timer=window.requestAnimationFrame(animateRollFrame);
+  }
   function startRollTicks(){
     if(document.hidden){rollSuspended=true;return;}
     rollSuspended=false;
-    timer=setInterval(function(){
-      rollTicks++;
-      if(rollTicks>=8)stopRoll();
-      else{render();statusNode.textContent='Rolling…';}
-    },145);
+    if(typeof window.requestAnimationFrame==='function'&&
+       typeof window.cancelAnimationFrame==='function'){
+      timerMode='frame';rollStartAt=now();rollLastPaint=-100;
+      timer=window.requestAnimationFrame(animateRollFrame);
+    }else{
+      timerMode='interval';
+      timer=setInterval(function(){
+        rollTicks++;
+        if(rollTicks>=8)stopRoll();
+        else{render();statusNode.textContent='Rolling…';}
+      },145);
+    }
   }
   function roll(){
     if(!writable())return;
@@ -376,9 +407,11 @@
   // remaining visible animation ticks only after the page returns.
   function suspendTransientInput(){
     finishDrag(true);
+    faceTouch=null;
     if(timer!==null){
-      clearInterval(timer);
-      timer=null;
+      if(timerMode==='frame')
+        rollElapsedMs=Math.min(1180,rollElapsedMs+Math.max(0,now()-rollStartAt));
+      clearRollTimer();
       rollSuspended=true;
       // The final faces were already committed before animation began.
     }
@@ -480,6 +513,7 @@
   },false);
   function viewportChange(){
     if(drag)finishDrag(true);
+    faceTouch=null;
     if(visible)place();
   }
   if(window.addEventListener){
@@ -489,6 +523,55 @@
     window.addEventListener('resize',viewportChange,false);
     window.addEventListener('orientationchange',viewportChange,false);
   }
+  // Flutter rolls when its bubble is tapped. Keep the explicit Roll button,
+  // and add equivalent accessible artwork activation, without letting a
+  // second finger or Safari's synthesized mouse click double-roll a die.
+  facesNode.style.cursor='pointer';
+  if(facesNode.setAttribute){
+    facesNode.setAttribute('role','button');
+    facesNode.setAttribute('tabindex','0');
+    facesNode.setAttribute('aria-label','Roll Dice Bubble');
+  }
+  facesNode.onclick=function(){
+    if(!visible||faceTouch||now()-lastFaceTouch<650)return;
+    roll();
+  };
+  facesNode.onkeydown=function(e){
+    if(e.key==='Enter'||e.key===' '||e.key==='Spacebar'){
+      if(e.preventDefault)e.preventDefault();
+      if(visible&&!faceTouch)roll();
+    }
+  };
+  facesNode.addEventListener('touchstart',function(e){
+    lastFaceTouch=now();
+    if(!visible||!writable()||!e.touches||e.touches.length!==1){
+      faceTouch=null;return;
+    }
+    var t=e.touches[0];
+    faceTouch={id:t.identifier,x:t.clientX,y:t.clientY};
+    if(e.preventDefault)e.preventDefault();
+  },false);
+  document.addEventListener('touchstart',function(e){
+    if(faceTouch&&(!e.touches||e.touches.length!==1||
+        e.touches[0].identifier!==faceTouch.id))faceTouch=null;
+  },false);
+  document.addEventListener('touchmove',function(e){
+    if(!faceTouch)return;
+    if(!e.touches||e.touches.length!==1||
+       e.touches[0].identifier!==faceTouch.id||
+       Math.abs(e.touches[0].clientX-faceTouch.x)>12||
+       Math.abs(e.touches[0].clientY-faceTouch.y)>12)faceTouch=null;
+  },false);
+  document.addEventListener('touchend',function(e){
+    if(!faceTouch)return;
+    var owned=false,changed=e.changedTouches||[],i;
+    for(i=0;i<changed.length;i++)
+      if(changed[i].identifier===faceTouch.id)owned=true;
+    var valid=owned&&e.touches&&e.touches.length===0;
+    faceTouch=null;lastFaceTouch=now();
+    if(valid&&visible)roll();
+  },false);
+  document.addEventListener('touchcancel',function(){faceTouch=null;},false);
   el('diceRoll').onclick=roll;
   el('diceClose').onclick=function(){setVisible(false);};
   el('diceAdd').onclick=function(){

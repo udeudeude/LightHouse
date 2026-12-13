@@ -530,6 +530,53 @@ assert.deepEqual(JSON.parse(JSON.stringify(t.remote.modernSnapshot())),portableF
 assert.notEqual(firstBefore,firstAfter,'first die rolled independently');
 assert.notEqual(secondBefore,secondAfter,'second die rolled and changed independently');
 
+// The modern bubble itself can roll on tap or keyboard activation. A real
+// touch must commit exactly one roll, reject foreign endings/second contacts,
+// and suppress Safari's following compatibility click.
+const tapping=mount();
+if(tapping.nodes.diceBubble.style.display==='none')tapping.click('diceToggle');
+const oldTapSerial=tapping.remote.modernSnapshot().rollSerial;
+tapping.click('diceFaces');
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+1,
+  'tapping visible artwork rolls once');
+assert.equal(tapping.intervals.size,1,'fallback eight-tick animation remains bounded');
+tapping.ticks(8);
+tapping.nodes.diceFaces.onkeydown({key:'Enter',preventDefault(){}});
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+2,
+  'Enter on artwork rolls one complete selection');
+tapping.ticks(8);
+const touchFace=tapping.nodes.diceFaces.events.touchstart;
+const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+touchFace({touches:[finger(61,25,22)],preventDefault(){}});
+tapping.listeners.touchend({touches:[],changedTouches:[finger(61,25,22)]});
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+3,
+  'valid owner release rolls once');
+tapping.click('diceFaces');
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+3,
+  'Safari ghost mouse click must not roll again');
+tapping.ticks(8);
+touchFace({touches:[finger(62,25,22)],preventDefault(){}});
+tapping.listeners.touchstart({touches:[finger(62,25,22),finger(63,40,30)]});
+tapping.listeners.touchend({touches:[],changedTouches:[finger(62,25,22)]});
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+3,
+  'a second finger anywhere cancels the tap, without consuming a roll');
+touchFace({touches:[finger(64,25,22)],preventDefault(){}});
+tapping.listeners.touchmove({touches:[finger(64,55,55)]});
+tapping.listeners.touchend({touches:[],changedTouches:[finger(64,55,55)]});
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+3,
+  'moving beyond the tap threshold cannot roll');
+touchFace({touches:[finger(65,25,22)],preventDefault(){}});
+tapping.listeners.touchend({touches:[finger(65,25,22)],
+  changedTouches:[finger(99,35,35)]});
+assert.equal(tapping.remote.modernSnapshot().rollSerial,oldTapSerial+3,
+  'foreign release does not fire a die roll');
+tapping.click('diceClose');
+const hiddenSerial=tapping.remote.modernSnapshot().rollSerial;
+tapping.click('diceFaces');
+assert.equal(tapping.remote.modernSnapshot().rollSerial,hiddenSerial,
+  'hidden artwork cannot trigger a roll');
+console.log('Dice Bubble: artwork tap and keyboard rolls, touch ownership, ghost-click suppression and cancellation passed.');
+
 console.log('Dice Bubble: dual independent editors, timers, all four modes, Remote locking and board imports passed.');
 console.log('Dice Bubble: modern board import, local portable rolls, portableSecond-only preservation, Remote lock and silent replacement passed.');
 console.log('Dice Bubble: interrupted drags roll back, legitimate touches commit, and Safari ghost mice are ignored.');

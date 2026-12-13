@@ -15,9 +15,9 @@ const art=scope.window.DilapidatedDiceArt;
 const shapes={d4:[4,4,3],d8:[6,8,3],d10:[12,10,4],
   dPercentile:[12,10,4],d12:[20,12,5],d20:[12,20,3]};
 function fakeCanvas(){
-  const marks={polygons:0,labels:[],fills:0,strokes:0,arcs:[]};
+  const marks={polygons:0,labels:[],fills:0,strokes:0,arcs:[],moves:[]};
   const ctx={
-    beginPath(){},moveTo(){},lineTo(){},closePath(){},
+    beginPath(){},moveTo(x,y){marks.moves.push([x,y]);},lineTo(){},closePath(){},
     arc(x,y,r){marks.arcs.push({x,y,r});},clearRect(){},fill(){marks.fills++;},stroke(){marks.strokes++;},
     fillText(value,x,y){marks.labels.push({value,x,y});},
     measureText(value){return {width:String(value).length*8};}
@@ -106,6 +106,27 @@ const inFlightMid=fakeCanvas();
 assert.equal(art.paint(inFlightMid.canvas,'d20',19,4,0),true);
 assert.ok(inFlightMid.marks.fills>1&&inFlightMid.marks.strokes>1,
   'Halfway through the cubic-eased spin the mesh must remain drawable');
+// Modern animation supplies fractional progress on every rendered frame.
+const smoothFrames=[0,1.2,1.8,4.1,8].map(tick=>{
+  const rendered=fakeCanvas();
+  assert.equal(art.paint(rendered.canvas,'d20',19,tick,0),true);
+  return rendered.marks;
+});
+const meshPoint=marks=>JSON.stringify(marks.moves[0]);
+assert.equal(new Set(smoothFrames.map(meshPoint)).size,5,
+  'fractional frames must produce distinct physical polyhedral orientations');
+for(const frame of smoothFrames)
+  assert.deepEqual(frame.arcs,smoothFrames[0].arcs,
+    'decaying die wobble cannot move the stationary bubble rim');
+const settled=fakeCanvas();
+art.paint(settled.canvas,'d20',19,0);
+assert.equal(smoothFrames[4].moves.length,settled.marks.moves.length);
+for(let i=0;i<settled.marks.moves.length;i++)
+  for(let axis=0;axis<2;axis++)
+    assert.ok(Math.abs(smoothFrames[4].moves[i][axis]-
+      settled.marks.moves[i][axis])<1e-8,
+      'the last eased frame must settle on the committed face within floating-point error');
+
 assert.equal(art.describe('unknown'),null);
 assert.equal(art.paint(fakeCanvas().canvas,'unknown',0),false);
 assert.equal(art.paint(fakeCanvas().canvas,'d20',20),false);

@@ -231,7 +231,7 @@
   function paint(canvas,kind,faceIndex,rollTick,fromFace){
     var m=kinds[kind],ctx,side,center,scale,rot,points,polygons=[],f,normal,
       ids,depth,j,p,poly,px,py,centerX,centerY,inradius,edgeX,edgeY,dist,
-      number,fontSize,width;
+      number,fontSize,width,wobbleX=0,wobbleY=0;
     if(!m||!canvas||typeof canvas.getContext!=='function')return false;
     if(typeof faceIndex!=='number'||!isFinite(faceIndex)||faceIndex%1!==0||
        faceIndex<0||faceIndex>=m.faces.length)return false;
@@ -257,6 +257,13 @@
       rot=[start[0]+(rot[0]-start[0]+pi*4)*eased,
            start[1]+(rot[1]-start[1]+pi*6)*eased,
            start[2]+(rot[2]-start[2]+pi*4)*eased];
+      // Modern _DiceBubblePainter decays the 8-pi oscillating bounce
+      // quadratically while the bubble rim stays stationary.
+      var decay=(1-phase)*(1-phase),
+          oscillation=Math.sin(phase*pi*8+(fromFace+1)*.73)*side*.039*decay,
+          heading=(faceIndex+fromFace+2)*2.399963229728653;
+      wobbleX=Math.cos(heading)*oscillation;
+      wobbleY=Math.sin(heading)*oscillation;
     }else if(rollTick){
       // Preserve the historical public test helper that uses raw spin ticks.
       rot[0]+=rollTick*.46;rot[1]+=rollTick*.69;rot[2]+=rollTick*.31;
@@ -269,7 +276,7 @@
       ids=f.ids;poly=[];depth=0;
       for(var k=0;k<ids.length;k++){
         p=points[ids[k]];depth+=p[2];
-        poly.push(project(p,center,center,scale));
+        poly.push(project(p,center+wobbleX,center+wobbleY,scale));
       }
       polygons.push({poly:poly,index:f.index,depth:depth/ids.length,
         light:Math.max(0,normal[0]*-.35+normal[1]*-.45+normal[2]*.75)});

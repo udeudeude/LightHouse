@@ -1296,6 +1296,61 @@ async function run(name,engine,origin){
        await page.locator('#diceRoll').isDisabled())
       throw Error('Animated polyhedral spin changed saved faces, failed to animate, '+
         'or did not settle: '+JSON.stringify({rollFirst,rollMiddle,rollDone}));
+    // Source-matched Dice Bubble behavior: the artwork itself activates a
+    // 1180 ms result-stable roll, with smooth intermediate physical Canvas
+    // orientation and a fading bounce. These are genuine browser frames.
+    const beforeArtTap=await diceRollFrame();
+    await page.locator('#diceFaces').click();
+    const artStart=await diceRollFrame();
+    await page.waitForTimeout(85);
+    const artFrame1=await diceRollFrame();
+    await page.waitForTimeout(85);
+    const artFrame2=await diceRollFrame();
+    await page.waitForTimeout(85);
+    const artFrame3=await diceRollFrame();
+    const uniqueFrames=new Set([artStart.hash,artFrame1.hash,
+      artFrame2.hash,artFrame3.hash]).size;
+    if(uniqueFrames<3||
+       artStart.snapshot.rollSerial!==beforeArtTap.snapshot.rollSerial+1||
+       JSON.stringify(artStart.snapshot)!==JSON.stringify(artFrame1.snapshot)||
+       JSON.stringify(artStart.snapshot)!==JSON.stringify(artFrame2.snapshot)||
+       JSON.stringify(artStart.snapshot)!==JSON.stringify(artFrame3.snapshot))
+      throw Error('Dice artwork tap did not produce smooth, immutable 3D rolls: '+
+        JSON.stringify({uniqueFrames,artStart,artFrame1,artFrame2,artFrame3}));
+    const motionPath=path.join(process.cwd(),'dilapidated-toy-atlas',name,
+      'dice-bubble-tap-roll.png');
+    fs.mkdirSync(path.dirname(motionPath),{recursive:true});
+    await page.locator('#diceBubble').screenshot({path:motionPath});
+    await page.waitForTimeout(1050);
+    if(await page.locator('#diceRoll').isDisabled())
+      throw Error('Dice Bubble smooth 1180 ms animation did not settle');
+    const ownerTap=await page.evaluate(()=>{
+      const faces=document.getElementById('diceFaces');
+      const serial=()=>window.DilapidatedDiceBubble.modernSnapshot().rollSerial;
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      function dispatch(type,target,touches,changed){
+        const e=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(e,'touches',{value:touches});
+        Object.defineProperty(e,'changedTouches',{value:changed||[]});
+        target.dispatchEvent(e);
+      }
+      const before=serial();
+      dispatch('touchstart',faces,[finger(401,24,20)]);
+      dispatch('touchend',document,[],[finger(401,24,20)]);
+      const released=serial();
+      faces.click();
+      const ghost=serial();
+      dispatch('touchstart',faces,[finger(402,24,20)]);
+      dispatch('touchstart',document,[finger(402,24,20),finger(403,40,25)]);
+      dispatch('touchend',document,[],[finger(402,24,20)]);
+      return {before,released,ghost,afterCancel:serial()};
+    });
+    if(ownerTap.released!==ownerTap.before+1||
+       ownerTap.ghost!==ownerTap.released||
+       ownerTap.afterCancel!==ownerTap.released)
+      throw Error('Dice Bubble touch ownership or ghost mouse protection failed: '+
+        JSON.stringify(ownerTap));
+    await page.waitForTimeout(1250);
     const diceState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dilapidated-dice-bubble-v1')));
     if(diceState.results[1]<0||diceState.results[1]>19)
       throw Error('The D20 rolled outside its 1 to 20 range');
