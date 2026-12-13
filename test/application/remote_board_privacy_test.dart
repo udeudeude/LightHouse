@@ -25,9 +25,9 @@ void main() {
   test('Remote proposals cannot overwrite or erase local Master rule', () {
     final privateLocal = BoardState(
       tableData: {
-      'zendoRuleIndex': 29,
-      'zendoRuleVisible': false,
-      'activeToys': <String>['zendoStones'],
+        'zendoRuleIndex': 29,
+        'zendoRuleVisible': false,
+        'activeToys': <String>['zendoStones'],
       },
     );
     final hostilePeer = BoardState(
@@ -48,9 +48,9 @@ void main() {
   test('Remote seeds do not import a Master rule into a new device', () {
     final incoming = BoardState(
       tableData: {
-      'zendoRuleIndex': 7,
-      'zendoRuleVisible': true,
-      'activeToys': <String>['zendoStones'],
+        'zendoRuleIndex': 7,
+        'zendoRuleVisible': true,
+        'activeToys': <String>['zendoStones'],
       },
     );
     final clean = RemoteBoardPrivacy.inbound(incoming, BoardState.empty());
