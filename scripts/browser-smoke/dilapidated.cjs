@@ -4620,8 +4620,28 @@ async function run(name,engine,origin){
       await atlasPage.locator('#c').screenshot({path:imagePath,scale:'css'});
       if(fs.statSync(imagePath).size<250)
         throw Error('Empty screenshot for '+underlay);
+      // A calibrated 2px/mm portrait viewport crops Wheel (254mm across)
+      // and other broad illustrations. Preserve that real viewport result
+      // above, then capture a second full-board 1px/mm view so qualitative
+      // modern-versus-lightweight comparison can assess *whole* topology.
+      const fitted=await atlasPage.evaluate(name=>{
+        const input=document.getElementById('ppm');
+        input.value='1';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        const ok=window.DilapidatedRemoteBoard.applyProposal({
+          format:'lighthouse-board',version:4,title:'Full-underlay visual atlas',
+          underlay:name,tableData:{checkerUnderlays:false},
+          elements:[],structures:[]},'seed');
+        return ok&&window.DilapidatedRemoteBoard.exportState().underlay===name;
+      },underlay);
+      if(!fitted)throw Error('Failed to fit visual atlas underlay '+underlay);
+      const fitPath=path.join(atlasDirectory,underlay+'-fit.png');
+      await atlasPage.locator('#c').screenshot({path:fitPath,scale:'css'});
+      if(fs.statSync(fitPath).size<250)
+        throw Error('Empty full-board screenshot for '+underlay);
     }
     result.visualAtlasCount=Object.keys(underlayCatalogPixels.counts).length;
+    result.visualAtlasImages=result.visualAtlasCount*2;
     await atlasContext.close();
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
