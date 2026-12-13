@@ -20,6 +20,7 @@ import '../application/board_controller.dart';
 import '../application/board_store.dart';
 import '../application/remote_control_state.dart';
 import '../application/remote_controller_ack_reconciler.dart';
+import '../application/remote_board_privacy.dart';
 import '../application/remote_session.dart';
 import '../domain/board_state.dart';
 import '../domain/board_underlay.dart';
@@ -3169,10 +3170,14 @@ class _BoardScreenState extends State<BoardScreen>
         if (rawAckState is! Map) return;
         try {
           final canonical = jsonEncode(
-            BoardState.fromJson(rawAckState.cast<String, Object?>()).toJson(),
+            RemoteBoardPrivacy.outbound(
+              BoardState.fromJson(rawAckState.cast<String, Object?>()),
+            ).toJson(),
           );
           if (_remoteControllerAck.wouldRollback(
-              canonical, jsonEncode(_controller.state.toJson()))) return;
+              canonical,
+              jsonEncode(RemoteBoardPrivacy.outbound(_controller.state).toJson()),
+            )) return;
         } on Object {
           return;
         }
@@ -3280,7 +3285,10 @@ class _BoardScreenState extends State<BoardScreen>
         final raw = message.payload['state'];
         if (raw is! Map) return;
         try {
-          table.state = BoardState.fromJson(raw.cast<String, Object?>());
+          table.state = RemoteBoardPrivacy.inbound(
+            BoardState.fromJson(raw.cast<String, Object?>()),
+            table.state,
+          );
         } on Object {
           return;
         }
@@ -3330,7 +3338,10 @@ class _BoardScreenState extends State<BoardScreen>
     final rawState = payload['state'];
     if (rawState is! Map) return false;
     try {
-      final state = BoardState.fromJson(rawState.cast<String, Object?>());
+      final state = RemoteBoardPrivacy.inbound(
+        BoardState.fromJson(rawState.cast<String, Object?>()),
+        _controller.state,
+      );
       _applyingRemoteState = true;
       _controller.replaceState(state);
       final selected = payload['selectedId'];
@@ -3355,7 +3366,7 @@ class _BoardScreenState extends State<BoardScreen>
     _remotePendingState = _controller.state;
     if (session.role == RemoteRole.controller) {
       _remoteControllerAck.localChanged(
-        jsonEncode(_remotePendingState!.toJson()),
+        jsonEncode(RemoteBoardPrivacy.outbound(_remotePendingState!).toJson()),
       );
     }
     if (_remotePublishTimer != null) return;
@@ -3391,14 +3402,14 @@ class _BoardScreenState extends State<BoardScreen>
     }
     if (kind == 'proposal' && session.role == RemoteRole.controller) {
       _remoteControllerAck.proposed(
-        jsonEncode((state ?? _controller.state).toJson()),
+        jsonEncode(RemoteBoardPrivacy.outbound(state ?? _controller.state).toJson()),
       );
     }
     final board = _physicalBoardSize();
     await session.sendApp(kind, {
       'role': session.role.name,
       'origin': session.clientId,
-      'state': (state ?? _controller.state).toJson(),
+      'state': RemoteBoardPrivacy.outbound(state ?? _controller.state).toJson(),
       'selectedId': _selectedId,
       if (session.role == RemoteRole.display) 'widthMm': board.width,
       if (session.role == RemoteRole.display) 'heightMm': board.height,
