@@ -170,6 +170,10 @@
  function filter(query){
   query=(query||'').toLowerCase().replace(/^\s+|\s+$/g,'');
   var searching=!!query,total=0;
+  // On short landscape screens, a source-sized 25.4 mm square must be
+  // fully measurable. Release sticky navigation only for Display, not File.
+  panel.setAttribute('data-lh-display',!searching&&definitions[activeIndex]&&
+   definitions[activeIndex][0]==='display'?'true':'false');
   for(var j=0;j<sections.length;j++){
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
    for(var k=1;k<items.length;k++){
