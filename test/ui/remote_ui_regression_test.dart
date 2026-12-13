@@ -4,13 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/ui/ripple_overlay.dart';
 
 void main() {
-  test('Remote state acknowledgement cannot substitute for a fresh seed', () {
+  test('Remote acks cannot substitute for a fresh seed', () {
     final modern = File('lib/ui/board_screen.dart').readAsStringSync();
     final legacy = File('dilapidated/remote-ui.js').readAsStringSync();
-    expect(modern, contains("if (!await _applyRemoteState(message.payload)) return;"));
+    expect(
+      modern,
+      contains("if (!await _applyRemoteState(message.payload)) return;"),
+    );
     expect(modern, contains("_remoteSeedReceived) return;"));
     expect(modern, contains("_remoteControllerAck.wouldRollback("));
-    expect(modern, contains("if (!session.peerSeen) table.seedReceived = false;"));
+    expect(
+      modern,
+      contains("if (!session.peerSeen) table.seedReceived = false;"),
+    );
     expect(legacy, contains("if(kind==='state'&&!seeded)return;"));
   });
 
