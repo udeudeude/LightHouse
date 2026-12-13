@@ -3757,6 +3757,18 @@ async function run(name,engine,origin){
             (Math.abs(outer-radius*.94)<.1||
              Math.abs(outer-radius*1.06)<.1);
         });
+        // wait() allows multiple 20-fps paints at the same frozen clock.
+        // Each paint contributes another 20 identical ray segments; counting
+        // all Canvas calls as a single frame falsely rejects correct geometry.
+        const angles=rays&&rays.map(pair=>{
+          const p=pair[0];
+          const radians=(Math.atan2(p[1]-center[1],p[0]-center[0])+
+            2*Math.PI)%(2*Math.PI);
+          return Math.round(radians*10/Math.PI)%20;
+        });
+        const uniqueAngles=angles&&new Set(angles);
+        const raysValid=!!rays&&rays.length>=20&&rays.length%20===0&&
+          uniqueAngles.size===20;
         const burstPng=canvas.toDataURL('image/png');
         now+=560;await wait(); // losing piece partially restored.
         const restore=[sample(x1),sample(x2)];
@@ -3769,8 +3781,10 @@ async function run(name,engine,origin){
           burst:burst[0]>180&&burst[1]<20,
           // Require twenty rays spanning a substantial fraction of the
           // viewport and anchored to the same physical winner as Remote.
-          rays:!!rays&&rays.length===20&&progress>.40&&progress<.55&&
+          rays:raysValid&&progress>.40&&progress<.55&&
             radius>canvas.height*.40,
+          rayDiagnostic:{segments:raySegments.length,matched:rays&&rays.length,
+            uniqueAngles:uniqueAngles&&uniqueAngles.size,progress,radius},
           burstPng,
           gradual:restore[0]>180&&restore[1]>10&&restore[1]<220,
           finish:sample(x1)>180&&sample(x2)>180,
@@ -3787,9 +3801,11 @@ async function run(name,engine,origin){
     // independently of the numerical 20-ray Canvas geometry assertion.
     const winnerImage=lotteryPhases.burstPng;
     delete lotteryPhases.burstPng;
+    const lotteryRayDiagnostic=lotteryPhases.rayDiagnostic;
+    delete lotteryPhases.rayDiagnostic;
     if(Object.values(lotteryPhases).some(value=>!value))
       throw Error('Chromium/WebKit real Canvas Lottery fade/burst regression: '+
-        JSON.stringify(lotteryPhases));
+        JSON.stringify(lotteryPhases)+'; rays='+JSON.stringify(lotteryRayDiagnostic));
     if(typeof winnerImage!=='string'||
        !winnerImage.startsWith('data:image/png;base64,'))
       throw Error('Lottery winner did not produce a real Canvas PNG');
