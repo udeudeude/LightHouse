@@ -61,7 +61,16 @@ async function scenario(name,engine,origin){
    seed.elements.push({id:'soak-'+i+'-'+j,kind:'pyramid',size:'small',
     pose:'upright',position:{xMm:(i-2)*16,yMm:(j-4.5)*16},
     headingDegrees:(i+j)%3*15,illumination:'full'});
-  await page.evaluate(board=>window.DilapidatedRemoteBoard.applyProposal(board,'seed'),seed);
+  const loaded=await page.evaluate(board=>{
+   const ok=window.DilapidatedRemoteBoard.applyProposal(board,'seed');
+   const state=window.DilapidatedRemoteBoard.exportState();
+   return {ok,count:state.elements.length,
+    ids:state.elements.map(item=>item.id)};
+  },seed);
+  invariant(loaded.ok&&loaded.count===50&&new Set(loaded.ids).size===50,
+   name+': 50-piece acceptance fixture was not applied: '+JSON.stringify(loaded));
+  const reference=await page.evaluate(()=>
+   JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements));
   await page.screenshot({path:path.join(output,name+'-50-pieces-hex.png')});
   await page.evaluate(()=>{
    document.getElementById('radar').click();
@@ -82,6 +91,10 @@ async function scenario(name,engine,origin){
     nonblack:bright,diagnostics:window.boardDiagnostics()};
   });
   await page.screenshot({path:path.join(output,name+'-live-lighting.png')});
+  const liveDocument=await page.evaluate(()=>
+   JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements));
+  invariant(liveDocument===reference,
+   name+': purely visual toy animation modified physical board geometry');
   invariant(during.painted-before.painted>=12,
    name+': continuous toy clock failed to animate visible board');
   invariant(during.ui-before.ui<=Math.ceil((during.painted-before.painted)/2)+2,
@@ -109,7 +122,8 @@ async function scenario(name,engine,origin){
    stable:JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements)
   }));
   invariant(idle.painted===stopped.painted,name+': idle Safari continues repainting');
-  invariant(idle.stable===stopped.stable,name+': visual effects mutated board document');
+  invariant(idle.stable===stopped.stable&&idle.stable===reference,
+   name+': visual effects mutated board document');
   invariant(errors.length===0,name+': runtime exceptions '+errors.join('; '));
   await page.screenshot({path:path.join(output,name+'-idle.png')});
   Object.assign(report,{status:'passed',hex,frames:during.painted-before.painted,
