@@ -24,6 +24,29 @@ const server=http.createServer((request,response)=>{
  response.end(assets[pathname]);
 });
 function invariant(value,message){if(!value)throw Error(message);}
+// The historical board deliberately keeps renderer state private inside an
+// immediately invoked function. Read the existing user-visible Diagnostics
+// report instead of exposing test-only globals or changing its API.
+async function diagnostics(page){
+ return page.evaluate(()=>{
+  document.getElementById('diagnostics').click();
+  const report=document.getElementById('diagnosticOutput').textContent;
+  function number(label){
+   const at=report.indexOf(label+': ');
+   if(at<0)throw Error('Missing diagnostic: '+label);
+   const value=parseInt(report.slice(at+label.length+2),10);
+   if(!Number.isFinite(value))throw Error('Non-numeric diagnostic: '+label);
+   return value;
+  }
+  return {painted:number('Repaints this session'),
+   ui:number('Toy UI refreshes'),
+   skips:number('Unnecessary toy UI ticks skipped'),
+   writes:number('Changed-value toy UI writes'),
+   ticker:number('Toy clock interval'),
+   paintSamples:number('Recent paints sampled'),
+   diagnostics:report};
+ });
+}
 async function scenario(name,engine,origin){
  const browser=await engine.launch({headless:true,timeout:60000});
  const report={browser:name};
@@ -33,7 +56,9 @@ async function scenario(name,engine,origin){
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(String(e.message)));
   await page.goto(origin+'/board.html',{waitUntil:'load',timeout:30000});
-  await page.waitForFunction(()=>window.DilapidatedRemoteBoard&&window.paintFrames>0);
+  await page.waitForFunction(()=>window.DilapidatedRemoteBoard&&
+   document.getElementById('c').width===innerWidth&&
+   typeof document.getElementById('diagnostics').onclick==='function');
   // This is the same six-sided visual underlay acceptance as the modern
   // reference suite, but also counts the expensive trigonometric operations.
   // A 414x896 visible hex grid should compute twelve trigonometric values,
@@ -76,20 +101,16 @@ async function scenario(name,engine,origin){
    document.getElementById('radar').click();
    document.getElementById('redSweep').click();
   });
-  const before=await page.evaluate(()=>({
-   painted:window.paintFrames,ui:window.toyUiRefreshes,writes:window.toyUiWrites
-  }));
+  const before=await diagnostics(page);
   await page.waitForTimeout(1600);
   const during=await page.evaluate(()=>{
    var canvas=document.getElementById('c'),data=canvas.getContext('2d')
     .getImageData(0,0,canvas.width,canvas.height).data,bright=0;
    for(var i=0;i<data.length;i+=4)if(data[i]>30)bright++;
-   return {painted:window.paintFrames,ui:window.toyUiRefreshes,
-    skips:window.toyUiSkips,writes:window.toyUiWrites,
-    ticker:window.toyTickerStep,paintSamples:window.recentPaints.length,
-    activeStatus:document.getElementById('toyStatus').textContent,
-    nonblack:bright,diagnostics:window.boardDiagnostics()};
+   return {activeStatus:document.getElementById('toyStatus').textContent,
+    nonblack:bright};
   });
+  Object.assign(during,await diagnostics(page));
   await page.screenshot({path:path.join(output,name+'-live-lighting.png')});
   const liveDocument=await page.evaluate(()=>
    JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements));
@@ -111,16 +132,16 @@ async function scenario(name,engine,origin){
    document.getElementById('redSweep').click();
   });
   const stopped=await page.evaluate(()=>({
-   painted:window.paintFrames,ticker:window.toyTickerStep,
    status:document.getElementById('toyStatus').textContent,
    stable:JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements)
   }));
+  Object.assign(stopped,await diagnostics(page));
   invariant(stopped.ticker===0,name+': last toy left an idle animation interval');
   await page.waitForTimeout(350);
   const idle=await page.evaluate(()=>({
-   painted:window.paintFrames,ticker:window.toyTickerStep,
    stable:JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements)
   }));
+  Object.assign(idle,await diagnostics(page));
   invariant(idle.painted===stopped.painted,name+': idle Safari continues repainting');
   invariant(idle.stable===stopped.stable&&idle.stable===reference,
    name+': visual effects mutated board document');
