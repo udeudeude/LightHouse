@@ -1093,6 +1093,14 @@ assert.equal(lotterySelecting.burstProgress,null);
 advanceToys(120);
 assert.equal(typeof localRuntimeBoard.localRuntimeState().lotteryChoiceId,'string',
  'the first contestant should light after the opening beat');
+// Modern _randomizerRunning refuses a second Lottery or Potato run.
+// Earlier lightweight buttons silently canceled the first live result.
+const exclusiveLottery=JSON.stringify(localRuntimeBoard.localRuntimeState());
+click('hotPotato');
+click('lightLottery');
+assert.equal(JSON.stringify(localRuntimeBoard.localRuntimeState()),exclusiveLottery,
+ 're-triggering either randomizer must not steal the running Lottery');
+assert.match(ui.toyStatus.innerHTML,/Lottery: choosing/);
 advanceToys(11000);
 advanceToys(700);
 const lotteryWinner=localRuntimeBoard.localRuntimeState();
@@ -4662,6 +4670,11 @@ const potatoBeforeAlpha=drawing.lightAlphas.length;
 click('hotPotato');
 let potatoFrame=window.DilapidatedRemoteBoard.localRuntimeState();
 assert.ok(potatoFrame.activeToys.includes('hotPotato'));
+const exclusivePotato=JSON.stringify(potatoFrame);
+click('lightLottery');
+click('hotPotato');
+assert.equal(JSON.stringify(window.DilapidatedRemoteBoard.localRuntimeState()),exclusivePotato,
+ 're-triggering either randomizer must not cancel or restart Hot Potato');
 assert.ok(exported().elements.some(e=>e.id===potatoFrame.hotPotatoChoiceId));
 assert.ok(drawing.lightAlphas.length>potatoBeforeAlpha,
  'Hot Potato repaints real pyramid illumination');
