@@ -24,7 +24,7 @@ function unseal(encoded){
 function broker(){
  const wss=new WebSocketServer({host:'127.0.0.1',port:0,path:'/mqtt'});
  const clients=new Set(),record=[];
- let nextId=0,held=[],holdStateFrom=null;
+ let nextId=0,held=[],holdStateFrom=null,holdProposalFrom=null;
  wss.on('connection',socket=>{
   const client={socket,id:++nextId,topics:new Set()};clients.add(client);
   socket.on('close',()=>clients.delete(client));
@@ -59,8 +59,9 @@ function broker(){
      for(const peer of clients)if(peer.topics.has(name)&&peer.socket.readyState===1){
       // Controlled delivery delay operates on the genuine encrypted frame,
       // not on an application mock. Reverse only Display state acks.
-      if(client.id===holdStateFrom&&peer.id!==client.id&&
-         plaintext.kind==='app'&&plaintext.payload.kind==='state')
+      if(peer.id!==client.id&&plaintext.kind==='app'&&
+         (client.id===holdStateFrom&&plaintext.payload.kind==='state'||
+          client.id===holdProposalFrom&&plaintext.payload.kind==='proposal'))
        held.push({peer,outgoing});
       else peer.socket.send(outgoing);
      }
@@ -69,10 +70,11 @@ function broker(){
   });
  });
  return {wss,clients,record,
-  holdDisplayAcksFrom(id){holdStateFrom=id;held=[];},
+  holdDisplayAcksFrom(id){holdStateFrom=id;holdProposalFrom=null;held=[];},
+  holdControllerProposalsFrom(id){holdProposalFrom=id;holdStateFrom=null;held=[];},
   heldCount(){return held.length;},
   releaseReversed(){
-   holdStateFrom=null;
+   holdStateFrom=null;holdProposalFrom=null;
    const release=held.splice(0).reverse();
    for(const {peer,outgoing} of release)if(peer.socket.readyState===1)
     peer.socket.send(outgoing);
@@ -267,12 +269,49 @@ async function run(name,engine,modernRole,origin,relay){
    const countAfterReconnect=await old.evaluate(
     ()=>window.DilapidatedRemoteBoard.exportState().elements.length);
    if(countAfterReconnect<=before)throw Error('Authoritative Display board was lost during reconnect');
-   await modern.mouse.dblclick(420,610,{delay:100});
+   // The former (420,610) was within the hit halo of an existing piece
+   // at (395,560), producing a legitimate cycle rather than an Add.
+   await modern.mouse.dblclick(210,670,{delay:100});
    await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>countAfterReconnect)&&
     packets().some(p=>p.appKind==='state'&&p.stateElements>countAfterReconnect),25000);
    await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
     countAfterReconnect,{timeout:12000});
    result.checks.push('Modern Controller real socket loss, fail-closed proposals, Display reseed and fresh post-reconnect edit');
+   // Delay two real encrypted Controller proposals and deliver them newest
+   // first. The legacy Display must retain the complete newest board and
+   // reject the obsolete lower-sequence proposal without corrupting state.
+   const latestControllerId=packets().filter(p=>p.kind==='presence'&&
+    p.role==='controller').at(-1)?.from;
+   if(!latestControllerId)throw Error('Reconnected Controller identity missing');
+   const baseline=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   relay.holdControllerProposalsFrom(latestControllerId);
+   for(const [x,y] of [[195,755],[315,825]]){
+    await modern.mouse.dblclick(x,y,{delay:100});
+    await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&
+     p.from===latestControllerId&&p.stateElements>baseline+relay.heldCount()),16000);
+   }
+   if(relay.heldCount()<2)throw Error('Two genuine encrypted Controller proposals not intercepted');
+   if(await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length)!==baseline)
+    throw Error('Held Controller proposals changed the authoritative Display before delivery');
+   relay.releaseReversed();
+   await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>=n+2,
+    baseline,{timeout:15000});
+   if(await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length)!==baseline+2)
+    throw Error('Reordered proposals caused an extra or missing Display edit');
+   result.checks.push('Two real encrypted Controller proposals released newest-first without corrupting the legacy Display');
+   // Prove a real Flutter UI role transition safely ends an incompatible
+   // cross-edition pairing, preserving the old Display board and edit lock.
+   const beforeRole=await old.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
+   await old.screenshot({path:atlas+'/'+engine+'-legacy-before-modern-role-swap.png'});
+   await modern.screenshot({path:atlas+'/'+engine+'-modern-before-role-swap.png'});
+   await modern.mouse.click(442,946);
+   await new Promise(r=>setTimeout(r,400));
+   await modern.mouse.click(120,870); // Swap Roles: second last 40-pixel menu row.
+   await waitUntil(()=>packets().some(p=>p.appKind==='role'&&p.role==='display'),12000);
+   await old.waitForFunction(()=>!window.DilapidatedRemoteUI.active(),null,{timeout:12000});
+   if(await old.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()))!==beforeRole)
+    throw Error('Role swap corrupted the authoritative legacy board');
+   result.checks.push('Real Flutter Swap Roles menu sends authenticated role transition; lightweight peer fails closed preserving board');
   }
   // Pairing keys remain transient on both web editions, never saved to
   // browser storage or cookies. The encrypted MQTT broker authenticated all
