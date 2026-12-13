@@ -348,9 +348,9 @@ class RemoteSession extends ChangeNotifier {
           // packet cannot arrive after an acknowledged newer board edit.
           final generation = _relayGeneration;
           _relayReceiveQueue = _relayReceiveQueue
-              .then((_) {
+              .then((_) async {
                 if (_closed || generation != _relayGeneration) return;
-                return _handleEncryptedSignal(payload, generation);
+                await _handleEncryptedSignal(payload, generation);
               })
               .catchError((Object error, StackTrace stack) {
                 debugPrint('Remote relay packet rejected: $error');
