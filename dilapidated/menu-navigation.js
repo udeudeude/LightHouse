@@ -172,8 +172,7 @@
   var searching=!!query,total=0;
   // On short landscape screens, a source-sized 25.4 mm square must be
   // fully measurable. Release sticky navigation only for Display, not File.
-  panel.setAttribute('data-lh-display',!searching&&definitions[activeIndex]&&
-   definitions[activeIndex][0]==='display'?'true':'false');
+  var visibleDisplayReferences=false;
   for(var j=0;j<sections.length;j++){
    var sectionNode=sections[j].group,items=sectionNode.children,shown=0;
    for(var k=1;k<items.length;k++){
@@ -189,12 +188,16 @@
    }
    total+=searching?shown:0;
    var visible=searching?shown>0:j===activeIndex||activeIndex===sections.length;
+   // The references can also be visible in All or command-search mode.
+   // Release sticky bars whenever their section is actually on screen.
+   if(j===5&&visible)visibleDisplayReferences=true;
    toggleClass(sectionNode,'lhActiveSection',!searching&&visible);
    toggleClass(sectionNode,'lhSearchResult',searching&&shown>0);
    sectionNode.setAttribute('aria-hidden',visible?'false':'true');
    sections[j].link.setAttribute('aria-pressed',!searching&&j===activeIndex?'true':'false');
   }
   allLink.setAttribute('aria-pressed',!searching&&activeIndex===sections.length?'true':'false');
+  panel.setAttribute('data-lh-display',visibleDisplayReferences?'true':'false');
   searchStatus.textContent=searching?
    (total?total+' matching menu commands':'No commands match your search'):'';
   panel.scrollTop=0;
