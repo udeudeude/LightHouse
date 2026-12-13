@@ -204,6 +204,18 @@ jobs:
       - name: Exercise encrypted paired Remote relay in actual Chromium and WebKit
         timeout-minutes: 5
         run: node scripts/browser-smoke/remote-paired.cjs build/web/dilapidated
+      - name: Exercise real modern Flutter to Dilapidated encrypted pairing in both roles
+        timeout-minutes: 12
+        run: node scripts/browser-smoke/remote-cross-edition.cjs build/web
+      - name: Preserve actual cross-edition Remote browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-to-dilapidated-remote-acceptance
+          path: |
+            remote-cross-edition-results.json
+            remote-cross-edition-atlas/
+          if-no-files-found: warn
       - name: Preserve cross-browser paired Remote evidence
         if: always()
         uses: actions/upload-artifact@v4
