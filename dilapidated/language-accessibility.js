@@ -143,7 +143,7 @@
  var summary=doc.createElement('div');
  summary.id='lhLocalizedHelp';summary.setAttribute('role','group');
  var help=doc.querySelector('#keyboardHelp .helpBox');
- if(help)help.insertBefore(summary,doc.getElementById('helpClose'));
+ if(help)help.insertBefore(summary,help.children[1]||doc.getElementById('helpClose'));
  function helpText(){
   if(!help)return;
   summary.textContent='';
