@@ -247,6 +247,7 @@ class _BoardScreenState extends State<BoardScreen>
   int _nextRemoteTableNumber = 1;
   final Map<RemoteSession, StreamSubscription<RemoteAppMessage>>
   _remoteSubscriptions = {};
+  final Map<RemoteSession, Future<void>> _remoteMessageQueues = {};
   final Map<RemoteSession, VoidCallback> _remoteListeners = {};
   Timer? _remotePublishTimer;
   BoardState? _remotePendingState;
@@ -2951,9 +2952,16 @@ class _BoardScreenState extends State<BoardScreen>
     final listener = () => _remoteSessionChanged(session);
     _remoteListeners[session] = listener;
     session.addListener(listener);
-    final subscription = session.messages.listen(
-      (message) => unawaited(_handleRemoteMessage(message, session)),
-    );
+    final subscription = session.messages.listen((message) {
+      // Preserve proposal -> authoritative state acknowledgement order. The
+      // stream emits in order, but unawaited asynchronous handlers can cross.
+      final previous = _remoteMessageQueues[session] ?? Future<void>.value();
+      _remoteMessageQueues[session] = previous
+          .then((_) => _handleRemoteMessage(message, session))
+          .catchError((Object error, StackTrace stack) {
+            debugPrint('Remote application message rejected: $error');
+          });
+    });
     _remoteSubscriptions[session] = subscription;
     final table = _remoteTables[session];
     if (table != null) {
@@ -3529,6 +3537,7 @@ class _BoardScreenState extends State<BoardScreen>
       _startRemoteByCode(role);
 
   Future<void> _closeRemoteConnection(RemoteSession session) async {
+    _remoteMessageQueues.remove(session);
     final subscription = _remoteSubscriptions.remove(session);
     if (subscription != null) await subscription.cancel();
     final listener = _remoteListeners.remove(session);
