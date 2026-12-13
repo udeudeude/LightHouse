@@ -4,8 +4,10 @@
 // These are references, not reimplementations of underlay geometry.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lighthouse/domain/board_state.dart';
 import 'package:lighthouse/domain/board_underlay.dart';
@@ -24,6 +26,28 @@ void main() {
       final underlays = BoardUnderlay.values.where((value) => value.isVisible);
       expect(underlays, hasLength(22));
       final save = Platform.environment['RUN_MODERN_UNDERLAY_ATLAS'] == '1';
+      if (save) {
+        // The default FlutterTest typeface draws solid rectangles for
+        // every glyph. Those are NOT modern UI labels and would manufacture
+        // a false underlay discrepancy against real Safari/Chromium text.
+        // Register the Flutter SDK's own Roboto as the test default before
+        // rendering the real BoardPainter (which uses an implicit family).
+        final sdk = Platform.environment['FLUTTER_ROOT'];
+        if (sdk == null || sdk.isEmpty) {
+          throw StateError('FLUTTER_ROOT is required for actual font goldens.');
+        }
+        final font = File(
+          '$sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        );
+        if (!font.existsSync()) {
+          throw StateError('Flutter SDK Roboto font unavailable: ${font.path}');
+        }
+        final loader = FontLoader('FlutterTest')
+          ..addFont(
+            font.readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
+          );
+        await loader.load();
+      }
       final output = Directory('modern-underlay-atlas');
       if (save) output.createSync(recursive: true);
       final metadata = <Map<String, Object>>[];
