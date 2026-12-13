@@ -92,7 +92,8 @@
   'helpToggle':'Help and keyboard shortcuts','close':'Close',
   'helpClose':'Close help','saveNamed':'Save named board',
   'loadNamed':'Open selected','lhOpenZendoRules':'Show Zendo rule cards',
-  'remoteConnect':'Connect Remote','needleDialClose':'Done'
+  'remoteConnect':'Connect Remote','needleDialClose':'Done',
+  'helpTitle':'Controls and shortcuts','recoveryTitle':'Saved board needs recovery'
  };
  function staticLabels(){
   var search=doc.getElementById('lhMenuSearch');
@@ -116,6 +117,18 @@
   if(languageLabel&&languageLabel.firstChild&&languageLabel.firstChild.nodeType===3)
    languageLabel.firstChild.nodeValue=tr('Language')+' / Language ';
   picker.setAttribute('aria-label',tr('Language'));
+  for(var r=0;r<2;r++){
+   var opt=doc.getElementById('remoteRole');
+   if(opt&&opt.options&&opt.options[r])opt.options[r].textContent=
+    tr(r===0?'Table Display':'Controller');
+  }
+  var remoteLabel=doc.getElementById('remoteRole'),codeLabel=doc.getElementById('remoteCode');
+  if(remoteLabel&&remoteLabel.parentNode&&remoteLabel.parentNode.firstChild&&
+     remoteLabel.parentNode.firstChild.nodeType===3)
+   remoteLabel.parentNode.firstChild.nodeValue=tr('Remote')+' ';
+  if(codeLabel&&codeLabel.parentNode&&codeLabel.parentNode.firstChild&&
+     codeLabel.parentNode.firstChild.nodeType===3)
+   codeLabel.parentNode.firstChild.nodeValue=tr('Pairing code')+' ';
   for(var k=0;k<sectionIds.length;k++){
    var section=doc.getElementById('lhMenuSection-'+sectionIds[k]);
    if(section){
