@@ -4526,7 +4526,7 @@ async function run(name,engine,origin){
         'infiniteHex','volcano','wheel','launchpad23','twinWin',
         'looneyLudo1','looneyLudo4','lunarInvaders1','lunarInvaders2',
         'petalBattle','sandships','martianBackgammon','worldWar5'];
-      const counts={},seed=name=>board.applyProposal({
+      const counts={},corners={},states={},seed=name=>board.applyProposal({
         format:'lighthouse-board',version:4,title:'Underlay catalog pixel audit',
         underlay:name,tableData:{checkerUnderlays:false},
         elements:[],structures:[]},'seed');
@@ -4554,8 +4554,18 @@ async function run(name,engine,origin){
           if(documentState.underlay!==name)
             return {error:'underlay changed on export: '+name};
           counts[name]=illumination()-baseline;
+          // A white/gray board with retained old drawings can satisfy a
+          // naive "visible pixels" test. Modern Lighthouse begins on black.
+          // Sample several physically empty regions outside the underlay,
+          // and save Canvas state so a WebKit regression is diagnosable.
+          const w=canvas.width,h=canvas.height;
+          const outside=[[.08,.12],[.91,.14],[.07,.85],[.91,.87]];
+          corners[name]=Math.min(...outside.map(([rx,ry])=>
+            ctx.getImageData(Math.round(rx*w),Math.round(ry*h),1,1).data[0]));
+          states[name]={alpha:ctx.globalAlpha,
+            composite:ctx.globalCompositeOperation};
         }
-        return {counts,baseline};
+        return {counts,baseline,corners,states};
       }finally{
         input.value=savedPpm;
         input.dispatchEvent(new Event('change',{bubbles:true}));
@@ -4563,8 +4573,11 @@ async function run(name,engine,origin){
     });
     if(underlayCatalogPixels.error||
       Object.keys(underlayCatalogPixels.counts||{}).length!==22||
-      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<40))
-      throw Error('Real Chromium/WebKit underlay catalog is missing visible pixels: '+
+      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<40)||
+      Object.entries(underlayCatalogPixels.corners||{}).some(([,red])=>red>16)||
+      Object.entries(underlayCatalogPixels.states||{}).some(([,state])=>
+        state.alpha!==1||state.composite!=='source-over'))
+      throw Error('Real Chromium/WebKit underlay catalog has bad pixel coverage or nonblack background: '+
         JSON.stringify(underlayCatalogPixels));
     result.underlayCatalogPixels=underlayCatalogPixels.counts;
     // Preserve genuine Canvas screenshots of the entire modern catalog.
@@ -4582,6 +4595,15 @@ async function run(name,engine,origin){
           underlay,tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
       },underlay);
       if(!accepted)throw Error('Cannot stage visual atlas underlay '+underlay);
+      const outside=await page.evaluate(()=>{
+        const c=document.getElementById('c'),ctx=c.getContext('2d');
+        return Math.min(...[[.08,.12],[.91,.14],[.07,.85],[.91,.87]]
+          .map(([x,y])=>ctx.getImageData(
+            Math.round(c.width*x),Math.round(c.height*y),1,1).data[0]));
+      });
+      if(outside>16)
+        throw Error('Visible atlas has pale background or stale drawings on '+
+          underlay+': '+outside);
       const imagePath=path.join(atlasDirectory,underlay+'.png');
       await page.locator('#c').screenshot({path:imagePath,scale:'css'});
       if(fs.statSync(imagePath).size<250)
