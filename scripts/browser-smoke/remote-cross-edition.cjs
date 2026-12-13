@@ -65,7 +65,7 @@ function server(){
  return http.createServer((req,res)=>{
   let name;
   try{name=decodeURIComponent((req.url||'').split('?')[0]);}catch(e){res.writeHead(400).end();return;}
-  if(!/^\\/(LightHouse\\/)?[A-Za-z0-9_./-]*$/.test(name)||name.includes('..')){
+  if(name[0]!=='/'||name.includes('..')||!/^[A-Za-z0-9_./-]+$/.test(name.slice(1))){
    res.writeHead(404).end();return;
   }
   const rel=name.startsWith('/LightHouse/')?name.slice(12):'dilapidated/'+name.slice(1);
