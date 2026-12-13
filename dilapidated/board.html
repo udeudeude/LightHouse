@@ -433,9 +433,9 @@ function advanceHotPotato(now){
 // Bounded to 16 live projectiles, with 0.1 s maximum simulation steps;
 // never writes an element, a history checkpoint, or autosaved geometry.
 function launchCornerRicochets(){
- var w=c.width/ppm,h=c.height/ppm,r=2.1,v=42,starts=[
-  [r,r,v,v*.73],[w-r,r,-v*.81,v],
-  [r,h-r,v,-v*.86],[w-r,h-r,-v,-v*.69]],i;
+ var w=c.width/ppm,h=c.height/ppm,r=2.1,inset=2.25,v=42,starts=[
+  [inset,inset,v,v*.73],[w-inset,inset,-v*.81,v],
+  [inset,h-inset,v,-v*.86],[w-inset,h-inset,-v,-v*.69]],i;
  for(i=0;i<starts.length;i++){
   toyRicochets.push({x:starts[i][0],y:starts[i][1],
    vx:starts[i][2],vy:starts[i][3],r:r,hits:0,escaping:false});
@@ -525,10 +525,24 @@ function advanceCornerRicochets(now){
  if(!next.length)toyRicochetAt=0;
 }
 function drawCornerRicochets(){
- if(!toyRicochets.length||!remoteShapesVisible)return;
- g.save();g.fillStyle='rgba(255,255,255,.90)';
- for(var i=0;i<toyRicochets.length;i++){
-  var p=toyRicochets[i];
+ if(!remoteShapesVisible)return;
+ // Source ToyOverlayPainter keeps four subdued corner launchers visible
+ // while local or Remote ricochet projectiles are active.
+ var i,p,remote=remoteRuntime,visible=toyRicochets.length>0,edge=7;
+ if(remote&&remote.projectiles)
+  for(i=0;i<remote.projectiles.length;i++)
+   if(remote.projectiles[i].ricochet){visible=true;break;}
+ if(!visible)return;
+ var corners=[[edge,edge],[c.width-edge,edge],
+  [edge,c.height-edge],[c.width-edge,c.height-edge]];
+ g.save();g.fillStyle='rgba(255,255,255,.22)';
+ for(i=0;i<4;i++){
+  g.beginPath();g.arc(corners[i][0],corners[i][1],3.2,0,Math.PI*2);g.fill();
+ }
+ // Modern bouncing balls are .72 alpha rather than the old bright .90.
+ g.fillStyle='rgba(255,255,255,.72)';
+ for(i=0;i<toyRicochets.length;i++){
+  p=toyRicochets[i];
   g.beginPath();g.arc(p.x*ppm,p.y*ppm,p.r*ppm,0,Math.PI*2);g.fill();
  }
  g.restore();
@@ -742,6 +756,14 @@ function drawCornerRicochets(){
   }
   g.restore();
  }
+ // Modern impacts display a fading rim and two crossed diagonals.
+ function drawToyImpact(x,y,remaining){
+  var t=Math.max(0,Math.min(1,remaining));
+  g.strokeStyle='rgba(255,255,255,'+(t*.7)+')';
+  g.beginPath();g.arc(x,y,3+(1-t)*9,0,Math.PI*2);g.stroke();
+  g.beginPath();g.moveTo(x-4,y-4);g.lineTo(x+4,y+4);
+  g.moveTo(x-4,y+4);g.lineTo(x+4,y-4);g.stroke();
+ }
  function drawSideGuns(){
   var i,p,remote=remoteRuntime;
   // Hide projected impacts when the Display hides shapes. This only
@@ -749,7 +771,7 @@ function drawCornerRicochets(){
   if(!remoteShapesVisible)return;
   if(gunActive)drawGunBodies(gunAngles,gunAmmo,1);
   if(remote&&remote.sideGunsActive)
-   drawGunBodies(remote.sideGunAngles,remote.sideGunAmmo,.65);
+   drawGunBodies(remote.sideGunAngles,remote.sideGunAmmo,1);
   if(gunShots.length){
    g.save();g.fillStyle='rgba(255,255,255,.88)';
    for(i=0;i<gunShots.length;i++){
@@ -759,10 +781,11 @@ function drawCornerRicochets(){
    g.restore();
   }
   if(remote&&remote.projectiles.length){
-   g.save();g.fillStyle='rgba(255,255,255,.70)';
+   g.save();
    for(i=0;i<remote.projectiles.length;i++){
-    p=remote.projectiles[i];g.beginPath();
-    g.arc(p.position.xMm*ppm,p.position.yMm*ppm,
+    p=remote.projectiles[i];
+    g.fillStyle=p.ricochet?'rgba(255,255,255,.72)':'rgba(255,255,255,.88)';
+    g.beginPath();g.arc(p.position.xMm*ppm,p.position.yMm*ppm,
      Math.max(1.4,p.radiusMm*ppm),0,Math.PI*2);g.fill();
    }
    g.restore();
@@ -770,19 +793,16 @@ function drawCornerRicochets(){
   if(gunImpacts.length){
    g.save();g.lineWidth=1.3;
    for(i=0;i<gunImpacts.length;i++){
-    p=gunImpacts[i];var fraction=Math.max(0,(p.endsAt-toyNow())/800);
-    g.strokeStyle='rgba(255,255,255,'+(fraction*.7)+')';
-    g.beginPath();g.arc(p.x*ppm,p.y*ppm,3+(1-fraction)*9,0,Math.PI*2);g.stroke();
+    p=gunImpacts[i];
+    drawToyImpact(p.x*ppm,p.y*ppm,(p.endsAt-toyNow())/800);
    }
    g.restore();
   }
   if(remote&&remote.impacts.length){
    g.save();g.lineWidth=1.3;
    for(i=0;i<remote.impacts.length;i++){
-    p=remote.impacts[i];var remaining=Math.max(0,Math.min(1,p.lifeSeconds/.8));
-    g.strokeStyle='rgba(255,255,255,'+(remaining*.48)+')';
-    g.beginPath();g.arc(p.position.xMm*ppm,p.position.yMm*ppm,
-     3+(1-remaining)*9,0,Math.PI*2);g.stroke();
+    p=remote.impacts[i];
+    drawToyImpact(p.position.xMm*ppm,p.position.yMm*ppm,p.lifeSeconds/.8);
    }
    g.restore();
   }

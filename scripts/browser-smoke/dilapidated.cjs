@@ -4411,8 +4411,8 @@ async function run(name,engine,origin){
       const canvas=document.getElementById('c');
       const ppm=board.dimensions().pixelsPerMm;
       const ctx=canvas.getContext('2d');
-      const pixel=()=>ctx.getImageData(Math.round(2.1*ppm),
-        Math.round(2.1*ppm),1,1).data[0];
+      const pixel=()=>ctx.getImageData(Math.round(2.25*ppm),
+        Math.round(2.25*ppm),1,1).data[0];
       const baseline=JSON.stringify(board.exportState());
       const darkBefore=pixel();
       document.getElementById('cornerRicochet').click();
@@ -4428,6 +4428,36 @@ async function run(name,engine,origin){
     if(Object.values(ricochetPixels).some(value=>!value))
       throw Error('Chromium/WebKit Corner Ricochet real-pixel regression: '+
         JSON.stringify(ricochetPixels));
+    // A moving projectile exposes the four fixed, subdued corner launchers.
+    await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      board.applyProposal({format:'lighthouse-board',version:4,
+        title:'Moving ricochets',underlay:'none',elements:[],structures:[]},'seed');
+      document.getElementById('cornerRicochet').click();
+    });
+    await page.waitForTimeout(150);
+    const ricochetVisual=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c');
+      const ctx=canvas.getContext('2d');
+      const marker=ctx.getImageData(7,7,1,1).data[0];
+      const balls=board.cornerRicochetState();
+      const moved=balls.length===4&&balls[0].xMm>6;
+      const png=canvas.toDataURL('image/png');
+      document.getElementById('stopRicochet').click();
+      return {moved,marker:marker>=30&&marker<=95,
+        cleared:ctx.getImageData(7,7,1,1).data[0]<15,
+        stopped:board.cornerRicochetState().length===0,png};
+    });
+    const ricochetPng=ricochetVisual.png;
+    delete ricochetVisual.png;
+    if(Object.values(ricochetVisual).some(value=>!value))
+      throw Error('Moving Corner Ricochet source geometry: '+
+        JSON.stringify(ricochetVisual));
+    const projectileAtlas=path.join(process.cwd(),'dilapidated-toy-atlas',name);
+    fs.mkdirSync(projectileAtlas,{recursive:true});
+    fs.writeFileSync(path.join(projectileAtlas,'corner-ricochet-moving.png'),
+      Buffer.from(ricochetPng.split(',')[1],'base64'));
 
     // Real Canvas pixels and browser events, independent of Node's canvas mock.
     const gunPaint=await page.evaluate(()=>{
@@ -4449,20 +4479,27 @@ async function run(name,engine,origin){
       window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
       const fired=board.sideGunState();
       const ball=pixel();
+      const png=document.getElementById('c').toDataURL('image/png');
       document.getElementById('stopGuns').click();
       const darkAgain=pixel();
       // Test guns before Event Zone can paint across the gun center.
       // Verify actual black-to-white-to-black Canvas pixels.
       return {seeded:true,dark:dark<15,lit:lit>40,
-        ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
+        png,ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
         oneShot:fired.shots.length===1,ball:ball>175,
         restored:darkAgain<15,
         noUnexpectedElements:board.exportState().elements.length===0,
         gunLayerHidden:document.getElementById('gunLayer').style.display==='none'};
     });
+    const gunPng=gunPaint.png;
+    delete gunPaint.png;
     if(Object.values(gunPaint).some(value=>!value))
       throw Error('Chromium/WebKit Side Guns pixel and pointer regression: '+
         JSON.stringify(gunPaint));
+    const gunAtlas=path.join(process.cwd(),'dilapidated-toy-atlas',name);
+    fs.mkdirSync(gunAtlas,{recursive:true});
+    fs.writeFileSync(path.join(gunAtlas,'side-guns-fired.png'),
+      Buffer.from(gunPng.split(',')[1],'base64'));
     await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const target={format:'lighthouse-board',version:4,
@@ -4508,6 +4545,23 @@ async function run(name,engine,origin){
         impacts:[{position:{xMm:48,yMm:40},lifeSeconds:.5}]};
       const applied=board.applyRuntime(frame);
       const bright=pixel();
+      const mount=ctx.getImageData(7,7,1,1).data[0];
+      // Modern ToyOverlayPainter draws a rim and two crossed diagonals.
+      // Browser rasterizers can distribute a 1.3-pixel diagonal stroke
+      // across adjacent pixels. Probe the whole 3x3 footprint, not a single
+      // arbitrary pixel center, while independently checking both diagonals.
+      const impactBrightness=(dx,dy)=>{
+        const centerX=Math.round(48*ppm+dx),centerY=Math.round(40*ppm+dy);
+        const pixels=ctx.getImageData(centerX-1,centerY-1,3,3).data;
+        let brightest=0;
+        for(let k=0;k<pixels.length;k+=4)
+          brightest=Math.max(brightest,pixels[k]);
+        return brightest;
+      };
+      const impactPixels={slash:impactBrightness(2,-2),
+        backslash:impactBrightness(2,2),outside:impactBrightness(0,5)};
+      const crossed=impactPixels.slash>40&&impactPixels.backslash>40;
+      const png=document.getElementById('c').toDataURL('image/png');
       const hidden=board.applyControlCommand({
         command:'setDisplayShapesVisible',visible:false});
       const darkHidden=pixel();
@@ -4521,11 +4575,23 @@ async function run(name,engine,origin){
       const darkAgain=pixel();
       board.setRemotePaired(false);
       return {seeded:true,originalDark:dark<15,applied,visible:bright>90,
+        remoteCornerLaunchers:mount>=30&&mount<=95,
+        modernCrossedImpact:crossed,impactPixels,png,
         hidden,darkHidden:darkHidden<15,shown,shownAgain:brightAgain>90,
         rejected,retained:survived>90,cleared,erased:darkAgain<15,
         boardUnchanged:JSON.stringify(board.exportState())===baseline};
     });
-    if(Object.values(remoteProjectiles).some(value=>!value))
+    const projectilePng=remoteProjectiles.png;
+    delete remoteProjectiles.png;
+    // Preserve failure screenshots as well as passing results, so visual
+    // inspection can distinguish a painter regression from a pixel-test issue.
+    fs.mkdirSync(path.join(process.cwd(),'dilapidated-toy-atlas',name),
+      {recursive:true});
+    fs.writeFileSync(path.join(process.cwd(),'dilapidated-toy-atlas',name,
+      'remote-ricochet-and-impact.png'),
+      Buffer.from(projectilePng.split(',')[1],'base64'));
+    if(Object.entries(remoteProjectiles).some(([key,value])=>
+      key!=='impactPixels'&&!value))
       throw Error('Chromium/WebKit Remote projectile Canvas regression: '+
         JSON.stringify(remoteProjectiles));
     // Keep this lingering 12-second overlay last: its white ring can
