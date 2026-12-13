@@ -2544,7 +2544,12 @@ var squarePhase=toySquareAt?squareChasePhase(now,toySquareAt):
  remoteRuntime&&remoteRuntime.squareChaseActive&&senderClock!==null?
  (senderClock*.24)%1:squareAt?squareChasePhase(now,squareAt):null;
 var squareSeed=toySquareAt?toySquareSeed:remoteRuntime&&remoteRuntime.squareChaseActive?remoteRuntime.squareChaseSeed:0;
-var nestWanted=nestCycleAt?2-(Math.floor((now-nestCycleAt)/580)%3):-1;
+// A modern Flutter sender's Nest Cycle phase is driven by its published
+// toyClock, not by the moment this Display happened to receive a packet.
+// Continue locally between packets; a late join must paint the same size.
+var nestPhaseMs=remoteRuntime&&!toyNestCycleAt&&remoteRuntime.nestCycleActive&&
+ senderClock!==null?Math.max(0,senderClock)*1000:now-nestCycleAt;
+var nestWanted=nestCycleAt?2-(Math.floor(nestPhaseMs/580)%3):-1;
 var nestCounts=Object.create(null);
 if(nestCycleAt)for(i=0;i<s.length;i++){
  var candidate=s[i];
@@ -2559,7 +2564,13 @@ observeGhostPaths();drawGrid(cx,cy);if(remoteShapesVisible){
 }if(remoteShapesVisible)for(i=0;i<s.length;i++){var a=s[i],half=sizes[a.size]*ppm/2,far=a.flat?flatLength(a)*ppm/2:half,extent=Math.sqrt(half*half+far*far)+6,px=cx+a.x*ppm,py=cy+a.y*ppm;
 if(px+extent<0||px-extent>c.width||py+extent<0||py-extent>c.height){offscreen++;continue;}
 visible++;g.save();g.translate(px,py);g.rotate(a.angle*Math.PI/180);g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.34)';g.fillStyle='white';var lotteryOpacity=modernLights?null:lotteryElementOpacity(a.id,now);if(lotteryOpacity!==null)g.globalAlpha*=lotteryOpacity;
-if(modernLights&&Object.prototype.hasOwnProperty.call(modernLights,a.id))
+// Flutter's _paintElementOpacities overwrites continuous-light values
+// for members of active nests. A peer's effectOpacities contains the OTHER
+// lighting effects, not Nest Cycle's final per-member override.
+var nestOverride=nestCycleAt&&a.group&&a.groupKind==='nest'&&
+ nestCounts[a.group]>1;
+if(modernLights&&!nestOverride&&
+ Object.prototype.hasOwnProperty.call(modernLights,a.id))
  g.globalAlpha*=modernLights[a.id];
 // The sweep illuminates only pieces intersected by its horizontal line,
 // using each rotated physical footprint, not just its center.
@@ -2583,9 +2594,9 @@ if(!lotteryActive&&!modernLights){
  }
  // Modern's Nest Cycle overrides other continuous light effects for a
  // nest's three sizes; stacks and ordinary pieces remain unaffected.
- if(nestCycleAt&&a.group&&a.groupKind==='nest'&&nestCounts[a.group]>1)
-  continuousOpacity=a.size===nestWanted?1:.025;
 }
+if(!lotteryActive&&nestOverride)
+ continuousOpacity=a.size===nestWanted?1:.025;
 g.globalAlpha*=continuousOpacity;
 if(toyFade&&toyFade.id===a.id)g.globalAlpha*=Math.max(0,1-(toyNow()-toyFade.started)/1080);if(a.flat){var length=flatLength(a)*ppm;if(triangular(a)){g.beginPath();if(displaySharpTips)g.moveTo(0,-length/2);else{var tipRadius=Math.min(half*2,length)*.18,edgeLength=Math.sqrt(half*half+length*length),tipScale=Math.min(.45,tipRadius/edgeLength);g.moveTo(-half*tipScale,-length/2+length*tipScale);g.quadraticCurveTo(0,-length/2,half*tipScale,-length/2+length*tipScale);}g.lineTo(half,length/2);g.lineTo(-half,length/2);g.closePath();if(trianglePhase!==null&&a.kind==='pyramid'){
  var fullAlpha=g.globalAlpha;g.globalAlpha=fullAlpha*.045;g.fill();
