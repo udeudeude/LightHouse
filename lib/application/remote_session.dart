@@ -227,6 +227,11 @@ class RemoteSession extends ChangeNotifier {
   Future<void> _relayReceiveQueue = Future<void>.value();
   Future<void> _relaySendQueue = Future<void>.value();
   int _relayGeneration = 0;
+  bool _hasRelaySubscription = false;
+  int _relayReconnectEpoch = 0;
+
+  /// Increases only after an actual broker-confirmed relay resubscription.
+  int get relayReconnectEpoch => _relayReconnectEpoch;
   final RemoteRelaySequenceWindow _relaySequenceWindow =
       RemoteRelaySequenceWindow();
   Timer? _pairingAnnouncementTimer;
@@ -295,7 +300,11 @@ class RemoteSession extends ChangeNotifier {
         .withClientIdentifier('lh-${_clientId.substring(0, 9)}')
         .startClean()
         .withWillQos(MqttQos.atMostOnce);
+    // mqtt_client does NOT invoke onDisconnected when autoReconnect is on.
+    // Revoke controller authority before the first reconnect attempt,
+    // otherwise queued edits can become ghosts on a fresh relay socket.
     client.onDisconnected = _handleMqttDisconnected;
+    client.onAutoReconnect = _handleMqttDisconnected;
     client.onAutoReconnected = () {
       if (_closed) return;
       phase = peerSeen
@@ -309,6 +318,13 @@ class RemoteSession extends ChangeNotifier {
     };
     client.onSubscribed = (topic) {
       if (_closed || topic != _topic) return;
+      if (_hasRelaySubscription) {
+        // A successful SUBACK, not just an open socket, is the point at which
+        // the board can safely request/retransmit an authoritative seed.
+        _relayReconnectEpoch += 1;
+        notifyListeners();
+      }
+      _hasRelaySubscription = true;
       if (!peerSeen) {
         _startPairingAnnouncements();
       }
@@ -776,6 +792,15 @@ class RemoteSession extends ChangeNotifier {
   }
 
   Future<void> _sendRelayTransport(RemoteTransportMessage message) async {
+    // Source UI checks can race an asynchronous disconnect. The transport is
+    // the final authority fence for all in-flight Controller edit messages.
+    if (role == RemoteRole.controller &&
+        !peerSeen &&
+        (message.kind == 'proposal' ||
+            message.kind == 'runtimeProposal' ||
+            message.kind == 'controlCommand')) {
+      return;
+    }
     if (!_mqttConnected) {
       throw StateError('Relay transport is unavailable.');
     }

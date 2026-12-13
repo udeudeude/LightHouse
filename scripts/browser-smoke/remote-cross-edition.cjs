@@ -201,11 +201,22 @@ async function run(name,engine,modernRole,origin,relay){
    const liveModern=[...relay.clients].find(c=>c.id===currentModernId);
    if(!liveModern)throw Error('Modern Controller MQTT socket missing before forced reconnect');
    const seedsBefore=packets().filter(p=>p.appKind==='seed').length;
+   const dropOffset=packets().length;
    liveModern.socket.terminate();
    await waitUntil(()=>packets().filter(p=>p.appKind==='seed').length>seedsBefore,30000);
+   const recovered=packets().slice(dropOffset);
+   const seedAt=recovered.findIndex(p=>p.appKind==='seed');
+   if(recovered.slice(0,seedAt).some(p=>
+    p.appKind==='proposal'||p.appKind==='runtimeProposal'||p.appKind==='controlCommand'))
+    throw Error('Controller published a ghost edit before the new authoritative seed');
    const count=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
    if(count<=before)throw Error('Authoritative Display board was lost during reconnect');
-   result.checks.push('Real modern Controller socket loss, reconnect, fresh Display seed and no board rollback');
+   await modern.mouse.dblclick(420,610,{delay:100});
+   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>count)&&
+    packets().some(p=>p.appKind==='state'&&p.stateElements>count),25000);
+   await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
+    count,{timeout:12000});
+   result.checks.push('Modern Controller real socket loss, fail-closed proposals, Display reseed and fresh post-reconnect edit');
   }
   // Pairing keys remain transient on both web editions, never saved to
   // browser storage or cookies. The encrypted MQTT broker authenticated all

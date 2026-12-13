@@ -280,6 +280,7 @@ class _BoardScreenState extends State<BoardScreen>
   bool _applyingRemoteState = false;
   bool _remoteSeedReceived = false;
   bool _remotePeerSeen = false;
+  final Map<RemoteSession, int> _remoteRelayEpochs = {};
   double? _remoteDisplayWidthMm;
   double? _remoteDisplayHeightMm;
   double? _remoteDisplayPixelsPerMm;
@@ -2949,6 +2950,7 @@ class _BoardScreenState extends State<BoardScreen>
       await _applyRemoteRuntime({'activeToys': <String>[]});
     }
     _syncRippleTicker();
+    _remoteRelayEpochs[session] = session.relayReconnectEpoch;
     final listener = () => _remoteSessionChanged(session);
     _remoteListeners[session] = listener;
     session.addListener(listener);
@@ -2978,12 +2980,19 @@ class _BoardScreenState extends State<BoardScreen>
 
   void _remoteSessionChanged(RemoteSession session) {
     if (!mounted) return;
+    final lastRelayEpoch = _remoteRelayEpochs[session] ?? 0;
+    final resubscribed = session.relayReconnectEpoch > lastRelayEpoch;
+    if (resubscribed) {
+      _remoteRelayEpochs[session] = session.relayReconnectEpoch;
+    }
     if (_remoteSession != session) {
       final table = _remoteTables[session];
       final appeared = session.peerSeen && table?.peerSeen == false;
       if (table != null) table.peerSeen = session.peerSeen;
       setState(() {});
-      if (appeared) unawaited(_sendRemoteHelloFor(session));
+      if (appeared || resubscribed) {
+        unawaited(_sendRemoteHelloFor(session));
+      }
       return;
     }
     final peerJustAppeared = session.peerSeen && !_remotePeerSeen;
@@ -3010,13 +3019,19 @@ class _BoardScreenState extends State<BoardScreen>
     final table = _remoteTables[session];
     if (table != null) table.peerSeen = session.peerSeen;
     setState(() {});
-    if (peerJustAppeared) {
+    if (resubscribed) {
+      unawaited(_resendRemoteHandshake(session, afterRelayReconnect: true));
+    } else if (peerJustAppeared) {
       unawaited(_resendRemoteHandshake(session));
     }
   }
 
-  Future<void> _resendRemoteHandshake(RemoteSession session) async {
-    if (!mounted || _remoteSession != session || !session.peerSeen) return;
+  Future<void> _resendRemoteHandshake(
+    RemoteSession session, {
+    bool afterRelayReconnect = false,
+  }) async {
+    if (!mounted || _remoteSession != session ||
+        (!session.peerSeen && !afterRelayReconnect)) return;
     await _sendRemoteHello();
     if (!mounted || _remoteSession != session) return;
     if (session.role == RemoteRole.display) {
@@ -3537,6 +3552,7 @@ class _BoardScreenState extends State<BoardScreen>
       _startRemoteByCode(role);
 
   Future<void> _closeRemoteConnection(RemoteSession session) async {
+    _remoteRelayEpochs.remove(session);
     _remoteMessageQueues.remove(session);
     final subscription = _remoteSubscriptions.remove(session);
     if (subscription != null) await subscription.cancel();
