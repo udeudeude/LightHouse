@@ -2161,6 +2161,60 @@ const flatCandidateBefore=JSON.stringify(exported());
 click('snapNearestNest');
 assert.equal(JSON.stringify(exported()),flatCandidateBefore,
  'a flat candidate may not join a modern snap structure');
+// Modern target structures retain explicit imported member order even when
+// elements appear in a different array order and their poses are offset.
+// This is not cosmetic: BoardController anchors the entire snap to the
+// first memberIds entry, then writes the new combined membership by size.
+const importedAnchor=exported().elements.find(e=>e.id==='upright-current').position;
+const makeOrdered=(id,size,x,angle)=>({
+ id,size,pose:'upright',kind:'pyramid',wedgeFlatFace:'triangle',
+ position:{xMm:importedAnchor.xMm+x,yMm:importedAnchor.yMm},
+ headingDegrees:angle,illumination:'full'
+});
+const orderedBoard={
+ format:'lighthouse-board',version:4,title:'Ordered import',
+ underlay:'none',tableData:{},
+ elements:[
+  makeOrdered('order-large','large',8,45),
+  makeOrdered('order-medium','medium',9,15),
+  makeOrdered('order-small','small',0,0)
+ ],
+ structures:[{id:'ordered-target',kind:'stack',
+   memberIds:['order-medium','order-large']}]
+};
+const orderedText=JSON.stringify(orderedBoard);
+ui.importFile.files=[{name:'ordered-structure.json',size:orderedText.length,
+ contents:orderedText}];
+ui.importFile.onchange();
+advanceToys(500);
+assert.deepEqual(exported().structures[0].memberIds,
+ ['order-medium','order-large'],
+ 'import/export preserves modern explicit member order');
+canvas.onmousedown({clientX:160,clientY:240});
+window.onmouseup({clientX:160,clientY:240});
+click('snapNearestStack');
+const orderedSnapped=exported();
+assert.equal(orderedSnapped.structures.length,1);
+assert.equal(orderedSnapped.structures[0].id,'ordered-target');
+assert.deepEqual(orderedSnapped.structures[0].memberIds,
+ ['order-large','order-medium','order-small'],
+ 'snapped structure membership follows modern descending size order');
+assert.ok(orderedSnapped.elements.every(e=>
+ Math.abs(e.position.xMm-(importedAnchor.xMm+9))<.001 &&
+ Math.abs(e.headingDegrees-15)<.001),
+ 'nearest large candidate uses FIRST serialized medium member as anchor');
+click('undo');
+const orderedUndone=exported();
+assert.deepEqual(orderedUndone.structures[0].memberIds,
+ ['order-medium','order-large'],
+ 'Undo restores previous imported member ordering');
+assert.ok(Math.abs(orderedUndone.elements[2].position.xMm-
+ importedAnchor.xMm)<.001,'Undo restores ungrouped source pose');
+click('redo');
+assert.deepEqual(exported().structures[0].memberIds,
+ ['order-large','order-medium','order-small'],
+ 'Redo restores modern structure membership order');
+
 console.log('Dilapidated Lighthouse: nearest structure source-parity and Undo/Redo passed.');
 
 console.log('Dilapidated Lighthouse: physically valid manual nests and explicit stacks passed.');
