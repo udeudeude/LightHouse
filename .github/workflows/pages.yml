@@ -186,6 +186,13 @@ jobs:
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
+      - name: Preserve live Chromium/WebKit toy lighting visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dilapidated-toy-lighting-visuals
+          path: dilapidated-toy-atlas/
+          if-no-files-found: warn
       - name: Check 50-piece older-browser animation, bounded controls and idle performance
         timeout-minutes: 4
         run: node scripts/browser-smoke/performance.cjs build/web/dilapidated
