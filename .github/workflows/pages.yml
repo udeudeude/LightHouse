@@ -75,6 +75,8 @@ jobs:
           flutter-version: '3.47.9'
           cache: true
       - run: flutter pub get
+      - name: Canonicalize modern toy reference for this render
+        run: dart format test/ui/toy_reference_atlas_test.dart
       - name: Render genuine modern underlay painter references at matched physical scale
         env:
           RUN_MODERN_UNDERLAY_ATLAS: '1'
