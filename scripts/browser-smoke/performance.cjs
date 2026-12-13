@@ -44,6 +44,8 @@ async function diagnostics(page){
    writes:number('Changed-value toy UI writes'),
    ticker:number('Toy clock interval'),
    paintSamples:number('Recent paints sampled'),
+   visible:number('Visible pieces'),
+   culled:number('Offscreen skipped'),
    diagnostics:report};
  });
 }
@@ -82,9 +84,12 @@ async function scenario(name,engine,origin){
   invariant(hex.nonblack>100,name+': infinite hex board did not paint');
   const seed={format:'lighthouse-board',version:4,title:'50-piece timed performance scene',
    underlay:'infiniteHex',elements:[],structures:[]};
+  // Populate the ACTUAL visible 414x896 board, not the negative-coordinate
+  // offscreen quadrant. The earlier fixture loaded fifty records but the
+  // renderer culled thirty-two, invalidating a genuine 50-piece paint soak.
   for(let j=0;j<10;j++)for(let i=0;i<5;i++)
    seed.elements.push({id:'soak-'+i+'-'+j,kind:'pyramid',size:'small',
-    pose:'upright',position:{xMm:(i-2)*16,yMm:(j-4.5)*16},
+    pose:'upright',position:{xMm:16+i*18,yMm:25+j*19},
     headingDegrees:(i+j)%3*15,illumination:'full'});
   const loaded=await page.evaluate(board=>{
    const ok=window.DilapidatedRemoteBoard.applyProposal(board,'seed');
@@ -102,6 +107,9 @@ async function scenario(name,engine,origin){
    document.getElementById('redSweep').click();
   });
   const before=await diagnostics(page);
+  invariant(before.visible>=48&&before.culled<=2,
+   name+': the 50-piece performance scene was actually offscreen: '+
+   before.visible+' visible, '+before.culled+' culled');
   await page.waitForTimeout(1600);
   const during=await page.evaluate(()=>{
    var canvas=document.getElementById('c'),data=canvas.getContext('2d')
@@ -116,6 +124,8 @@ async function scenario(name,engine,origin){
    JSON.stringify(window.DilapidatedRemoteBoard.exportState().elements));
   invariant(liveDocument===reference,
    name+': purely visual toy animation modified physical board geometry');
+  invariant(during.visible>=48,
+   name+': active rendering lost most of the visible workload: '+during.visible);
   invariant(during.painted-before.painted>=12,
    name+': continuous toy clock failed to animate visible board');
   invariant(during.ui-before.ui<=Math.ceil((during.painted-before.painted)/2)+2,
@@ -149,7 +159,8 @@ async function scenario(name,engine,origin){
   await page.screenshot({path:path.join(output,name+'-idle.png')});
   Object.assign(report,{status:'passed',hex,frames:during.painted-before.painted,
    statusRefreshes:during.ui-before.ui,statusWrites:during.writes-before.writes,
-   noIdleRepaint:true,nonblack:during.nonblack,paintSamples:during.paintSamples,
+   noIdleRepaint:true,visiblePieces:during.visible,
+   nonblack:during.nonblack,paintSamples:during.paintSamples,
    diagnostics:during.diagnostics});
   await context.close();
  }finally{await browser.close();}
