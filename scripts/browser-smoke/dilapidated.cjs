@@ -4479,20 +4479,27 @@ async function run(name,engine,origin){
       window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
       const fired=board.sideGunState();
       const ball=pixel();
+      const png=document.getElementById('c').toDataURL('image/png');
       document.getElementById('stopGuns').click();
       const darkAgain=pixel();
       // Test guns before Event Zone can paint across the gun center.
       // Verify actual black-to-white-to-black Canvas pixels.
       return {seeded:true,dark:dark<15,lit:lit>40,
-        ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
+        png,ammunition:before.ammo.every(n=>n===5),fired:fired.ammo[0]===4,
         oneShot:fired.shots.length===1,ball:ball>175,
         restored:darkAgain<15,
         noUnexpectedElements:board.exportState().elements.length===0,
         gunLayerHidden:document.getElementById('gunLayer').style.display==='none'};
     });
+    const gunPng=gunPaint.png;
+    delete gunPaint.png;
     if(Object.values(gunPaint).some(value=>!value))
       throw Error('Chromium/WebKit Side Guns pixel and pointer regression: '+
         JSON.stringify(gunPaint));
+    const gunAtlas=path.join(process.cwd(),'dilapidated-toy-atlas',name);
+    fs.mkdirSync(gunAtlas,{recursive:true});
+    fs.writeFileSync(path.join(gunAtlas,'side-guns-fired.png'),
+      Buffer.from(gunPng.split(',')[1],'base64'));
     await page.evaluate(()=>{
       const board=window.DilapidatedRemoteBoard;
       const target={format:'lighthouse-board',version:4,
@@ -4539,6 +4546,11 @@ async function run(name,engine,origin){
       const applied=board.applyRuntime(frame);
       const bright=pixel();
       const mount=ctx.getImageData(7,7,1,1).data[0];
+      // Modern ToyOverlayPainter draws a rim and two crossed diagonals.
+      const diagonal=(dx,dy)=>ctx.getImageData(
+        Math.round(48*ppm+dx),Math.round(40*ppm+dy),1,1).data[0];
+      const crossed=diagonal(2,2)>50&&diagonal(2,-2)>50;
+      const png=document.getElementById('c').toDataURL('image/png');
       const hidden=board.applyControlCommand({
         command:'setDisplayShapesVisible',visible:false});
       const darkHidden=pixel();
@@ -4553,13 +4565,21 @@ async function run(name,engine,origin){
       board.setRemotePaired(false);
       return {seeded:true,originalDark:dark<15,applied,visible:bright>90,
         remoteCornerLaunchers:mount>=30&&mount<=95,
+        modernCrossedImpact:crossed,png,
         hidden,darkHidden:darkHidden<15,shown,shownAgain:brightAgain>90,
         rejected,retained:survived>90,cleared,erased:darkAgain<15,
         boardUnchanged:JSON.stringify(board.exportState())===baseline};
     });
+    const projectilePng=remoteProjectiles.png;
+    delete remoteProjectiles.png;
     if(Object.values(remoteProjectiles).some(value=>!value))
       throw Error('Chromium/WebKit Remote projectile Canvas regression: '+
         JSON.stringify(remoteProjectiles));
+    fs.mkdirSync(path.join(process.cwd(),'dilapidated-toy-atlas',name),
+      {recursive:true});
+    fs.writeFileSync(path.join(process.cwd(),'dilapidated-toy-atlas',name,
+      'remote-ricochet-and-impact.png'),
+      Buffer.from(projectilePng.split(',')[1],'base64'));
     // Keep this lingering 12-second overlay last: its white ring can
     // cross Side Guns' (18,18) pixel after physical calibration.
     // Real Canvas verification of the Random Event Zone, not only a toy flag.
