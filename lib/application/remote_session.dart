@@ -225,6 +225,7 @@ class RemoteSession extends ChangeNotifier {
   int _signalSequence = 0;
   Future<void>? _relayConnectFuture;
   Future<void> _relayReceiveQueue = Future<void>.value();
+  int _relayGeneration = 0;
   final RemoteRelaySequenceWindow _relaySequenceWindow =
       RemoteRelaySequenceWindow();
   Timer? _pairingAnnouncementTimer;
@@ -344,8 +345,12 @@ class RemoteSession extends ChangeNotifier {
           // MQTT preserves delivery order, but each AES-GCM decryption is
           // asynchronous. Serialize authenticated dispatch so a slow earlier
           // packet cannot arrive after an acknowledged newer board edit.
+          final generation = _relayGeneration;
           _relayReceiveQueue = _relayReceiveQueue
-              .then((_) => _handleEncryptedSignal(payload))
+              .then((_) {
+                if (_closed || generation != _relayGeneration) return;
+                return _handleEncryptedSignal(payload, generation);
+              })
               .catchError((Object error, StackTrace stack) {
                 debugPrint('Remote relay packet rejected: $error');
               });
@@ -390,6 +395,10 @@ class RemoteSession extends ChangeNotifier {
   void _handleMqttDisconnected() {
     _stopPairingAnnouncements();
     if (_closed) return;
+    // Invalidate pending decryptions and dispatches from the retired socket.
+    // A new relay epoch must never wait behind an old suspended decrypt.
+    _relayGeneration++;
+    _relayReceiveQueue = Future<void>.value();
     if (!directConnected) {
       // A socket's disconnected status is not evidence that its old Display
       // still owns this Controller. Revoke authority before reconnecting;
@@ -488,10 +497,13 @@ class RemoteSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _handleEncryptedSignal(String encoded) async {
-    if (_closed) return;
+  Future<void> _handleEncryptedSignal(String encoded, int generation) async {
+    if (_closed || generation != _relayGeneration) return;
     final envelope = await _decryptMap(encoded);
-    if (envelope == null || envelope['sender'] == _clientId) return;
+    if (_closed || generation != _relayGeneration ||
+        envelope == null || envelope['sender'] == _clientId) {
+      return;
+    }
     final sender = envelope['sender'];
     final kind = envelope['kind'];
     final rawPayload = envelope['payload'];
@@ -886,6 +898,7 @@ class RemoteSession extends ChangeNotifier {
       // Best-effort notification.
     }
     _closed = true;
+    _relayGeneration++;
     _stopPairingAnnouncements();
     phase = RemoteConnectionPhase.disconnected;
     peerSeen = false;
