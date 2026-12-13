@@ -771,6 +771,44 @@ for(const [name, minCircles, minCurves] of specialExpected){
   if(name==='volcano') assert.ok(drawing.strokes>=2&&drawing.strokes<=5,
      'Volcano avoids per-cell rect strokes (selected pieces may add outlines)');
 }
+// Volcano guides must match the modern source's fixed-pixel, translucent
+// directional arrowheads at 78% of the inner-to-outer guide, not the former
+// bright, scale-dependent triangular marks at every outer endpoint.
+const volcanoArrows=[];
+const originalBeginPath=canvasContext.beginPath;
+const originalMoveTo=canvasContext.moveTo;
+const originalLineTo=canvasContext.lineTo;
+const originalStroke=canvasContext.stroke;
+let volcanoPath=[];
+canvasContext.beginPath=function(){volcanoPath=[];return originalBeginPath.apply(this,arguments);};
+canvasContext.moveTo=function(x,y){volcanoPath.push({command:'M',x,y});return originalMoveTo.apply(this,arguments);};
+canvasContext.lineTo=function(x,y){volcanoPath.push({command:'L',x,y});return originalLineTo.apply(this,arguments);};
+canvasContext.stroke=function(){
+  if(this.strokeStyle==='rgba(255,255,255,.48)')
+    volcanoArrows.push({points:volcanoPath.slice(),width:this.lineWidth});
+  return originalStroke.apply(this,arguments);
+};
+try {
+  ui.grid.value='volcano';ui.grid.onchange();
+} finally {
+  canvasContext.beginPath=originalBeginPath;
+  canvasContext.moveTo=originalMoveTo;
+  canvasContext.lineTo=originalLineTo;
+  canvasContext.stroke=originalStroke;
+}
+assert.equal(volcanoArrows.length,8,
+  'modern Volcano uses exactly eight .48-alpha guide arrowheads');
+assert.ok(volcanoArrows.every(a=>a.points.length===4 &&
+  a.points.map(p=>p.command).join('')==='MLML'),
+  'each modern Volcano arrow is two unclosed line strokes');
+const centerVolcano=board(),guideRadius=5*27*centerVolcano.ppm;
+const expectedNorthY=canvas.height/2+centerVolcano.oy-
+  guideRadius*(.53+(.60-.53)*.78);
+assert.ok(Math.abs(volcanoArrows[0].points[0].x-
+      (canvas.width/2+centerVolcano.ox))<.01 &&
+  Math.abs(volcanoArrows[0].points[0].y-expectedNorthY)<.01,
+  'modern Volcano first tip must lie 78% along the north guide');
+console.log('Dilapidated Lighthouse: Volcano guide arrows match modern physical geometry and alpha.');
 // Modern Lighthouse snaps every finished translated gesture to the nearest
 // supported underlay location. Off-board movement remains available with
 // snapping disabled; do not keep the historical 10 mm dead zone.
@@ -803,6 +841,35 @@ ui.grid.value='infiniteHex';ui.grid.onchange();
 const distantHex=dragTo(97,61);
 assert.ok(Math.hypot(distantHex.x-97,distantHex.y-61)<17,
   'infinite hex must choose the nearest center even outside the old 10 mm halo');
+// Modern BoardUnderlay.snapPoints includes an outer viewport-bounded halo
+// rather than arbitrary targets at any distance. Test both infinite patterns,
+// including negative coordinates, at the same physical calibration.
+var hexScale=27*Math.sqrt(3)/2;
+var limitHexColumns=Math.ceil(canvas.width/(board().ppm*hexScale))+3;
+var limitHexRows=Math.ceil(canvas.height/(board().ppm*27))+3;
+var farHex=dragTo(9000,-9000);
+assert.ok(Math.abs(farHex.x-limitHexColumns*hexScale)<.001 &&
+  Math.abs(farHex.y-(-limitHexRows*27+(limitHexColumns%2?13.5:0)))<.001,
+  'infinite hex snap must match modern viewport-limited columns and staggered rows');
+var negativeHex=dragTo(-9000,9000);
+assert.ok(Math.abs(negativeHex.x+limitHexColumns*hexScale)<.001 &&
+  Math.abs(negativeHex.y-(limitHexRows*27+(limitHexColumns%2?13.5:0)))<.001,
+  'negative hex coordinates must use the same modern viewport bound');
+ui.grid.value='square';ui.grid.onchange();
+var limitSquareColumns=Math.ceil(canvas.width/(board().ppm*27))+2;
+var limitSquareRows=Math.ceil(canvas.height/(board().ppm*27))+2;
+var farSquare=dragTo(9000,-9000);
+assert.ok(Math.abs(farSquare.x-limitSquareColumns*27)<.001 &&
+  Math.abs(farSquare.y+limitSquareRows*27)<.001,
+  'infinite square snap must stop at the modern outermost target');
+ui.grid.value='checker';ui.grid.onchange();
+var farChecker=dragTo(-9000,9000);
+assert.ok(Math.abs(farChecker.x+limitSquareColumns*27)<.001 &&
+  Math.abs(farChecker.y-limitSquareRows*27)<.001,
+  'checker grid must share the modern infinite square snap target limits');
+assert.equal(exported().underlay,'infiniteSquare',
+  'bounded checker snapping must preserve modern export name');
+console.log('Dilapidated Lighthouse: both infinite snap lattices match modern viewport limits.');
 // Four more modern underlays use custom drawing, not plain 3x3 grids.
 const moreLayouts = [
   {name:'launchpad23',minLines:12,minLabels:9,minCircles:0,minRects:0},

@@ -2220,13 +2220,11 @@ if(grid==='volcano'){
   var ax=cx+dx*size*.53,ay=cy+dy*size*.53;
   var bx=cx+dx*size*.60,by=cy+dy*size*.60;
   g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();
-  var side=ppm*2.6;
-  g.strokeStyle='rgba(255,255,255,.78)';
-  g.beginPath();g.moveTo(bx,by);
-  g.lineTo(bx-dx*side-dy*side*.5,by-dy*side+dx*side*.5);
-  g.moveTo(bx,by);
-  g.lineTo(bx-dx*side+dy*side*.5,by-dy*side-dx*side*.5);
-  g.stroke();g.strokeStyle='rgba(255,255,255,.36)';
+  // Modern _paintVolcano uses _paintArrowBetween(a,b,.78):
+  // the tip sits along the guide, with a fixed 7px length, 3px half-width
+  // and .48 alpha. The former endpoint, ppm-scaled .78 arrow was too bright
+  // and too large after physical calibration changes.
+  arrowBetween(ax,ay,bx,by,.78);
  }
  return;
 }
@@ -2410,7 +2408,13 @@ function drawRemoteRipples(now,cx,cy){
   g.stroke();g.restore();
  }
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;
+// Every frame starts from the black opaque board, as modern BoardPainter
+// does. Canvas state can survive previous drawing and Safari WebKit can
+// otherwise retain luminous ghosts when a prior context operation changed
+// opacity or composition. Do not depend on a previous save/restore pair.
+g.globalAlpha=1;g.globalCompositeOperation='source-over';
+g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,
  modernLights=remoteRuntime&&remoteRuntime.modernOpacities&&!(
   toyLottery||toyPotato||toySweepAt||toyBreathingAt||toyNestCycleAt||
   toyRadarAt||toyHeartbeatAt)?remoteRuntime.modernOpacities:null,lotteryActive=!!toyLottery||!!toyPotato||
@@ -2618,16 +2622,33 @@ function pushNeighbors(idx,modernTransform){
   grid5x5:[5,5],grid5x6:[5,6]},dim=dims[grid],cell=27;
  if(grid==='none')return {x:p.x,y:p.y};
  var nx,ny;
+ // Match the finite *snap target enumeration* in modern
+ // BoardUnderlay despite the painted grid extending across the viewport.
+ // Without these bounds a stray interrupted drag can snap a piece thousands
+ // of millimeters away; modern Lighthouse clamps to its outermost target.
  if(grid==='infiniteHex'){
-  var hs=cell*Math.sqrt(3)/2,ix=Math.round(p.x/hs),best=null,dist=Infinity;
-  for(var col=ix-1;col<=ix+1;col++){
-   var off=Math.abs(col%2)*cell/2,iy=Math.round((p.y-off)/cell);
-   for(var row=iy-1;row<=iy+1;row++){
+  var hs=cell*Math.sqrt(3)/2,
+      maxCol=Math.ceil(c.width/ppm/hs)+3,
+      maxRow=Math.ceil(c.height/ppm/cell)+3,
+      ix=Math.max(-maxCol,Math.min(maxCol,Math.round(p.x/hs))),
+      best=null,dist=Infinity;
+  for(var col=Math.max(-maxCol,ix-1);col<=Math.min(maxCol,ix+1);col++){
+   var off=Math.abs(col%2)*cell/2,
+       iy=Math.max(-maxRow,Math.min(maxRow,Math.round((p.y-off)/cell)));
+   for(var row=Math.max(-maxRow,iy-1);row<=Math.min(maxRow,iy+1);row++){
     var x=col*hs,y=row*cell+off,d=Math.pow(p.x-x,2)+Math.pow(p.y-y,2);
     if(d<dist){dist=d;best={x:x,y:y};}
    }
   }
   return best||{x:p.x,y:p.y};
+ }
+ if(grid==='square'||grid==='checker'){
+  var maxColumn=Math.ceil(c.width/(ppm*cell))+2,
+      maxSquareRow=Math.ceil(c.height/(ppm*cell))+2;
+  return {
+   x:Math.max(-maxColumn,Math.min(maxColumn,Math.round(p.x/cell)))*cell,
+   y:Math.max(-maxSquareRow,Math.min(maxSquareRow,Math.round(p.y/cell)))*cell
+  };
  }
  if(dim){
   var ci=Math.round((p.x+dim[0]*cell/2-cell/2)/cell),

@@ -3311,7 +3311,27 @@ async function run(name,engine,origin){
       const atWheel=drag(wheelX+1,wheelY+1);
       const flatCentroid=close(atWheel.xMm,origin.xMm+wheelX+25.4/6)&&
         close(atWheel.yMm,origin.yMm+wheelY);
-      return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid};
+      // Browser pointer events must honor modern's finite target enumeration
+      // for both ostensibly infinite underlay lattices at this viewport.
+      if(!seed('infiniteSquare'))
+        return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+          infiniteSquareSeeded:false};
+      const square=drag(9000,-9000);
+      const squareColumn=Math.ceil(canvas.width/(px*27))+2;
+      const squareRow=Math.ceil(canvas.height/(px*27))+2;
+      const infiniteSquareBound=close(square.xMm,origin.xMm+squareColumn*27)&&
+        close(square.yMm,origin.yMm-squareRow*27);
+      if(!seed('infiniteHex'))
+        return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+          infiniteSquareBound,hexSeeded:false};
+      const hex=drag(-9000,9000),hs=27*Math.sqrt(3)/2;
+      const hexColumn=Math.ceil(canvas.width/(px*hs))+3;
+      const hexRow=Math.ceil(canvas.height/(px*27))+3;
+      const stagger=hexColumn%2?13.5:0;
+      const infiniteHexBound=close(hex.xMm,origin.xMm-hexColumn*hs)&&
+        close(hex.yMm,origin.yMm+hexRow*27+stagger);
+      return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+        infiniteSquareBound,infiniteHexBound};
     });
     if(Object.values(nearestUnderlayInBrowser).some(value=>!value))
       throw Error('Chromium/WebKit nearest underlay or flat Wheel mismatch: '+
@@ -4493,6 +4513,136 @@ async function run(name,engine,origin){
        rectGridPixels.infiniteCenter<rectGridPixels.infiniteNeighbor+12)
       throw Error('Real Canvas grid boundaries/shading differ from modern geometry: '+
         JSON.stringify(rectGridPixels));
+    // Complete modern BoardUnderlay catalog: actual Canvas readback for
+    // every supported illustration or lattice, not just labels/command mocks.
+    // Leave qualitative side-by-side judgment open until an atlas is reviewed.
+    // Use a clean browser session for the visual atlas. This prevents
+    // previous toy/Remote interaction tests from contaminating the Canvas
+    // and tests exactly what a newly opened lightweight board displays.
+    const atlasContext=await browser.newContext({
+      viewport:{width:414,height:896},deviceScaleFactor:2,
+      isMobile:true,hasTouch:true});
+    const atlasPage=await atlasContext.newPage();
+    atlasPage.on('pageerror',error=>result.errors.push(String(error.message)));
+    const atlasResponse=await atlasPage.goto(origin+'/board.html',
+      {waitUntil:'load',timeout:30000});
+    if(!atlasResponse||atlasResponse.status()!==200)
+      throw Error('Fresh visual atlas board failed to load');
+    const underlayCatalogPixels=await atlasPage.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+      const input=document.getElementById('ppm'),savedPpm=input.value;
+      const names=[
+        'grid3x3','grid3x4','grid4x4','grid5x5','grid5x6',
+        'martianChessHalf','martianChess2','chess8x8','infiniteSquare',
+        'infiniteHex','volcano','wheel','launchpad23','twinWin',
+        'looneyLudo1','looneyLudo4','lunarInvaders1','lunarInvaders2',
+        'petalBattle','sandships','martianBackgammon','worldWar5'];
+      const counts={},corners={},states={},seed=name=>board.applyProposal({
+        format:'lighthouse-board',version:4,title:'Underlay catalog pixel audit',
+        underlay:name,tableData:{checkerUnderlays:false},
+        elements:[],structures:[]},'seed');
+      const illumination=()=>{
+        const w=canvas.width,h=canvas.height;
+        const pixels=ctx.getImageData(0,0,w,h).data;
+        let lit=0;
+        // Rectangular grid strokes are subpixel-thin (min .7px). A 2px
+        // stride can miss them entirely in WebKit despite visible Canvas
+        // output. Visit every pixel and use a low positive-luminance
+        // threshold; detailed art-specific brightness checks run above.
+        for(let y=Math.floor(h*.25);y<Math.ceil(h*.75);y++)
+          for(let x=Math.floor(w*.10);x<Math.ceil(w*.90);x++)
+            if(pixels[(y*w+x)*4]>12)lit++;
+        return lit;
+      };
+      try{
+        input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        if(!seed('none'))return {error:'empty seed rejected'};
+        const baseline=illumination();
+        for(const name of names){
+          if(!seed(name))return {error:'seed rejected: '+name};
+          const documentState=board.exportState();
+          if(documentState.underlay!==name)
+            return {error:'underlay changed on export: '+name};
+          counts[name]=illumination()-baseline;
+          // A white/gray board with retained old drawings can satisfy a
+          // naive "visible pixels" test. Modern Lighthouse begins on black.
+          // Sample several physically empty regions outside the underlay,
+          // and save Canvas state so a WebKit regression is diagnosable.
+          const w=canvas.width,h=canvas.height;
+          const outside=[[.08,.12],[.91,.14],[.07,.85],[.91,.87]];
+          corners[name]=Math.min(...outside.map(([rx,ry])=>
+            ctx.getImageData(Math.round(rx*w),Math.round(ry*h),1,1).data[0]));
+          states[name]={alpha:ctx.globalAlpha,
+            composite:ctx.globalCompositeOperation};
+        }
+        return {counts,baseline,corners,states};
+      }finally{
+        input.value=savedPpm;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    });
+    if(underlayCatalogPixels.error||
+      Object.keys(underlayCatalogPixels.counts||{}).length!==22||
+      Object.entries(underlayCatalogPixels.counts||{}).some(([,lit])=>lit<40)||
+      Object.entries(underlayCatalogPixels.corners||{}).some(([,red])=>red>16)||
+      Object.entries(underlayCatalogPixels.states||{}).some(([,state])=>
+        state.alpha!==1||state.composite!=='source-over'))
+      throw Error('Real Chromium/WebKit underlay catalog has bad pixel coverage or nonblack background: '+
+        JSON.stringify(underlayCatalogPixels));
+    result.underlayCatalogPixels=underlayCatalogPixels.counts;
+    // Preserve genuine Canvas screenshots of the entire modern catalog.
+    // Artifact images can be reviewed against source Flutter references;
+    // passing pixel checks alone never establishes qualitative equivalence.
+    const atlasDirectory=path.join(process.cwd(),'dilapidated-underlay-atlas',name);
+    fs.mkdirSync(atlasDirectory,{recursive:true});
+    for(const underlay of Object.keys(underlayCatalogPixels.counts)){
+      const accepted=await atlasPage.evaluate(underlay=>{
+        const input=document.getElementById('ppm');
+        input.value='2';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        return window.DilapidatedRemoteBoard.applyProposal({
+          format:'lighthouse-board',version:4,title:'Underlay visual atlas',
+          underlay,tableData:{checkerUnderlays:false},elements:[],structures:[]},'seed');
+      },underlay);
+      if(!accepted)throw Error('Cannot stage visual atlas underlay '+underlay);
+      const outside=await atlasPage.evaluate(()=>{
+        const c=document.getElementById('c'),ctx=c.getContext('2d');
+        return Math.min(...[[.08,.12],[.91,.14],[.07,.85],[.91,.87]]
+          .map(([x,y])=>ctx.getImageData(
+            Math.round(c.width*x),Math.round(c.height*y),1,1).data[0]));
+      });
+      if(outside>16)
+        throw Error('Visible atlas has pale background or stale drawings on '+
+          underlay+': '+outside);
+      const imagePath=path.join(atlasDirectory,underlay+'.png');
+      await atlasPage.locator('#c').screenshot({path:imagePath,scale:'css'});
+      if(fs.statSync(imagePath).size<250)
+        throw Error('Empty screenshot for '+underlay);
+      // A calibrated 2px/mm portrait viewport crops Wheel (254mm across)
+      // and other broad illustrations. Preserve that real viewport result
+      // above, then capture a second full-board 1px/mm view so qualitative
+      // modern-versus-lightweight comparison can assess *whole* topology.
+      const fitted=await atlasPage.evaluate(name=>{
+        const input=document.getElementById('ppm');
+        input.value='1';input.dispatchEvent(new Event('change',{bubbles:true}));
+        document.getElementById('resetView').click();
+        const ok=window.DilapidatedRemoteBoard.applyProposal({
+          format:'lighthouse-board',version:4,title:'Full-underlay visual atlas',
+          underlay:name,tableData:{checkerUnderlays:false},
+          elements:[],structures:[]},'seed');
+        return ok&&window.DilapidatedRemoteBoard.exportState().underlay===name;
+      },underlay);
+      if(!fitted)throw Error('Failed to fit visual atlas underlay '+underlay);
+      const fitPath=path.join(atlasDirectory,underlay+'-fit.png');
+      await atlasPage.locator('#c').screenshot({path:fitPath,scale:'css'});
+      if(fs.statSync(fitPath).size<250)
+        throw Error('Empty full-board screenshot for '+underlay);
+    }
+    result.visualAtlasCount=Object.keys(underlayCatalogPixels.counts).length;
+    result.visualAtlasImages=result.visualAtlasCount*2;
+    await atlasContext.close();
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
     result.status='interactive';
   }catch(error){result.error=String(error.message).slice(0,1500);}
