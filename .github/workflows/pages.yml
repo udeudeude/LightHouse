@@ -215,6 +215,13 @@ jobs:
           name: dilapidated-browser-results
           path: dilapidated-browser-results.json
           if-no-files-found: warn
+      - name: Preserve source-sized physical calibration and orientation visual acceptance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dilapidated-calibration-orientation-visuals
+          path: dilapidated-calibration-atlas/
+          if-no-files-found: warn
       - name: Preserve portrait and landscape menu screenshots for visual review
         if: always()
         uses: actions/upload-artifact@v4
