@@ -5288,8 +5288,10 @@ async function run(name,engine,origin){
               total+=pixels[i]+pixels[i+1]+pixels[i+2];
             return total;
           };
-          const baselinePixels=visualSignature();
           remote.setRemotePaired(true,'display',false);
+          // Baseline AFTER entering Display mode; a role transition alone
+          // must never masquerade as a successfully painted toy frame.
+          const baselinePixels=visualSignature();
           const accepted=remote.applyRuntime(frame);
           const received=remote.remoteRuntimeState();
           const warning=document.getElementById('saveWarning');
