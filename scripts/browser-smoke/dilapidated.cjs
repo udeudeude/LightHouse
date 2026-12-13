@@ -5276,16 +5276,31 @@ async function run(name,engine,origin){
         const projection=await matrixRemotePage.evaluate(({seed,frame})=>{
           const remote=window.DilapidatedRemoteBoard;
           remote.setRemotePaired(false);
+          remote.clearRemoteRuntime();
           if(!remote.applyProposal(seed,'seed'))return {accepted:false,reason:'seed'};
           const original=JSON.stringify(remote.exportState());
+          const canvas=document.getElementById('c');
+          const visualSignature=()=>{
+            const pixels=canvas.getContext('2d').getImageData(
+              0,0,canvas.width,canvas.height).data;
+            let total=0;
+            for(let i=0;i<pixels.length;i+=4)
+              total+=pixels[i]+pixels[i+1]+pixels[i+2];
+            return total;
+          };
+          const baselinePixels=visualSignature();
           remote.setRemotePaired(true,'display',false);
           const accepted=remote.applyRuntime(frame);
+          const received=remote.remoteRuntimeState();
           const warning=document.getElementById('saveWarning');
           return {accepted,untouched:JSON.stringify(remote.exportState())===original,
+            pixelsChanged:visualSignature()!==baselinePixels,
+            remoteStatePresent:!!received,
             warning:warning&&warning.style.display!=='none'?warning.textContent:''};
         },{seed:before.seed,frame:after.frame});
-        if(!projection.accepted||!projection.untouched||projection.warning)
-          throw Error(label+' Remote projection or board privacy failed: '+
+        if(!projection.accepted||!projection.untouched||projection.warning||
+           !projection.remoteStatePresent||(expectPixels&&!projection.pixelsChanged))
+          throw Error(label+' Remote pixel projection or board privacy failed: '+
             JSON.stringify(projection));
         const remotePath=path.join(matrixFolder,
           label.toLowerCase().replace(/[^a-z]+/g,'-')+'-remote.png');
