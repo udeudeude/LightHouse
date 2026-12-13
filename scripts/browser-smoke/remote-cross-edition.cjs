@@ -46,11 +46,14 @@ function broker(){
      const encoded=body.subarray(2+nameSize).toString('utf8');
      if(name!==topic)throw Error('Unexpected MQTT room');
      const plaintext=unseal(encoded);
+     const app=plaintext.kind==='app'?plaintext.payload.payload||{}:{};
      record.push({from:client.id,kind:plaintext.kind,
       appKind:plaintext.kind==='app'?plaintext.payload.kind:null,
       role:plaintext.payload.role||plaintext.payload.payload?.role||null,
       stateElements:plaintext.payload.payload?.state?.elements?.length??null,
       stateTitle:plaintext.payload.payload?.state?.title??null,
+      runtimeToys:Array.isArray(app.activeToys)?app.activeToys.slice(0,24):[],
+      redSweepY:typeof app.redSweepY==='number'?app.redSweepY:null,
       seq:plaintext.sequence});
      const outgoing=packet(0x30,body);
      for(const peer of clients)if(peer.topics.has(name)&&peer.socket.readyState===1)
@@ -87,7 +90,7 @@ async function waitUntil(fn,ms=30000){
 }
 async function run(name,engine,modernRole,origin,relay){
  const result={browser:name,modernRole,status:'running',checks:[],record:[],screenshots:[],diagnostics:[]};
- let browser,modernContext,oldContext;
+ let browser,modernContext,oldContext,secondContext;
  const start=relay.record.length;
  try{
   browser=await engine.launch({headless:true});
@@ -157,12 +160,65 @@ async function run(name,engine,modernRole,origin,relay){
    await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>before)&&
     packets().some(p=>p.appKind==='state'&&p.stateElements>before),25000);
    result.checks.push('Real legacy Controller Add edit, modern Flutter Display authoritative state acknowledgement');
+   await old.waitForFunction(()=>!document.getElementById('remoteAllowInput').disabled,
+    null,{timeout:8000});
+   await old.evaluate(()=>document.getElementById('remoteAllowInput').click());
+   await waitUntil(()=>packets().some(p=>p.appKind==='controlCommand')&&
+    packets().some(p=>p.appKind==='controlState'),20000);
+   result.checks.push('Cross-edition Display interaction lock command and authoritative controlState');
+   await old.evaluate(()=>document.getElementById('redSweep').click());
+   await waitUntil(()=>packets().some(p=>p.appKind==='runtimeProposal'&&
+    p.runtimeToys.includes('redSweep')&&p.redSweepY!==null)&&
+    packets().some(p=>p.appKind==='runtime'&&p.runtimeToys.includes('redSweep')),25000);
+   result.checks.push('Real spatial Red Sweep toy runtime proposal and mirrored modern Display frame');
+   // A third real browser must not silently become a second Controller.
+   secondContext=await browser.newContext({viewport:{width:414,height:896}});
+   await secondContext.addInitScript(inject,relay.wss.address().port);
+   const second=await secondContext.newPage();
+   await second.goto(origin+'/board.html');
+   await second.evaluate(code=>{
+    document.getElementById('remoteRole').value='controller';
+    document.getElementById('remoteCode').value=code;
+    document.getElementById('remoteConnect').click();
+   },code);
+   await waitUntil(()=>packets().some(p=>p.kind==='multi'),24000);
+   await old.waitForFunction(()=>!window.DilapidatedRemoteUI.active(),null,{timeout:12000});
+   result.checks.push('Third actual Controller triggers multi-controller fail-closed without board takeover');
   }else{
    await old.waitForFunction(()=>window.DilapidatedRemoteUI.active(),null,{timeout:20000});
    if((await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().title))!=='Cross edition authority')
     throw Error('Legacy Display source board altered while awaiting modern Controller');
-   result.checks.push('Modern Flutter Controller joins seeded legacy Display without changing authority');
+   const before=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   await modern.mouse.dblclick(385,390,{delay:100});
+   await waitUntil(()=>packets().some(p=>p.appKind==='proposal'&&p.stateElements>before)&&
+    packets().some(p=>p.appKind==='state'&&p.stateElements>before),26000);
+   await old.waitForFunction(n=>window.DilapidatedRemoteBoard.exportState().elements.length>n,
+    before,{timeout:12000});
+   result.checks.push('Actual modern Flutter Controller double-tap, legacy Display adoption and authoritative acknowledgement');
+   // Force loss of the modern MQTT socket; the Display must re-seed before
+   // edits resume. A stale Controller snapshot cannot overwrite a newer board.
+   const currentModernId=packets().find(p=>p.kind==='presence'&&p.role==='controller')?.from;
+   const liveModern=[...relay.clients].find(c=>c.id===currentModernId);
+   if(!liveModern)throw Error('Modern Controller MQTT socket missing before forced reconnect');
+   const seedsBefore=packets().filter(p=>p.appKind==='seed').length;
+   liveModern.socket.terminate();
+   await waitUntil(()=>packets().filter(p=>p.appKind==='seed').length>seedsBefore,30000);
+   const count=await old.evaluate(()=>window.DilapidatedRemoteBoard.exportState().elements.length);
+   if(count<=before)throw Error('Authoritative Display board was lost during reconnect');
+   result.checks.push('Real modern Controller socket loss, reconnect, fresh Display seed and no board rollback');
   }
+  // Pairing keys remain transient on both web editions, never saved to
+  // browser storage or cookies. The encrypted MQTT broker authenticated all
+  // recorded publications using the actual session key.
+  for(const page of [modern,old]){
+   const saved=await page.evaluate(()=>({
+    local:Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]),
+    cookies:document.cookie
+   }));
+   if(JSON.stringify(saved).includes(key)||JSON.stringify(saved).includes(code))
+    throw Error('Private pairing material was persisted by an edition');
+  }
+  result.checks.push('Both editions leave pairing key/code out of browser storage and cookies');
   fs.mkdirSync('remote-cross-edition-atlas',{recursive:true});
   await modern.screenshot({path:'remote-cross-edition-atlas/'+name+'-modern-'+modernRole+'.png',fullPage:true});
   await old.screenshot({path:'remote-cross-edition-atlas/'+name+'-legacy-'+oldRole+'.png',fullPage:true});
@@ -192,6 +248,7 @@ async function run(name,engine,modernRole,origin,relay){
     }
    }catch(e){result.diagnostics.push(label+' screenshot failed: '+String(e));}
   }
+  await secondContext?.close().catch(()=>{});
   await oldContext?.close().catch(()=>{});
   await modernContext?.close().catch(()=>{});
   await browser?.close().catch(()=>{});
