@@ -1336,6 +1336,11 @@ class _BoardScreenState extends State<BoardScreen>
   bool get _remoteDisplayInputBlocked =>
       _remoteDisplayMode && !_remoteControlState.displayInteractionsEnabled;
 
+  // Losing the relay revokes the prior Display seed immediately.
+  bool get _remoteControllerInputBlocked =>
+      _remoteControllerMode &&
+      (!_remoteSeedReceived || _remoteSession?.peerSeen != true);
+
   double get _remoteUiScale {
     if (!_remoteControllerMode) return 1;
     final displayPixelsPerMm = _remoteDisplayPixelsPerMm;
@@ -2731,7 +2736,7 @@ class _BoardScreenState extends State<BoardScreen>
   Future<void> _sendRemoteRuntimeIfChanged({bool force = false}) async {
     final session = _remoteSession;
     if (session == null || session.role != RemoteRole.controller) return;
-    if (!_remoteSeedReceived && !session.isCreator) return;
+    if (!_remoteSeedReceived || !session.peerSeen) return;
     final payload = _remoteRuntimePayload();
     final encoded = jsonEncode(payload);
     if (!force && encoded == _lastRemoteRuntimeJson) return;
@@ -2974,7 +2979,26 @@ class _BoardScreenState extends State<BoardScreen>
       return;
     }
     final peerJustAppeared = session.peerSeen && !_remotePeerSeen;
+    final peerJustLost = !session.peerSeen && _remotePeerSeen;
     _remotePeerSeen = session.peerSeen;
+    if (peerJustLost && session.role == RemoteRole.controller) {
+      _remoteSeedReceived = false;
+      _remotePublishTimer?.cancel();
+      _remotePublishTimer = null;
+      _remotePendingState = null;
+      _remoteRuntimeTimer?.cancel();
+      _remoteRuntimeTimer = null;
+      _lastRemoteRuntimeJson = null;
+      // An ongoing drag must not finalize into a ghost board proposal.
+      _controller.cancelTransform();
+      _clearGesture();
+      _mouseTransform = false;
+      _mouseEditTransform = false;
+      _trackpadTransform = false;
+      _desktopScrollEndTimer?.cancel();
+      _desktopScrollEndTimer = null;
+      _desktopScrollTransform = false;
+    }
     final table = _remoteTables[session];
     if (table != null) table.peerSeen = session.peerSeen;
     setState(() {});
@@ -3267,7 +3291,10 @@ class _BoardScreenState extends State<BoardScreen>
   void _scheduleRemotePublish() {
     final session = _remoteSession;
     if (session == null || _applyingRemoteState) return;
-    if (session.role == RemoteRole.controller && !_remoteSeedReceived) return;
+    if (session.role == RemoteRole.controller &&
+        (!_remoteSeedReceived || !session.peerSeen)) {
+      return;
+    }
 
     _remotePendingState = _controller.state;
     if (_remotePublishTimer != null) return;
@@ -3282,6 +3309,10 @@ class _BoardScreenState extends State<BoardScreen>
     _remotePendingState = null;
     final session = _remoteSession;
     if (state == null || session == null) return;
+    if (session.role == RemoteRole.controller &&
+        (!_remoteSeedReceived || !session.peerSeen)) {
+      return;
+    }
 
     await _sendRemoteState(
       session.role == RemoteRole.display ? 'state' : 'proposal',
@@ -3292,6 +3323,11 @@ class _BoardScreenState extends State<BoardScreen>
   Future<void> _sendRemoteState(String kind, {BoardState? state}) async {
     final session = _remoteSession;
     if (session == null) return;
+    if (kind == 'proposal' &&
+        session.role == RemoteRole.controller &&
+        (!_remoteSeedReceived || !session.peerSeen)) {
+      return;
+    }
     final board = _physicalBoardSize();
     await session.sendApp(kind, {
       'role': session.role.name,
@@ -3911,7 +3947,9 @@ class _BoardScreenState extends State<BoardScreen>
   }
 
   Widget _remoteControllerQuickControls() {
-    if (!_remoteControllerMode || _remoteSession?.peerSeen != true) {
+    if (_remoteControllerInputBlocked ||
+        !_remoteControllerMode ||
+        _remoteSession?.peerSeen != true) {
       return const SizedBox.shrink();
     }
     return Material(
@@ -6533,7 +6571,8 @@ class _BoardScreenState extends State<BoardScreen>
         _remoteViewportLayer(
           padding: safePadding,
           child: IgnorePointer(
-            ignoring: _remoteDisplayInputBlocked,
+            ignoring: _remoteDisplayInputBlocked ||
+                _remoteControllerInputBlocked,
             child: Listener(
               key: _boardInputKey,
               onPointerDown: _onPointerDown,
@@ -6682,7 +6721,7 @@ class _BoardScreenState extends State<BoardScreen>
             key: const ValueKey('dice-bubble-one'),
             padding: _remoteControllerMode ? safePadding : EdgeInsets.zero,
             child: IgnorePointer(
-              ignoring: _remoteDisplayMode,
+              ignoring: _remoteDisplayMode || _remoteControllerInputBlocked,
               child: DiceBubble(
                 snapshot: _diceSnapshot,
                 onChanged: _remoteDisplayMode ? null : _handleDiceSnapshot,
@@ -6695,7 +6734,7 @@ class _BoardScreenState extends State<BoardScreen>
             key: const ValueKey('dice-bubble-two'),
             padding: _remoteControllerMode ? safePadding : EdgeInsets.zero,
             child: IgnorePointer(
-              ignoring: _remoteDisplayMode,
+              ignoring: _remoteDisplayMode || _remoteControllerInputBlocked,
               child: DiceBubble(
                 snapshot: _secondDiceSnapshot,
                 onChanged:
@@ -6708,7 +6747,7 @@ class _BoardScreenState extends State<BoardScreen>
           _remoteViewportLayer(
             padding: _remoteControllerMode ? safePadding : EdgeInsets.zero,
             child: IgnorePointer(
-              ignoring: _remoteDisplayMode,
+              ignoring: _remoteDisplayMode || _remoteControllerInputBlocked,
               child: ZendoStonesWidget(
                 snapshot: _zendoSnapshot,
                 onChanged: _remoteDisplayMode ? null : _handleZendoSnapshot,
@@ -6816,7 +6855,10 @@ class _BoardScreenState extends State<BoardScreen>
                 padding: const EdgeInsets.all(8),
                 child: FootprintPriorityHitTest(
                   isFootprintAtGlobalPosition: _footprintAtGlobalPosition,
-                  child: _toyControls(),
+                  child: IgnorePointer(
+                    ignoring: _remoteControllerInputBlocked,
+                    child: _toyControls(),
+                  ),
                 ),
               ),
             ),
