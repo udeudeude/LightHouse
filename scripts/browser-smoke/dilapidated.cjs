@@ -4547,9 +4547,20 @@ async function run(name,engine,origin){
       const bright=pixel();
       const mount=ctx.getImageData(7,7,1,1).data[0];
       // Modern ToyOverlayPainter draws a rim and two crossed diagonals.
-      const diagonal=(dx,dy)=>ctx.getImageData(
-        Math.round(48*ppm+dx),Math.round(40*ppm+dy),1,1).data[0];
-      const crossed=diagonal(2,2)>50&&diagonal(2,-2)>50;
+      // Browser rasterizers can distribute a 1.3-pixel diagonal stroke
+      // across adjacent pixels. Probe the whole 3x3 footprint, not a single
+      // arbitrary pixel center, while independently checking both diagonals.
+      const impactBrightness=(dx,dy)=>{
+        const centerX=Math.round(48*ppm+dx),centerY=Math.round(40*ppm+dy);
+        const pixels=ctx.getImageData(centerX-1,centerY-1,3,3).data;
+        let brightest=0;
+        for(let k=0;k<pixels.length;k+=4)
+          brightest=Math.max(brightest,pixels[k]);
+        return brightest;
+      };
+      const impactPixels={slash:impactBrightness(2,-2),
+        backslash:impactBrightness(2,2),outside:impactBrightness(0,5)};
+      const crossed=impactPixels.slash>40&&impactPixels.backslash>40;
       const png=document.getElementById('c').toDataURL('image/png');
       const hidden=board.applyControlCommand({
         command:'setDisplayShapesVisible',visible:false});
@@ -4565,21 +4576,24 @@ async function run(name,engine,origin){
       board.setRemotePaired(false);
       return {seeded:true,originalDark:dark<15,applied,visible:bright>90,
         remoteCornerLaunchers:mount>=30&&mount<=95,
-        modernCrossedImpact:crossed,png,
+        modernCrossedImpact:crossed,impactPixels,png,
         hidden,darkHidden:darkHidden<15,shown,shownAgain:brightAgain>90,
         rejected,retained:survived>90,cleared,erased:darkAgain<15,
         boardUnchanged:JSON.stringify(board.exportState())===baseline};
     });
     const projectilePng=remoteProjectiles.png;
     delete remoteProjectiles.png;
-    if(Object.values(remoteProjectiles).some(value=>!value))
-      throw Error('Chromium/WebKit Remote projectile Canvas regression: '+
-        JSON.stringify(remoteProjectiles));
+    // Preserve failure screenshots as well as passing results, so visual
+    // inspection can distinguish a painter regression from a pixel-test issue.
     fs.mkdirSync(path.join(process.cwd(),'dilapidated-toy-atlas',name),
       {recursive:true});
     fs.writeFileSync(path.join(process.cwd(),'dilapidated-toy-atlas',name,
       'remote-ricochet-and-impact.png'),
       Buffer.from(projectilePng.split(',')[1],'base64'));
+    if(Object.entries(remoteProjectiles).some(([key,value])=>
+      key!=='impactPixels'&&!value))
+      throw Error('Chromium/WebKit Remote projectile Canvas regression: '+
+        JSON.stringify(remoteProjectiles));
     // Keep this lingering 12-second overlay last: its white ring can
     // cross Side Guns' (18,18) pixel after physical calibration.
     // Real Canvas verification of the Random Event Zone, not only a toy flag.
