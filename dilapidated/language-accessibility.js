@@ -77,7 +77,8 @@
   'triangleBounce','squareChase','ghostPaths','eventZone','constellation',
   'cornerRicochet','sideGuns','toyStatus'];
  function live(id,english){
-  // Called only on real source-state transitions, not once per animation tick.
+  // Cache unchanged source text: animation ticks must not trigger translation work.
+  if(lastSource[id]===String(english)&&Object.prototype.hasOwnProperty.call(lastShown,id))return lastShown[id];
   lastSource[id]=String(english);
   var next=message(String(english));
   lastShown[id]=next;
@@ -94,7 +95,6 @@
   'remoteConnect':'Connect Remote','needleDialClose':'Done'
  };
  function staticLabels(){
-  label('lhMenuSearchStatus',lastSource.lhMenuSearchStatus||'');
   var search=doc.getElementById('lhMenuSearch');
   if(search){
    search.setAttribute('placeholder',tr('Find a command'));
