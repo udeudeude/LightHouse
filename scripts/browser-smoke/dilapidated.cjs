@@ -2246,8 +2246,13 @@ async function run(name,engine,origin){
       el.dispatchEvent(new Event('change',{bubbles:true}));
     });
     await assertPhysicalCalibration('restored 6.5 physical scale');
-    if((await page.locator('#menu').getAttribute('aria-expanded'))==='true')
-      await page.locator('#close').evaluate(el=>el.click());
+    // The following existing gesture scenario opens File and presses Add.
+    // Restore its original File category, not a hidden Display category,
+    // after the independent calibration scenario has finished.
+    if((await page.locator('#menu').getAttribute('aria-expanded'))!=='true')
+      await page.locator('#menu').click();
+    await page.locator('#lhJump-file').click();
+    await page.locator('#close').evaluate(el=>el.click());
     // The next tests exercise gestures on their existing default-screen
     // fixtures. Restoring their original display calibration is essential:
     // preserving physical coordinates legitimately shifts the logical origin
