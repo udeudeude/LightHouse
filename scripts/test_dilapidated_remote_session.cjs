@@ -60,11 +60,14 @@ async function main(){
  await pump();
  assert.equal(controller.connected(),false);
  assert.equal(apps.length,0,'unpaired application packets never reach the board');
+ const pairingPresenceBefore=sent.filter(m=>m.kind==='presence').length;
  sockets[0].receive({sender:'modern-display',sequence:1,kind:'presence',
   payload:{role:'display'}});
  await pump();
  assert.equal(controller.connected(),true);
  assert.equal(controller.status(),'paired');
+ assert.equal(sent.filter(m=>m.kind==='presence').length,pairingPresenceBefore+1,
+  'Controller must announce back to a late Display whose original join was lost');
  assert.ok(sent.some(m=>m.kind==='app'&&m.payload.kind==='hello'&&
   m.payload.payload.role==='controller'),'new peer receives hello');
  let before=apps.length;
@@ -79,6 +82,8 @@ async function main(){
  await pump();
  assert.equal(controller.connected(),true,'foreign departure must not drop the peer');
  assert.equal(apps.length,before,'foreign peer must not publish board data');
+ assert.equal(sent.filter(m=>m.kind==='presence').length,pairingPresenceBefore+1,
+  'Later presence must not cause an unbounded handshake echo');
  sockets[0].receive({sender:'modern-display',sequence:2,kind:'app',
   payload:{kind:'seed',payload:{state:{title:'Example'}}}});
  await pump();
