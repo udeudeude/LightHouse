@@ -3,10 +3,7 @@ import '../domain/board_state.dart';
 /// Secret Zendo Master rule selection belongs to this device, not to a
 /// paired board. Remote peers need shared pieces and toys, never the answer.
 class RemoteBoardPrivacy {
-  static const privateKeys = <String>[
-    'zendoRuleIndex',
-    'zendoRuleVisible',
-  ];
+  static const privateKeys = <String>['zendoRuleIndex', 'zendoRuleVisible'];
 
   /// This is only a wire projection. Local saved-board exports stay complete.
   static BoardState outbound(BoardState source) {
