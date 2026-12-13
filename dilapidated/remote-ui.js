@@ -416,6 +416,9 @@
       }
      }else if(role==='controller'){
       if((kind==='seed'||kind==='state')&&payload.role==='display'){
+       // A delayed acknowledgement cannot establish authority after a socket
+       // drop. Await a new Display seed before unlocking Controller edits.
+       if(kind==='state'&&!seeded)return;
        // Extra responses to earlier hello retries must not overwrite
        // edits made after the first authoritative seed was accepted.
        if(kind==='seed'&&seeded)return;
