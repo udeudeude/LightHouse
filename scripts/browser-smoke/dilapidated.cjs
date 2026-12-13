@@ -2128,6 +2128,115 @@ async function run(name,engine,origin){
     if(Number(await page.locator('#ppm').inputValue())!==6.5)
       throw Error('Physical calibration did not survive a full reload');
     await assertPhysicalCalibration('calibrated full reload');
+    // Modern source: CalibrationScreen uses a 50 mm ruler and 25.4 mm
+    // square; BoardScreen additionally displays a 25 mm cross-check.
+    // Verify all three as genuinely painted Chromium/WebKit references,
+    // not just strings or a pixel-to-millimeter conversion in Node mocks.
+    const calibrationMenuInitiallyOpen=
+      (await page.locator('#menu').getAttribute('aria-expanded'))==='true';
+    if(!calibrationMenuInitiallyOpen)await page.locator('#menu').click();
+    await page.locator('#lhJump-display').click();
+    const squareIsHidden=await page.locator('#reference').evaluate(el=>
+      getComputedStyle(el).display==='none');
+    if(squareIsHidden)await page.locator('#ref').evaluate(el=>el.click());
+    if((await page.locator('#ref').getAttribute('aria-expanded'))!=='true')
+      throw Error('Physical reference square toggle is not accessible');
+    async function checkPhysicalReferences(label){
+      const scale=await page.evaluate(()=>
+        window.DilapidatedRemoteBoard.dimensions().pixelsPerMm);
+      const references=[
+        ['rulerReference',50,7],
+        ['reference',25.4,25.4*scale],
+        ['crosscheckReference',25,6]
+      ];
+      for(const [id,millimeters,expectedHeight] of references){
+        const box=await page.locator('#'+id).evaluate(el=>{
+          const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+          return {width:r.width,height:r.height,background:style.backgroundColor,
+            visible:style.display!=='none'};
+        });
+        if(!box.visible||Math.abs(box.width-millimeters*scale)>.75||
+          Math.abs(box.height-expectedHeight)>.75||
+          box.background!=='rgb(255, 255, 255)')
+          throw Error(label+': incorrect source-sized '+id+' geometry '+JSON.stringify(box));
+      }
+      // An actual browser screenshot is rasterized, decoded, and checked
+      // for real white pixels. CSS width assertions alone cannot detect a
+      // hidden, transparent or visually obstructed ruler/square.
+      for(const id of ['rulerReference','reference','crosscheckReference']){
+        const png=await page.locator('#'+id).screenshot({scale:'css'});
+        const pixels=await page.evaluate(async base64=>{
+          const image=new Image();
+          await new Promise((resolve,reject)=>{
+            image.onload=resolve;image.onerror=reject;
+            image.src='data:image/png;base64,'+base64;
+          });
+          const scratch=document.createElement('canvas');
+          scratch.width=image.naturalWidth;scratch.height=image.naturalHeight;
+          const ctx=scratch.getContext('2d');
+          ctx.drawImage(image,0,0);
+          const p=ctx.getImageData(Math.floor(scratch.width/2),
+            Math.floor(scratch.height/2),1,1).data;
+          return {width:scratch.width,height:scratch.height,
+            red:p[0],green:p[1],blue:p[2],alpha:p[3]};
+        },png.toString('base64'));
+        if(pixels.red<245||pixels.green<245||pixels.blue<245||pixels.alpha!==255)
+          throw Error(label+': '+id+' is not visibly white: '+JSON.stringify(pixels));
+      }
+      return scale;
+    }
+    await checkPhysicalReferences('portrait at 6.5 logical px/mm');
+    fs.mkdirSync('dilapidated-calibration-atlas',{recursive:true});
+    await page.screenshot({path:'dilapidated-calibration-atlas/'+name+'-portrait.png',
+      scale:'css'});
+    await page.setViewportSize({width:568,height:320});
+    await assertPhysicalCalibration('landscape calibration resize');
+    await checkPhysicalReferences('landscape at 6.5 logical px/mm');
+    await page.screenshot({path:'dilapidated-calibration-atlas/'+name+'-landscape.png',
+      scale:'css'});
+    await page.reload({waitUntil:'load'});
+    await assertPhysicalCalibration('landscape reload of calibrated board');
+    if(Number(await page.locator('#ppm').inputValue())!==6.5)
+      throw Error('Device calibration lost after orientation reload');
+    // Independent 7.25 px/mm test exercises the exact modern dimensions
+    // while the viewport is short and both reference widths are fractional.
+    await page.locator('#ppm').evaluate(el=>{
+      el.value='7.25';
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    await assertPhysicalCalibration('landscape numeric recalibration');
+    if(!calibrationMenuInitiallyOpen)await page.locator('#menu').click();
+    await page.locator('#lhJump-display').click();
+    await page.locator('#ref').evaluate(el=>el.click());
+    await checkPhysicalReferences('landscape at 7.25 logical px/mm');
+    await page.setViewportSize({width:320,height:568});
+    await assertPhysicalCalibration('narrow portrait calibration resize');
+    // At 320px the 50mm ruler extends beyond the menu and must remain
+    // horizontally accessible, rather than deforming its physical size.
+    const narrowReference=await page.locator('#rulerReference').evaluate(el=>{
+      const r=el.getBoundingClientRect(),parent=el.parentNode;
+      return {width:r.width,scrollWidth:parent.scrollWidth,
+        clientWidth:parent.clientWidth,overflow:getComputedStyle(parent).overflowX};
+    });
+    if(Math.abs(narrowReference.width-362.5)>.75||
+      narrowReference.scrollWidth<=narrowReference.clientWidth||
+      narrowReference.overflow!=='auto')
+      throw Error('Narrow physical reference compressed or inaccessible: '+
+        JSON.stringify(narrowReference));
+    await page.setViewportSize({width:414,height:896});
+    await page.reload({waitUntil:'load'});
+    await assertPhysicalCalibration('portrait calibrated reload');
+    if(Number(await page.locator('#ppm').inputValue())!==7.25)
+      throw Error('Calibrated physical reference lost on portrait return');
+    // Return to the 6.5 test calibration, then the suite's original scale.
+    await page.locator('#ppm').evaluate(el=>{
+      el.value='6.5';
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    await assertPhysicalCalibration('restored 6.5 physical scale');
+    if(!calibrationMenuInitiallyOpen &&
+       (await page.locator('#menu').getAttribute('aria-expanded'))==='true')
+      await page.locator('#close').evaluate(el=>el.click());
     // The next tests exercise gestures on their existing default-screen
     // fixtures. Restoring their original display calibration is essential:
     // preserving physical coordinates legitimately shifts the logical origin
