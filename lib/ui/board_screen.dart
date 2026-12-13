@@ -19,6 +19,7 @@ import '../application/app_language.dart';
 import '../application/board_controller.dart';
 import '../application/board_store.dart';
 import '../application/remote_control_state.dart';
+import '../application/remote_controller_ack_reconciler.dart';
 import '../application/remote_session.dart';
 import '../domain/board_state.dart';
 import '../domain/board_underlay.dart';
@@ -280,6 +281,7 @@ class _BoardScreenState extends State<BoardScreen>
   bool _applyingRemoteState = false;
   bool _remoteSeedReceived = false;
   bool _remotePeerSeen = false;
+  final RemoteControllerAckReconciler _remoteControllerAck = RemoteControllerAckReconciler();
   final Map<RemoteSession, int> _remoteRelayEpochs = {};
   double? _remoteDisplayWidthMm;
   double? _remoteDisplayHeightMm;
@@ -1423,6 +1425,7 @@ class _BoardScreenState extends State<BoardScreen>
     if (_remoteSession == connection.session) return;
     await _flushRemotePublish();
     _rememberActiveTable();
+    _remoteControllerAck.reset();
     _remoteRuntimeTimer?.cancel();
     _remoteRuntimeTimer = null;
     _lastRemoteRuntimeJson = null;
@@ -2926,6 +2929,7 @@ class _BoardScreenState extends State<BoardScreen>
       }
     }
     if (!mounted) return;
+    _remoteControllerAck.reset();
     if (session.role == RemoteRole.controller) {
       _remoteTables[session] = _RemoteTableConnection(
         session,
@@ -2999,6 +3003,7 @@ class _BoardScreenState extends State<BoardScreen>
     final peerJustLost = !session.peerSeen && _remotePeerSeen;
     _remotePeerSeen = session.peerSeen;
     if (peerJustLost && session.role == RemoteRole.controller) {
+      _remoteControllerAck.reset();
       _remoteSeedReceived = false;
       _remotePublishTimer?.cancel();
       _remotePublishTimer = null;
@@ -3131,31 +3136,46 @@ class _BoardScreenState extends State<BoardScreen>
         }
 
       case 'seed':
-        if (session.role != RemoteRole.controller) return;
+        if (session.role != RemoteRole.controller || !session.peerSeen ||
+            _remoteSeedReceived) return;
         _captureRemoteDisplayMetrics(
           message.payload,
           senderRole: RemoteRole.display,
         );
-        await _applyRemoteState(message.payload);
+        if (!await _applyRemoteState(message.payload)) return;
+        _remoteControllerAck.reset();
         _applyRemoteControlState(message.payload);
         _remoteSeedReceived = true;
         _rememberActiveTable();
         _startRemoteRuntimePublisher();
 
       case 'proposal':
-        if (session.role != RemoteRole.display) return;
-        await _applyRemoteState(message.payload);
+        if (session.role != RemoteRole.display || !session.peerSeen) return;
+        if (!await _applyRemoteState(message.payload)) return;
         await _sendRemoteState('state');
 
       case 'state':
-        if (session.role != RemoteRole.controller) return;
+        // A late acknowledgement is not an initial seed. Reject it during
+        // reconnect and do not roll back a newer Controller gesture.
+        if (session.role != RemoteRole.controller ||
+            !_remoteSeedReceived || !session.peerSeen) return;
+        final rawAckState = message.payload['state'];
+        if (rawAckState is! Map) return;
+        try {
+          final canonical = jsonEncode(
+            BoardState.fromJson(rawAckState.cast<String, Object?>()).toJson(),
+          );
+          if (_remoteControllerAck.wouldRollback(
+              canonical, jsonEncode(_controller.state.toJson()))) return;
+        } on Object {
+          return;
+        }
         _captureRemoteDisplayMetrics(
           message.payload,
           senderRole: RemoteRole.display,
         );
-        await _applyRemoteState(message.payload);
+        if (!await _applyRemoteState(message.payload)) return;
         _applyRemoteControlState(message.payload);
-        _remoteSeedReceived = true;
         _rememberActiveTable();
 
       case 'runtimeProposal':
@@ -3243,15 +3263,19 @@ class _BoardScreenState extends State<BoardScreen>
         await _sendRemoteHelloFor(session);
       case 'seed':
       case 'state':
+        // An inactive Controller also requires a genuine initial seed after
+        // reconnect. A state echo cannot establish board authority.
+        if (!session.peerSeen ||
+            (message.kind == 'state' && !table.seedReceived) ||
+            (message.kind == 'seed' && table.seedReceived)) return;
         table.disconnected = false;
         _captureInactiveTableMetrics(table, message.payload);
         final raw = message.payload['state'];
-        if (raw is Map) {
-          try {
-            table.state = BoardState.fromJson(raw.cast<String, Object?>());
-          } on Object {
-            return;
-          }
+        if (raw is! Map) return;
+        try {
+          table.state = BoardState.fromJson(raw.cast<String, Object?>());
+        } on Object {
+          return;
         }
         final selected = message.payload['selectedId'];
         table.selectedId = selected is String ? selected : null;
@@ -3295,17 +3319,19 @@ class _BoardScreenState extends State<BoardScreen>
     table.pixelsPerMm = (payload['pixelsPerMm'] as num?)?.toDouble();
   }
 
-  Future<void> _applyRemoteState(Map<String, Object?> payload) async {
+  Future<bool> _applyRemoteState(Map<String, Object?> payload) async {
     final rawState = payload['state'];
-    if (rawState is! Map) return;
+    if (rawState is! Map) return false;
     try {
       final state = BoardState.fromJson(rawState.cast<String, Object?>());
       _applyingRemoteState = true;
       _controller.replaceState(state);
       final selected = payload['selectedId'];
       setState(() => _selectedId = selected is String ? selected : null);
+      return true;
     } on Object {
-      // Ignore malformed or incompatible remote state.
+      // A malformed packet must never unlock or overwrite Remote authority.
+      return false;
     } finally {
       _applyingRemoteState = false;
     }
@@ -3320,6 +3346,11 @@ class _BoardScreenState extends State<BoardScreen>
     }
 
     _remotePendingState = _controller.state;
+    if (session.role == RemoteRole.controller) {
+      _remoteControllerAck.localChanged(
+        jsonEncode(_remotePendingState!.toJson()),
+      );
+    }
     if (_remotePublishTimer != null) return;
     _remotePublishTimer = Timer(const Duration(milliseconds: 50), () {
       _remotePublishTimer = null;
@@ -3350,6 +3381,11 @@ class _BoardScreenState extends State<BoardScreen>
         session.role == RemoteRole.controller &&
         (!_remoteSeedReceived || !session.peerSeen)) {
       return;
+    }
+    if (kind == 'proposal' && session.role == RemoteRole.controller) {
+      _remoteControllerAck.proposed(
+        jsonEncode((state ?? _controller.state).toJson()),
+      );
     }
     final board = _physicalBoardSize();
     await session.sendApp(kind, {
@@ -3597,6 +3633,7 @@ class _BoardScreenState extends State<BoardScreen>
     final session = _remoteSession;
     if (session == null || session.multipleControllers ||
         _remoteTables.length > 1) return;
+    _remoteControllerAck.reset();
     await session.setRole(session.role.other);
     _updateRemoteTableRole(session);
     setState(() {
