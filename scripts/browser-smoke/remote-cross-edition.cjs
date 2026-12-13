@@ -304,8 +304,11 @@ async function run(name,engine,modernRole,origin,relay){
    // Prove a real Flutter UI role transition safely ends an incompatible
    // cross-edition pairing, preserving the old Display board and edit lock.
    const beforeRole=await old.evaluate(()=>JSON.stringify(window.DilapidatedRemoteBoard.exportState()));
-   await old.screenshot({path:atlas+'/'+engine+'-legacy-before-modern-role-swap.png'});
-   await modern.screenshot({path:atlas+'/'+engine+'-modern-before-role-swap.png'});
+   fs.mkdirSync('remote-cross-edition-atlas',{recursive:true});
+   await old.screenshot({path:'remote-cross-edition-atlas/'+name+'-legacy-before-modern-role-swap.png'});
+   await modern.screenshot({path:'remote-cross-edition-atlas/'+name+'-modern-before-role-swap.png'});
+   result.screenshots.push(name+'-legacy-before-modern-role-swap.png',
+    name+'-modern-before-role-swap.png');
    await modern.mouse.click(442,946);
    await new Promise(r=>setTimeout(r,400));
    await modern.mouse.click(120,870); // Swap Roles: second last 40-pixel menu row.
