@@ -3311,7 +3311,27 @@ async function run(name,engine,origin){
       const atWheel=drag(wheelX+1,wheelY+1);
       const flatCentroid=close(atWheel.xMm,origin.xMm+wheelX+25.4/6)&&
         close(atWheel.yMm,origin.yMm+wheelY);
-      return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid};
+      // Browser pointer events must honor modern's finite target enumeration
+      // for both ostensibly infinite underlay lattices at this viewport.
+      if(!seed('infiniteSquare'))
+        return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+          infiniteSquareSeeded:false};
+      const square=drag(9000,-9000);
+      const squareColumn=Math.ceil(canvas.width/(px*27))+2;
+      const squareRow=Math.ceil(canvas.height/(px*27))+2;
+      const infiniteSquareBound=close(square.xMm,origin.xMm+squareColumn*27)&&
+        close(square.yMm,origin.yMm-squareRow*27);
+      if(!seed('infiniteHex'))
+        return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+          infiniteSquareBound,hexSeeded:false};
+      const hex=drag(-9000,9000),hs=27*Math.sqrt(3)/2;
+      const hexColumn=Math.ceil(canvas.width/(px*hs))+3;
+      const hexRow=Math.ceil(canvas.height/(px*27))+3;
+      const stagger=hexColumn%2?13.5:0;
+      const infiniteHexBound=close(hex.xMm,origin.xMm-hexColumn*hs)&&
+        close(hex.yMm,origin.yMm+hexRow*27+stagger);
+      return {seeded:true,finite,unsnapped,wheelSeeded:true,flatCentroid,
+        infiniteSquareBound,infiniteHexBound};
     });
     if(Object.values(nearestUnderlayInBrowser).some(value=>!value))
       throw Error('Chromium/WebKit nearest underlay or flat Wheel mismatch: '+
