@@ -118,9 +118,14 @@ assert.equal(new Set(smoothFrames.map(meshPoint)).size,5,
 for(const frame of smoothFrames)
   assert.deepEqual(frame.arcs,smoothFrames[0].arcs,
     'decaying die wobble cannot move the stationary bubble rim');
-assert.deepEqual(smoothFrames[4].moves,
-  (()=>{const f=fakeCanvas();art.paint(f.canvas,'d20',19,0);return f.marks.moves;})(),
-  'the last eased frame must settle on the committed face');
+const settled=fakeCanvas();
+art.paint(settled.canvas,'d20',19,0);
+assert.equal(smoothFrames[4].moves.length,settled.marks.moves.length);
+for(let i=0;i<settled.marks.moves.length;i++)
+  for(let axis=0;axis<2;axis++)
+    assert.ok(Math.abs(smoothFrames[4].moves[i][axis]-
+      settled.marks.moves[i][axis])<1e-8,
+      'the last eased frame must settle on the committed face within floating-point error');
 
 assert.equal(art.describe('unknown'),null);
 assert.equal(art.paint(fakeCanvas().canvas,'unknown',0),false);
