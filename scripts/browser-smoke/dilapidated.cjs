@@ -5211,7 +5211,11 @@ async function run(name,engine,origin){
             'modern-nest-l':.1,'modern-nest-m':.1,
             'modern-nest-s':.1,'modern-free':.1}});
         const small=equal(rings(),[false,false,true]);
-        const freeDimmed=sample(x+110)<Math.max(25,beforeFree*.35);
+        const freeAfter=sample(x+110);
+        // Modern effectOpacities sends 0.1; an opaque white pyramid should
+        // paint at about 26/255. Relative comparison to the prior pixel can
+        // be contaminated by an earlier toy's transient brightness.
+        const freeDimmed=freeAfter>=12&&freeAfter<=45;
         const lateJoinPng=canvas.toDataURL('image/png');
         now+=600;
         await new Promise(resolve=>setTimeout(resolve,175));
