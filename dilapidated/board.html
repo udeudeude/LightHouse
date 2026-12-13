@@ -2800,7 +2800,11 @@ function cancelPendingGestureForCommand(){
 function bind(id,fn){E(id).onclick=function(){
  cancelPendingGestureForCommand();
  if(!canUseRemoteButton(id))return;
- fn();update();
+ fn();
+ // Reading/copying performance diagnostics is observational. Do not
+ // trigger a full Canvas repaint (or modify status counters) merely
+ // because the user is measuring paint workload on an older Safari tab.
+ if(id!=='diagnostics'&&id!=='copyDiagnostics')update();
 };}function edit(fn,transform){
  if(sel<0)return;
  var piece=s[sel],group=piece.group,oldAngle=piece.angle,oldFlat=piece.flat;
