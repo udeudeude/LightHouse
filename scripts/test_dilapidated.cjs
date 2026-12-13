@@ -71,7 +71,8 @@ const document = {
     }
     if(!ui[id]) {
       assert.ok(html.includes('id="'+id+'"'), 'Missing control '+id);
-      ui[id]={style:{},value:'',innerHTML:'',onclick:null,onchange:null,
+      ui[id]={style:id==='reference'?{display:'none'}:{},value:'',innerHTML:'',onclick:null,onchange:null,
+        setAttribute(name,value){this[name]=String(value);},
         getBoundingClientRect(){
           return {left:id==='gun1'||id==='gun3'?canvas.width-132:0,
             top:id==='gun2'||id==='gun3'?canvas.height-132:0};
@@ -1509,6 +1510,18 @@ assert.equal(saved['dilapidated-display-ppm-v1'],'6.5',
   'manual physical calibration must persist separately from a board');
 assert.equal(ui.rulerReference.style.width,'325px',
   'ruler must accurately represent 50 millimeters at 6.5 logical pixels/mm');
+assert.equal(ui.reference.style.width,'165.1px',
+  'Large pyramid reference must exactly represent 25.4 millimeters');
+assert.equal(ui.crosscheckReference.style.width,'162.5px',
+  'modern Display cross-check must represent 25 millimeters');
+click('ref');
+assert.equal(ui.reference.style.display,'block',
+  'physical size square must be revealed through the Display control');
+assert.equal(ui.ref['aria-expanded'],'true',
+  'physical size square toggle must expose its state to assistive technology');
+click('ref');
+assert.equal(ui.reference.style.display,'none',
+  'physical size square must hide on the second activation');
 assert.ok(Math.abs(Number(ui.ppm.value)-6.5)<1e-10,
   'numeric and fine calibration controls must stay synchronized');
 // Reload a prior autosave made with a different pixels/mm value.
