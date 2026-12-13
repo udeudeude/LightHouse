@@ -85,6 +85,16 @@ jobs:
           name: modern-underlay-source-reference
           path: modern-underlay-atlas/
           if-no-files-found: error
+      - name: Render genuine modern toy overlay reference scenes
+        env:
+          RUN_MODERN_TOY_ATLAS: '1'
+        run: flutter test test/ui/toy_reference_atlas_test.dart
+      - name: Preserve genuine modern toy visual references
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-toy-source-reference
+          path: modern-toy-atlas/
+          if-no-files-found: error
       - name: Preserve genuine modern physical piece and lighting references
         uses: actions/upload-artifact@v4
         with:
@@ -183,6 +193,11 @@ jobs:
           path: browser-smoke-results.json
           if-no-files-found: warn
       # The standalone board has a strict gate in BOTH real browser engines.
+      - name: Restore genuine modern toy references
+        uses: actions/download-artifact@v4
+        with:
+          name: modern-toy-source-reference
+          path: modern-toy-atlas
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
@@ -192,6 +207,16 @@ jobs:
         with:
           name: dilapidated-toy-lighting-visuals
           path: dilapidated-toy-atlas/
+          if-no-files-found: warn
+      - name: Compare modern Flutter toy frames with real Chromium and WebKit Canvas
+        timeout-minutes: 4
+        run: node scripts/browser-smoke/toy-compare.cjs
+      - name: Preserve modern-to-historical toy painter comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-versus-dilapidated-toy-comparison
+          path: modern-toy-comparison.json
           if-no-files-found: warn
       - name: Check 50-piece older-browser animation, bounded controls and idle performance
         timeout-minutes: 4
