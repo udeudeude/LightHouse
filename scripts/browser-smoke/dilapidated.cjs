@@ -180,7 +180,38 @@ async function run(name,engine,origin){
       throw Error('Main toolbar clips a control at 320-pixel width');
     if(narrow[0].right>narrow[1].left+1||narrow[1].right>narrow[2].left+1)
       throw Error('Responsive toolbar controls overlap');
+    // A cropped product title is not a discoverable menu. These must be
+    // genuine 44px controls, with a fully visible label on 320px Safari.
+    const portraitBar=await page.evaluate(()=>{
+      const ids=['menu','undo','redo'],out={};
+      for(const id of ids){
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        out[id]={label:el.textContent.trim(),height:r.height,width:r.width,
+          left:r.left,right:r.right,top:r.top,bottom:r.bottom};
+      }
+      out.titleHidden=getComputedStyle(document.querySelector('#menu .lhToolbarTitle')).display==='none';
+      return out;
+    });
+    if(!portraitBar.menu.label.startsWith('☰ Menu')||!portraitBar.titleHidden||
+      ['menu','undo','redo'].some(id=>portraitBar[id].height<44||
+        portraitBar[id].top<0||portraitBar[id].bottom>51||
+        portraitBar[id].left<0||portraitBar[id].right>320))
+      throw Error('Compact 320px toolbar label/target acceptance failed: '+
+        JSON.stringify(portraitBar));
     await page.locator('#menu').click();
+    fs.mkdirSync('dilapidated-responsive-atlas',{recursive:true});
+    const portraitPanel=await page.evaluate(()=>{
+      const p=document.getElementById('panel').getBoundingClientRect();
+      return {top:p.top,bottom:p.bottom,left:p.left,right:p.right,
+        expanded:document.getElementById('menu').getAttribute('aria-expanded')};
+    });
+    if(portraitPanel.expanded!=='true'||portraitPanel.top<48||
+      portraitPanel.bottom>568||portraitPanel.left<0||portraitPanel.right>320)
+      throw Error('Portrait menu overlaps toolbar or falls outside viewport: '+
+        JSON.stringify(portraitPanel));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-portrait.png',
+      scale:'css'});
+
     // Real-browser navigation: one tap reaches commands formerly buried in
     // a long, unstructured menu; filtering never changes the board.
     const sections=await page.locator('#lhMenuNavigation .lhMenuLinks button').allTextContents();
@@ -228,6 +259,49 @@ async function run(name,engine,origin){
     if(!(await page.locator('#diceToggle').isVisible())||
       (await page.locator('#add').isVisible()))
       throw Error('Clearing search failed to restore the chosen Toys tab');
+    // Exercise an actual browser orientation-style resize with the menu
+    // open, rather than trusting static CSS or only portrait geometry.
+    await page.setViewportSize({width:568,height:320});
+    const landscape=await page.evaluate(()=>{
+      const box=id=>{
+        const r=document.getElementById(id).getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,
+          width:r.width,height:r.height};
+      };
+      const p=document.getElementById('panel');
+      return {bar:['menu','undo','redo'].map(box),panel:box('panel'),
+        nav:box('lhMenuNavigation'),search:box('lhMenuSearch'),
+        close:box('close'),scrollable:p.scrollHeight>p.clientHeight,
+        expanded:document.getElementById('menu').getAttribute('aria-expanded')};
+    });
+    if(landscape.expanded!=='true'||landscape.panel.top<48||
+      landscape.panel.bottom>320||landscape.panel.left<0||
+      landscape.panel.right>568||landscape.nav.bottom>landscape.panel.bottom||
+      landscape.search.height<44||
+      landscape.bar.some(rect=>rect.height<44||rect.left<0||
+        rect.right>568||rect.bottom>51))
+      throw Error('Landscape menu toolbar/index/scroll geometry failed: '+
+        JSON.stringify(landscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape.png',
+      scale:'css'});
+    // A full, tall File tab must scroll on 320px-high landscape screens,
+    // without losing the sticky Close control.
+    await page.locator('#lhJump-file').click();
+    const landscapeFile=await page.evaluate(()=>{
+      const panel=document.getElementById('panel'),close=document.getElementById('close');
+      panel.scrollTop=panel.scrollHeight;
+      const r=close.getBoundingClientRect(),p=panel.getBoundingClientRect();
+      return {scrollable:panel.scrollHeight>panel.clientHeight,
+        closeTop:r.top,closeBottom:r.bottom,closeHeight:r.height,
+        panelBottom:p.bottom};
+    });
+    if(!landscapeFile.scrollable||landscapeFile.closeHeight<44||
+      landscapeFile.closeTop<48||
+      landscapeFile.closeBottom>landscapeFile.panelBottom+1)
+      throw Error('Landscape File menu cannot scroll while retaining Close: '+
+        JSON.stringify(landscapeFile));
+    await page.locator('#lhJump-toys').click();
+    await page.setViewportSize({width:320,height:568});
     await page.locator('#lhJump-display').click();
     if(!(await page.locator('#sharpTips').isVisible()))
       throw Error('Display section is missing the sharp triangle control');
