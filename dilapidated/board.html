@@ -2220,13 +2220,11 @@ if(grid==='volcano'){
   var ax=cx+dx*size*.53,ay=cy+dy*size*.53;
   var bx=cx+dx*size*.60,by=cy+dy*size*.60;
   g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();
-  var side=ppm*2.6;
-  g.strokeStyle='rgba(255,255,255,.78)';
-  g.beginPath();g.moveTo(bx,by);
-  g.lineTo(bx-dx*side-dy*side*.5,by-dy*side+dx*side*.5);
-  g.moveTo(bx,by);
-  g.lineTo(bx-dx*side+dy*side*.5,by-dy*side-dx*side*.5);
-  g.stroke();g.strokeStyle='rgba(255,255,255,.36)';
+  // Modern _paintVolcano uses _paintArrowBetween(a,b,.78):
+  // the tip sits along the guide, with a fixed 7px length, 3px half-width
+  // and .48 alpha. The former endpoint, ppm-scaled .78 arrow was too bright
+  // and too large after physical calibration changes.
+  arrowBetween(ax,ay,bx,by,.78);
  }
  return;
 }
