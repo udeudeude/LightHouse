@@ -141,9 +141,9 @@ async function runEngine(name,engine,origin,brokerPort,broker){
     null,{timeout:15000});
   result.checks.push('Actual Controller Canvas gesture, encrypted proposal and Display adoption');
   // The controlled broker can reverse Display acknowledgement deliveries.
-  // The Display was opened first in this two-peer fixture; hold its encrypted
-  // authoritative acknowledgements, not the Controller's edit proposals.
-  broker.holdFrom=Math.min(...[...broker.clients].map(peer=>peer.id));
+  // The Controller connects first; the Display is the later MQTT client.
+  // Hold authoritative Display acknowledgements, never Controller proposals.
+  broker.holdFrom=Math.max(...[...broker.clients].map(peer=>peer.id));
   broker.hold=true;
   await controller.locator('#undo').evaluate(el=>el.click());
   await controller.waitForFunction(()=>window.DilapidatedRemoteBoard.exportState().elements[0].pose==='upright');
