@@ -39,16 +39,16 @@ function advanceToys(milliseconds) {
   for(const callback of [...toyIntervals.values()]) callback();
 }
 
-const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0,ghostFirstPoints:[],ricochetDraws:0};
+const drawing = {strokes:0, lines:0, circles:0, curves:0, labels:0, roundedTips:0, transforms:0, dimmedFills:0, lightAlphas:[],bounceRects:[],chaseMarks:[],ghostStrokes:0,ghostFirstPoints:[],ricochetDraws:0,cornerGunCenters:[]};
 const alphaStack=[];
 const canvasContext = {
   globalAlpha:1,
   fillRect(x,y,w,h){if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;if(this._clipped)drawing.bounceRects.push({x,y,w,h});}, strokeRect(){drawing.strokes++;}, beginPath(){}, 
   moveTo(x,y){drawing.lines++;this._firstPoint=[x,y];}, lineTo(){drawing.lines++;},
-  closePath(){}, fill(){if(this.fillStyle==='rgba(255,255,255,.90)')drawing.ricochetDraws++;if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
+  closePath(){}, fill(){if(this.fillStyle==='rgba(255,255,255,.72)')drawing.ricochetDraws++;if(this.fillStyle==='white')drawing.lightAlphas.push(this.globalAlpha);if(this.globalAlpha<.1)drawing.dimmedFills++;}, stroke(){if(this.strokeStyle==='white')drawing.chaseMarks.push({point:this._firstPoint.slice(),alpha:this.globalAlpha,width:this.lineWidth});if(this.strokeStyle==='rgba(255,255,255,.26)'){drawing.ghostStrokes++;drawing.ghostFirstPoints.push(this._firstPoint.slice());}},clip(){this._clipped=true;},
   save(){alphaStack.push([this.globalAlpha,!!this._clipped]);}, restore(){const state=alphaStack.pop();this.globalAlpha=state[0];this._clipped=state[1];},
   translate(){drawing.transforms++;}, rotate(){},
-  arc(){drawing.circles++;}, clearRect(){},
+  arc(x,y,r){drawing.circles++;if(this.fillStyle==='rgba(255,255,255,.22)'&&r===3.2)drawing.cornerGunCenters.push([x,y]);}, clearRect(){},
   bezierCurveTo(){drawing.curves++;}, quadraticCurveTo(){drawing.roundedTips++;}, fillText(){drawing.labels++;}
 };
 const canvas = {
@@ -4822,8 +4822,13 @@ const ricochetDrawBefore=drawing.ricochetDraws;
 click('cornerRicochet');
 const ricochetStart=window.DilapidatedRemoteBoard.cornerRicochetState();
 assert.equal(ricochetStart.length,4,'four physical corner projectiles are launched');
-assert.ok(Math.abs(ricochetStart[0].xMm-2.1)<.0001&&
- Math.abs(ricochetStart[0].yMm-2.1)<.0001);
+assert.ok(Math.abs(ricochetStart[0].xMm-2.25)<.0001&&
+ Math.abs(ricochetStart[0].yMm-2.25)<.0001,
+ 'modern launch inset is 2.25 physical millimeters');
+assert.deepEqual(drawing.cornerGunCenters.slice(-4),
+ [[7,7],[canvas.width-7,7],[7,canvas.height-7],
+  [canvas.width-7,canvas.height-7]],
+ 'all four fixed launchers must be painted at modern pixel centers');
 assert.ok(drawing.ricochetDraws>=ricochetDrawBefore+4,
  'actual Canvas draws all four moving projectiles');
 advanceToys(100);
