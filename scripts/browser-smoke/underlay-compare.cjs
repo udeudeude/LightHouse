@@ -44,9 +44,14 @@ async function compare(page, modernPath, oldPath, makeScreenshot, outputPath) {
       const mask=new Uint8Array(width*height);
       let lit=0,minX=width,minY=height,maxX=0,maxY=0,total=0;
       for(let i=0;i<mask.length;i++){
+        // The legacy canvas screenshot includes the toolbar composited over
+        // its first 48px. Painter-only references have no toolbar. Exclude
+        // the top chrome from both images, not just the historical one.
+        const y=Math.floor(i/width);
+        if(y<56)continue;
         const value=Math.max(raw[i*4],raw[i*4+1],raw[i*4+2]);
         if(value>25){
-          mask[i]=1;lit++;const x=i%width,y=Math.floor(i/width);
+          mask[i]=1;lit++;const x=i%width;
           minX=Math.min(minX,x);maxX=Math.max(maxX,x);
           minY=Math.min(minY,y);maxY=Math.max(maxY,y);total+=value;
         }
@@ -75,9 +80,11 @@ async function compare(page, modernPath, oldPath, makeScreenshot, outputPath) {
     const modernToHistorical=coverage(masks[0],masks[1]);
     const historicalToModern=coverage(masks[1],masks[0]);
     let absDifference=0;
-    for(let i=0;i<pixels[0].length;i+=4)
+    for(let y=56;y<height;y++)for(let x=0;x<width;x++){
+      const i=(y*width+x)*4;
       absDifference+=Math.abs(pixels[0][i]-pixels[1][i]);
-    const meanAbsoluteRedDifference=absDifference/(width*height);
+    }
+    const meanAbsoluteRedDifference=absDifference/(width*(height-56));
     if(data.makeScreenshot){
       document.body.innerHTML='';
       document.body.style.cssText='margin:0;background:#222;color:#fff;font:12px sans-serif';
