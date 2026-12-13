@@ -1684,18 +1684,20 @@ function drawSweepLine(progress,isRemote){
  g.lineWidth=isRemote?3:1.5;g.stroke();
 }
 function drawToyOverlay(){
- var now=toyNow(),remote=remoteRuntime,age;
+ var now=toyNow(),remote=remoteRuntime,localBurst=localLotteryBurst(now);
  // Modern BoardPainter layers the expanding winner burst over pieces but
  // below ToyOverlayPainter's timer, sweep, radar, guns and event markers.
  drawModernRemoteBurst(remote);
- // The read-only peer projection is secondary. A local selection remains
- // authoritative for its own board, and both winner rings can be shown.
+ // The winner on this table must produce the SAME 20-ray, board-wide
+ // expanding burst as modern BoardPainter. Previously the local lottery
+ // drew only a small ring while a Remote peer received the correct burst.
+ // Render both layers without giving the Remote peer control of local state.
+ if(localBurst)drawModernRemoteBurst({burstCenter:localBurst.center,
+  burstProgress:localBurst.progress});
+ // Older lightweight peers send only a winner age, not a burst center.
+ // Preserve their small-ring fallback without duplicating a modern burst.
  if(remote&&remote.lotteryActive&&!remote.modernOpacities)
   drawLotteryRing(remote.lotteryChoiceId,remote.lotteryWinnerAge,true,!!toyLottery);
- if(toyLottery){
-  age=toyLottery.finished?Math.max(0,Math.min(1,(now-toyLottery.finished)/2136)):null;
-  drawLotteryRing(toyLottery.choice,age,false,false);
- }
  if(remote&&remote.turnTimerProgress!==null)
   drawTimerBorder(remote.turnTimerProgress,28,true);
  if(toyTimer)
