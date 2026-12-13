@@ -115,11 +115,12 @@ jobs:
       - name: Publish and validate Dilapidated Lighthouse playable board
         run: |
           mkdir -p build/web/dilapidated
-          cp dilapidated/index.html dilapidated/board.html dilapidated/menu-navigation.js dilapidated/language-ui.js dilapidated/dice-geometry.js dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js dilapidated/remote-ui.js build/web/dilapidated/
+          cp dilapidated/index.html dilapidated/board.html dilapidated/menu-navigation.js dilapidated/language-ui.js dilapidated/language-accessibility.js dilapidated/dice-geometry.js dilapidated/dice-bubble.js dilapidated/zendo-stones.js dilapidated/zendo-rules.js dilapidated/remote-wire.js dilapidated/remote-relay.js dilapidated/remote-session.js dilapidated/remote-ui.js build/web/dilapidated/
           test -s build/web/dilapidated/index.html
           test -s build/web/dilapidated/board.html
           test -s build/web/dilapidated/menu-navigation.js
           test -s build/web/dilapidated/language-ui.js
+          test -s build/web/dilapidated/language-accessibility.js
           test -s build/web/dilapidated/dice-geometry.js
           test -s build/web/dilapidated/dice-bubble.js
           test -s build/web/dilapidated/zendo-stones.js
@@ -138,6 +139,7 @@ jobs:
           grep -Fq 'id="c"' build/web/dilapidated/board.html
           grep -Fq 'src="menu-navigation.js"' build/web/dilapidated/board.html
           grep -Fq 'src="language-ui.js"' build/web/dilapidated/board.html
+          grep -Fq 'src="language-accessibility.js"' build/web/dilapidated/board.html
           grep -Fq 'src="dice-geometry.js"' build/web/dilapidated/board.html
           grep -Fq 'src="dice-bubble.js"' build/web/dilapidated/board.html
           grep -Fq 'src="zendo-stones.js"' build/web/dilapidated/board.html
@@ -201,6 +203,18 @@ jobs:
       - name: Verify actual Dilapidated interactions in Chromium and Safari WebKit
         timeout-minutes: 10
         run: node scripts/browser-smoke/dilapidated.cjs build/web/dilapidated/board.html
+      - name: Accept ten-language navigation, status, help and editing in real Chromium/WebKit
+        timeout-minutes: 6
+        run: node scripts/browser-smoke/language-acceptance.cjs build/web/dilapidated
+      - name: Preserve every locale's real portrait menu and help visuals
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dilapidated-language-accessibility-acceptance
+          path: |
+            dilapidated-language-results.json
+            dilapidated-language-atlas/
+          if-no-files-found: warn
       - name: Exercise encrypted paired Remote relay in actual Chromium and WebKit
         timeout-minutes: 5
         run: node scripts/browser-smoke/remote-paired.cjs build/web/dilapidated
