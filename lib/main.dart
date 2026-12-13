@@ -5,17 +5,23 @@ import 'application/board_store.dart';
 import 'application/display_calibration.dart';
 import 'application/remote_session.dart';
 import 'domain/board_state.dart';
+import 'platform/initial_remote_launch.dart';
 import 'ui/board_screen.dart';
 import 'ui/calibration_screen.dart';
 
 Future<void> main() async {
+  // The browser's Flutter route bootstrap can erase the pairing hash before
+  // the widget tree exists. Consume its one-time, in-memory copy at startup.
+  final remoteLaunch = RemoteLaunch.fromUri(initialRemoteLaunchUri());
   WidgetsFlutterBinding.ensureInitialized();
   await AppLanguageController.load();
-  runApp(const LightHouseApp());
+  runApp(LightHouseApp(remoteLaunch: remoteLaunch));
 }
 
 class LightHouseApp extends StatefulWidget {
-  const LightHouseApp({super.key});
+  const LightHouseApp({super.key, this.remoteLaunch});
+
+  final RemoteLaunch? remoteLaunch;
 
   @override
   State<LightHouseApp> createState() => _LightHouseAppState();
@@ -23,7 +29,7 @@ class LightHouseApp extends StatefulWidget {
 
 class _LightHouseAppState extends State<LightHouseApp> {
   final BoardStore _store = BoardStore();
-  late final RemoteLaunch? _remoteLaunch = RemoteLaunch.fromUri(Uri.base);
+  late final RemoteLaunch? _remoteLaunch = widget.remoteLaunch;
   BoardState? _board;
   CalibrationResult? _calibration;
   bool _resolvingCalibration = false;
