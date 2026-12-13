@@ -301,6 +301,47 @@ async function run(name,engine,origin){
       throw Error('Landscape File menu cannot scroll while retaining Close: '+
         JSON.stringify(landscapeFile));
     await page.locator('#lhJump-toys').click();
+    // Short landscape must not hide either Dice Bubble's close/roll controls
+    // outside the glass, even when both independent windows are visible.
+    await page.locator('#diceToggle').evaluate(el=>el.click());
+    await page.locator('#diceToggleSecond').evaluate(el=>el.click());
+    const diceLandscape=await page.evaluate(()=>{
+      return ['diceBubble','diceBubbleSecond'].map(id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        const close=document.getElementById(id==='diceBubble'?'diceClose':'diceCloseSecond')
+          .getBoundingClientRect();
+        return {id,visible:getComputedStyle(el).display!=='none',
+          left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,
+          contentHeight:el.scrollHeight,closeHeight:close.height,
+          closeTop:close.top,closeBottom:close.bottom};
+      });
+    });
+    if(diceLandscape.some(win=>!win.visible||win.left<0||win.right>568||
+      win.top<0||win.bottom>321||win.height>263||win.closeHeight<44))
+      throw Error('Dual Dice Bubble controls clip in landscape: '+
+        JSON.stringify(diceLandscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape-dice.png',
+      scale:'css'});
+    await page.locator('#diceCloseSecond').evaluate(el=>el.click());
+    await page.locator('#diceClose').evaluate(el=>el.click());
+    // The Master-rule picker previously had a fixed 174px top margin, which
+    // left its bottom below 320px and made several rule options unreachable.
+    await page.evaluate(()=>window.DilapidatedZendoRules.open());
+    const zendoLandscape=await page.evaluate(()=>{
+      const el=document.getElementById('zendoRulesPanel'),r=el.getBoundingClientRect();
+      return {visible:getComputedStyle(el).display!=='none',
+        top:r.top,bottom:r.bottom,left:r.left,right:r.right,
+        height:r.height,scrollable:el.scrollHeight>el.clientHeight};
+    });
+    if(!zendoLandscape.visible||zendoLandscape.top<50||
+      zendoLandscape.bottom>321||zendoLandscape.left<0||
+      zendoLandscape.right>568||zendoLandscape.height<100)
+      throw Error('Master rule controls clip in short landscape: '+
+        JSON.stringify(zendoLandscape));
+    await page.screenshot({path:'dilapidated-responsive-atlas/'+name+'-landscape-zendo.png',
+      scale:'css'});
+    await page.locator('#zendoRulesClose').evaluate(el=>el.click());
+    result.responsiveScreenshots=4;
     await page.setViewportSize({width:320,height:568});
     await page.locator('#lhJump-display').click();
     if(!(await page.locator('#sharpTips').isVisible()))
