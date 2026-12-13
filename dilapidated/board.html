@@ -2408,7 +2408,13 @@ function drawRemoteRipples(now,cx,cy){
   g.stroke();g.restore();
  }
 }
-function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,
+function draw(){var paintStarted=paintClock(),visible=0,offscreen=0;
+// Every frame starts from the black opaque board, as modern BoardPainter
+// does. Canvas state can survive previous drawing and Safari WebKit can
+// otherwise retain luminous ghosts when a prior context operation changed
+// opacity or composition. Do not depend on a previous save/restore pair.
+g.globalAlpha=1;g.globalCompositeOperation='source-over';
+g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);var i,cx=c.width/2+ox,cy=c.height/2+oy;var now=toyNow(),displaySharpTips=remoteRuntime&&typeof remoteRuntime.roundedTriangleTips==='boolean'?!remoteRuntime.roundedTriangleTips:sharpTriangleTips,
  modernLights=remoteRuntime&&remoteRuntime.modernOpacities&&!(
   toyLottery||toyPotato||toySweepAt||toyBreathingAt||toyNestCycleAt||
   toyRadarAt||toyHeartbeatAt)?remoteRuntime.modernOpacities:null,lotteryActive=!!toyLottery||!!toyPotato||
