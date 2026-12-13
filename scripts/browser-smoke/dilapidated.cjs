@@ -847,6 +847,69 @@ async function run(name,engine,origin){
        !directTouchProof.symmetricPanStable||!directTouchProof.restored)
       throw Error('Actual Canvas two-finger transform/Undo/cancellation failed: '+
         JSON.stringify(directTouchProof));
+    // Source parity: BoardController.transformBy resolves contacts during
+    // every two-finger frame, not only in the optional legacy Move mode.
+    // Verify actual Chrome/WebKit Canvas illumination moves with the pushed
+    // neighbor, and one Undo restores both pieces and their old pixels.
+    const modernPush=await page.evaluate(()=>{
+      const board=window.DilapidatedRemoteBoard;
+      const original=board.exportState();
+      const canvas=document.getElementById('c'),rect=canvas.getBoundingClientRect();
+      const ppm=board.dimensions().pixelsPerMm;
+      const center={xMm:canvas.width/(2*ppm),yMm:canvas.height/(2*ppm)};
+      const piece=(id,size,x)=>({id,size,pose:'upright',
+        position:{xMm:center.xMm+x,yMm:center.yMm},
+        headingDegrees:0,illumination:'full',kind:'pyramid',
+        wedgeFlatFace:'triangle'});
+      const seed=JSON.parse(JSON.stringify(original));
+      seed.elements=[piece('push-moving','small',0),
+        piece('push-stationary','large',23)];
+      seed.structures=[];seed.underlay='none';seed.tableData={};
+      if(!board.applyProposal(seed,'seed'))return {seeded:false};
+      const before=board.exportState();
+      const finger=(id,x,y)=>({identifier:id,clientX:x,clientY:y});
+      const send=(type,touches,changed)=>{
+        const ev=new Event(type,{bubbles:true,cancelable:true});
+        Object.defineProperty(ev,'touches',{value:touches});
+        Object.defineProperty(ev,'changedTouches',{value:changed||touches});
+        canvas.dispatchEvent(ev);
+      };
+      const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+      const p=finger(91,cx,cy),q=finger(92,cx+10,cy);
+      send('touchstart',[p]);send('touchstart',[p,q]);
+      send('touchmove',[finger(91,cx+8*ppm,cy),
+        finger(92,cx+10+8*ppm,cy)]);
+      const during=board.exportState();
+      const continuous=during.elements[1].position.xMm>
+        before.elements[1].position.xMm+1;
+      // At the far edge of the displaced LARGE solid, the actual Canvas
+      // must be illuminated during the gesture, then dark after Undo.
+      const probeX=Math.round((during.elements[1].position.xMm+
+        25.4/2-1)*ppm),probeY=Math.round(center.yMm*ppm);
+      const ctx=canvas.getContext('2d');
+      const duringPixel=ctx.getImageData(probeX,probeY,1,1).data[0];
+      send('touchend',[],[finger(91,cx+8*ppm,cy),
+        finger(92,cx+10+8*ppm,cy)]);
+      const after=board.exportState();
+      document.getElementById('undo').click();
+      const undone=board.exportState();
+      const undonePixel=ctx.getImageData(probeX,probeY,1,1).data[0];
+      const undo=undone.elements.every((p,i)=>
+        Math.abs(p.position.xMm-before.elements[i].position.xMm)<.01&&
+        Math.abs(p.position.yMm-before.elements[i].position.yMm)<.01);
+      const committed=after.elements[1].position.xMm>
+        before.elements[1].position.xMm+1;
+      const restored=board.applyProposal(original,'seed');
+      return {seeded:true,continuous,committed,undo,restored,
+        duringPixel,undonePixel,probeX,
+        pushLabel:document.getElementById('collision').textContent};
+    });
+    if(!modernPush.seeded||!modernPush.continuous||!modernPush.committed||
+       !modernPush.undo||!modernPush.restored||
+       modernPush.duringPixel<200||modernPush.undonePixel>30||
+       !modernPush.pushLabel.includes('One-finger push: off'))
+      throw Error('Modern default transform pushing/Canvas/Undo parity failed: '+
+        JSON.stringify(modernPush));
     // Real Canvas pixel verification in both Chromium and Safari WebKit:
     // a hollow upright piece must reveal prior illumination through its
     // center, rather than blacking out a previously painted solid pyramid.
