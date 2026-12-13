@@ -43,6 +43,11 @@ jobs:
             ! -path 'lib/ui/board_screen.dart' \
             ! -path 'lib/ui/dice_bubble.dart' \
             -print0 | xargs -0 dart format --output=none --set-exit-if-changed
+      - name: Diagnose M07 Dart formatter changes
+        if: failure()
+        run: |
+          dart format lib/application/remote_session.dart test/ui/remote_ui_regression_test.dart
+          git diff -- lib/application/remote_session.dart test/ui/remote_ui_regression_test.dart
       - run: dart format --output=none --set-exit-if-changed lib/ui/dice_bubble.dart test/ui/dice_bubble_art_test.dart test/ui/remote_overlay_snapshot_test.dart
       - name: Verify portable web graphics recovery
         run: |
