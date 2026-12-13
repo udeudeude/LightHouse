@@ -1,41 +1,45 @@
-# List 1 item 7: independent modern-to-Dilapidated toy acceptance
+# List 1 item 7: all 18 toys, software acceptance
 
-**As of December 13, 2026:** The original List 1 remains **7/10**; item 7 (18 toy types) is **OPEN**. This is an acceptance inventory, not a list of finished features. Modern Lighthouse is authoritative. Abandoned Lighthouse is deliberately reduced and is not the software-under-test. Historical iPad H01-H03 remain entirely unperformed.
+**SOFTWARE COMPLETE, December 13, 2026. Original List 1: 8/10.** [PR #246](https://github.com/udeudeude/LightHouse/pull/246) merged as [e3540fa1](https://github.com/udeudeude/LightHouse/commit/e3540fa1bec2b49008861fba7d5da4d74951350e), with [main production run 49141019790](https://github.com/udeudeude/LightHouse/actions/runs/49141019790) passing staged Chromium/WebKit browser acceptance, GitHub Pages deployment and the **exact public revision probe**. All 18 modern toy types have independently actionable software acceptance. Modern Lighthouse application code remains unchanged; Abandoned Lighthouse stays deliberately reduced.
 
-## Evidence hierarchy
+## Evidence and finite acceptance boundary
 
-1. **Modern source:** `lib/ui/board_screen.dart` (`_ToyKind`, toy clocks, proposals and painting), `lib/ui/toy_overlay.dart`, `lib/ui/dice_bubble.dart`, and the relevant modern application/board controllers. A source label matching an old control proves only inventory parity.
-2. **Deterministic behavior:** `scripts/test_dilapidated.cjs`, `scripts/test_dice_bubble.cjs`, `scripts/test_dice_geometry.cjs`, `scripts/test_zendo_*.cjs`. These use controlled time and geometry, **not** an independent modern painter.
-3. **Real Chromium and WebKit:** `scripts/browser-smoke/dilapidated.cjs`. #245 merged a 16-toy local, stop, read-only Remote and Canvas matrix (72 captures across engines) plus existing detailed Dice Bubble/Zendo acceptance. Full-source raster parity remains incomplete.
-4. **Exact-head builds and publication:** Check JavaScript/Flutter, Chromium/WebKit, Android and iOS against the same pull-request head, then merge and verify the **public** Pages revision. No passing check can substitute for source-comparative software acceptance or physical-device evidence.
+1. **Inventory and local lifecycle:** All 18 modern toy names are reconciled against actual Flutter source. [#245](https://github.com/udeudeude/LightHouse/pull/245) verifies the 16 ordinary non-Zendo toy controls in actual Chromium/WebKit, including activation, stopping, actual Canvas painting, read-only Remote visual frames, saved-board integrity and 72 screenshot captures. The Dice Bubble and Zendo suites have separate deeper acceptance, not just a matching label.
+2. **Independent genuine modern source frames:** [#246 browser run 49140347326](https://github.com/udeudeude/LightHouse/actions/runs/49140347326) rendered **16 actual Flutter BoardPainter/ToyOverlayPainter reference images**, then reproduced the same board documents and modern-shaped toy frames in real Chromium and WebKit at the same 414×896 viewport and 2 logical pixels/mm. The [32-pair metrics artifact](https://github.com/udeudeude/LightHouse/actions/runs/49140347326/artifacts/16687905386) has **32 accepted, zero unacceptable**. It checks 3-pixel-tolerant positional coverage, illuminated area, brightness and channel error. The corresponding [live browser images](https://github.com/udeudeude/LightHouse/actions/runs/49140347326/artifacts/16687920326) were visually inspected. Square Chase intentionally compares illuminated area and intensity rather than assuming Flutter's string hash gives a portable initial moving-band position; its correct band path and phase are covered independently.
+3. **Hard lifecycle tests:** Both browsers exercised Entropy Delete's real 30-second delay, ~1.08-second visible fade, undoable deletion, mid-fade cancellation, and prohibition while paired; browser images show the fade and removal. Modern-to-Dilapidated Nest Cycle was compared at the sender's 1.2-second phase, advanced independently to 1.8 seconds without another network message, correctly honored nested-piece lighting priority, then stopped and restored. Remote Turn Timer perimeter and Red Sweep line were corrected to modern source geometry/brightness; actual source-image comparisons passed. Additional deterministic tests cover animated piece lighting, interactions, simultaneous toy behavior, projectile collisions, Undo, saved runtime, touch interruption, hidden-shape privacy and bounded older-browser work.
+4. **Deep Dice Bubble acceptance:** Merged and published #217–#225 and #242 cover two independent editors, D4/D6/D8/D10/D12/D20 and custom faces, true 3D painter behavior and rolling, exclusive touch ownership, portable results and cross-version Remote snapshots. All separate JavaScript, Flutter, Chromium/WebKit and Pages checks remain part of final acceptance.
+5. **Deep Zendo acceptance:** Published #211–#213 covers both modes, all 122 rules, real pieces/markers, gesture interruption, Master secrecy, Undo and Remote privacy.
+6. **All head and publication checks:** Final PR head af0debd7e4131ae4768713595b95e735a93c00bc passed [JavaScript/Flutter 49140347357](https://github.com/udeudeude/LightHouse/actions/runs/49140347357), [Chromium/WebKit 49140347326](https://github.com/udeudeude/LightHouse/actions/runs/49140347326), [Android 49140347311](https://github.com/udeudeude/LightHouse/actions/runs/49140347311), and [iOS 49140347351](https://github.com/udeudeude/LightHouse/actions/runs/49140347351). The [production run 49141019790](https://github.com/udeudeude/LightHouse/actions/runs/49141019790) independently passed the exact merge SHA's main-branch browsers and the public revision verification.
 
-## Eighteen-type status and exact remaining tests
+## All 18 toy cases
 
-The following 18 rows must **all** pass independent source-comparative interaction, timing, cancellation, persistence and Remote/visibility evaluation (or an explicit justified inapplicability) before closing item 7. `BROWSER` means browser evidence exists; it does **not** mean full modern parity has been accepted.
+| Toy | Software acceptance that actually passed |
+| --- | --- |
+| Light Lottery | 120-ms lead-in, selection/darkness, mutually exclusive Hot Potato, full 20-ray winner expansion, restoration/cancellation and source pixels. |
+| Entropy Delete | 30-second wait, halfway fade pixels, deletion, Undo, cancellation, and Remote editing protection in actual Chromium/WebKit. |
+| Turn Timer | Logarithmic duration dial, physical perimeter, countdown/expiry/stop, source-correct local and Remote render. |
+| Red Sweep | Source-sized red line, polygon-intersection lighting, persistence, combined effects, physical timing and Remote pixels. |
+| Ghost Paths | Gesture-derived trails, 2.4-mm sampling, board-relative coordinates, bounded samples, stop, Remote visibility and source image. |
+| Random Event Zone | Twelve-second ring/rotating gap, 650-ms dismissal, restart, read-only Remote projection and source image. |
+| Breathing | Three physical-size-dependent cycles, distinct brightness/phase, persistence and authoritative Remote opacities with source image. |
+| Nest Cycle | Only real nested structures, three-size 580-ms cycle, sender-clock late joining, light precedence, stop and source image. |
+| Radar | Thirteen green persistence rays, angular light dimming, stop and Remote/source pixels. |
+| Dice Bubble | Two independent windows, source-oriented polyhedral/custom art, 1.18-second roll, touch cancellation, persistence and Remote; separate full suites. |
+| Side Guns | Four corner aimers, five-round ammunition, shots and impacts, drag cancellation, undoable collisions and Remote/source pixels. |
+| Corner Ricochet | Four launchers, real rebounds/escape, impacts, no unintended board writes and Remote/source pixels. |
+| Hot Potato | Thirty accelerating nearest-neighbor hops, recent-choice exclusion, final hold, cancellation and Remote/source dimming. |
+| Constellation Draw | Live IDs, real moved-piece path, deletion cleanup, transient read-only Remote projection and source image. |
+| Heartbeat | Phase separation of odd piece after four seconds, actual brightness, persistence and authoritative Remote/source map. |
+| Triangle Bounce | Traveling band clipped to physical triangular footprint, timing/stop, Remote phase and source image. |
+| Square Chase | Correct hollow-band motion/direction, arbitrary ID-based segment offset, stop, Remote phase, source area/brightness. |
+| Zendo Stones | Independently verified modes, 122-rule library, markers, gestures, Master privacy, Undo and Remote secrecy. |
 
-| Modern toy | Existing verified or in-progress acceptance | Remaining decisive comparison |
-| --- | --- | --- |
-| Light Lottery | **BROWSER:** 120-ms lead-in, changing candidates, darkness, 20-ray burst, restoration and concurrent randomizer exclusion (#241 and existing browser scenes). | Matched Flutter-vs-Canvas winner frames at controlled clock and partial cancellation. |
-| Entropy Delete | **IN #246:** 30-second deadline, 1.08–1.125-second fade, deletion, Undo, mid-fade cancellation, paired-Remote prohibition, actual browser pixels/screenshots. Previously Node-only complete lifecycle. | Confirm #246 exact-head and produced screenshots; compare Flutter source fade and persistence semantics. There is deliberately no visual Remote Entropy frame. |
-| Turn Timer | **BROWSER:** configurable logarithmic dial, physical perimeter and expiry (#215/#220). | Matched source perimeter pixels at start, middle and stop with source-clock control. |
-| Red Sweep | **BROWSER:** physical red line, intersecting-footprint dimming, timer cleanup and persisted activation (#216/#220). | Matched source line phases and Remote effect precedence with other simultaneous lighting toys. |
-| Ghost Paths | **BROWSER:** real mouse movement, stationary sample, 2.4-mm sampling, two-finger pan, privacy/visibility, Remote trails and Stop cleanup (browser suite). | Matched source `ToyOverlayPainter` raster for trails after gesture and exact continuation after reconnection; maintain 84-point bound. |
-| Random Event Zone | **BROWSER:** source-shaped ring, moving black gap, 12-second duration, 650-ms dismissal and Remote pixels (#220/#244). | Matched Flutter painter mid-event and dismissal PNGs at physical coordinates. |
-| Breathing | **BROWSER:** small/medium/large cycles (2.5/3.6/5 s), independent brightness, pause/resume, Remote overlays and persistence. | Matched Flutter intensity across known ids and phases, including Flutter id-hash-dependent phase and simultaneous toys. |
-| Nest Cycle | **BROWSER; #246 pending:** three nested physical sizes at 580-ms intervals, non-nested exclusion, pause/stop and read-only Remote. #246 corrects late-joining modern sender-clock phase and modern `effectOpacities` precedence; verifies source-clock 1.2s→1.8s pixels/screenshots with no new wire frame. | Verify #246 exact-head screenshots and real modern source snapshots for concurrent independent lighting. |
-| Radar | **BROWSER:** thirteen phosphor rays, rotating angle, piece dimming and Remote frames. | Raster comparisons against `ToyOverlayPainter` at controlled angle and over multiple updates. |
-| Dice Bubble | **BROWSER and independent suites:** both windows, 3D D4/D6/D8/D10/D12/D20 and custom faces, touch ownership, 1.18-second animated roll, portable selection and read-only Remote (#217–#225/#242). | Cross-edition source snapshots of simultaneously changing die faces and hardware touch still separate H02. |
-| Side Guns | **BROWSER:** launchers, ammunition, aim zones, projectiles, collision deletion and actual Remote projectile pixels (#243/#244). | Source-painted projectile/impact reference, actual cancellation and Undo after collision. |
-| Corner Ricochet | **BROWSER:** four launchers, moving/bouncing projectiles, impact strokes, Remote read-only pixels and visual captures (#243/#244). | Match source image at representative ricochet and escape phases; preserve board/Undo. |
-| Hot Potato | **BROWSER/Node:** 30 accelerating nearest-neighbor hops, final hold, read-only remote choice and cancellation. | Match Flutter winner/neighbor choices on deterministic seed and synchronized clock. |
-| Constellation Draw | **BROWSER/Node:** transient path through live pieces, start/stop, read-only Remote and source-geometry assertions. | Compare Flutter source line/path pixels through relocation and deletion. |
-| Heartbeat | **BROWSER:** pulsing piece opacity and independently selected odd-piece phase after 4 seconds. | Modern phase/choice fidelity and source images for both pre/post separation. |
-| Triangle Bounce | **BROWSER:** triangular physical footprint and traveling light band, stop and Remote phase. | Modern source silhouette/band shape and clock/phase comparisons. |
-| Square Chase | **BROWSER:** hollow wall-band chase and transient Remote phases, stop/restoration. | Source-painted band order and nested overlay interaction at several phases. |
-| Zendo Stones | **SOFTWARE ACCEPTED** (#211–#213): both variants, 122-rule catalog, genuine drag/long-press, Master secrecy and exact-head Chromium/WebKit/Pages checks. | No additional item 7 software gate; device touch remains H02/H03. |
+## Outside the software toy boundary
 
-## Outstanding item 7 gate
+**Original item 8 / M07 remains OPEN.** Rendering valid modern-shaped runtime packets is not the same as demonstrating genuine two-device encrypted relay transport, authoritative editing acknowledgments, reconnect behavior, or direct-connection feasibility with a modern peer.
 
-A matrix's existence, a passing build, and isolated regressions do not establish total 18-toy parity. The decisive remainder is a **single source-reference visual/lifecycle sweep** of the still-unaccepted cases above, with evidence for actual Flutter frames and real browser pixels in both engines, plus simultaneous-toy/Remote precedence and cancellation. Prefer one source-derived reference atlas and a consolidated comparison to another collection of isolated polish pull requests.
+**Original item 10 / M09 remains OPEN.** Final end-to-end acceptance and complete language accessibility are separate from toy acceptance.
 
-Once that is actually accepted, proceed to List 1 **item 8**: paired modern Flutter/Dilapidated encrypted relay handshake, seeds, ordered proposals/acknowledgements, rights and role transitions, reconnect, Master-only secrets, spatial toy frames, and a documented direct versus relay feasibility decision. Then **item 10**: final end-to-end tests, M09 all-ten-language navigation/status/help, prioritized List 2, and a precise H01–H03 physical protocol for iPad 2 (iOS 9.3.5) and iPad mini 2 (iOS 12), with no hardware claims until devices are actually used.
+**Historical-iPad H01–H03 remain UNTESTED.** Test iPad 2 on iOS 9.3.5 and iPad mini 2 on iOS 12 for physical size/brightness, multitouch, clock behavior, sustained toy performance and genuine Remote pairing. Successful desktop WebKit and native builds do not certify those devices.
+
+**Next independently actionable software task: List 1 item 8, M07 Remote.**
