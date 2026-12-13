@@ -3719,6 +3719,14 @@ async function run(name,engine,origin){
         const opening=[sample(x1),sample(x2)];
         now+=140;await wait(); // 120 ms initial blackout ends.
         const chase=[sample(x1),sample(x2)];
+        const beforeConcurrent=board.localRuntimeState();
+        document.getElementById('hotPotato').click();
+        document.getElementById('lightLottery').click();
+        const afterConcurrent=board.localRuntimeState();
+        const exclusive=beforeConcurrent.activeToys.includes('lightLottery')&&
+          afterConcurrent.activeToys.includes('lightLottery')&&
+          !afterConcurrent.activeToys.includes('hotPotato')&&
+          afterConcurrent.lotteryChoiceId===beforeConcurrent.lotteryChoiceId;
         now+=3100;await wait(); // 3-second chase ends; final 240 ms blackout.
         const blackout=[sample(x1),sample(x2)];
         now+=300;await wait(); // winner selected, burst starts.
@@ -3754,7 +3762,7 @@ async function run(name,engine,origin){
         const restore=[sample(x1),sample(x2)];
         now+=1300;await wait();
         return {
-          seeded:true,
+          seeded:true,exclusive,
           opening:opening.every(value=>value<20),
           chase:chase[0]>180&&chase[1]<20,
           blackout:blackout.every(value=>value<20),
