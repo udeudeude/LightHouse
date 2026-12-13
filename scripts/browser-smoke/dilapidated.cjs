@@ -5186,12 +5186,35 @@ async function run(name,engine,origin){
       ['Triangle Bounce','triangleBounce','triangleBounce','triangleBounce',true],
       ['Square Chase','squareChase','squareChase','squareChase',true]
     ];
+    // Reconcile this acceptance inventory directly with Modern Lighthouse's
+    // _ToyKind enum. The sixteen ordinary controls plus independently covered
+    // Dice Bubble and Zendo must account for every production toy.
+    const modernToysFile=path.resolve(__dirname,'../../lib/ui/board_screen.dart');
+    const modernToySource=fs.readFileSync(modernToysFile,'utf8');
+    const modernEnum=modernToySource.match(/enum _ToyKind\s*\{([\s\S]*?)\n\s*const _ToyKind/);
+    if(!modernEnum)throw Error('Cannot locate modern _ToyKind source');
+    const modernToyNames=modernEnum[1].split('\n').map(line=>{
+      const match=line.match(/^\s*\w+\('([^']+)'/);
+      return match?match[1]:null;
+    }).filter(Boolean);
+    const coveredToyNames=toyMatrix.map(entry=>entry[0]).concat(['Dice Bubble','Zendo Stones']);
+    if(modernToyNames.length!==18||
+       modernToyNames.slice().sort().join('|')!==coveredToyNames.slice().sort().join('|'))
+      throw Error('Cross-edition toy inventory drift: '+JSON.stringify({
+        modern:modernToyNames,acceptance:coveredToyNames}));
+    result.modernToySourceCount=modernToyNames.length;
     const matrixContext=await browser.newContext({viewport:{width:568,height:320},
       deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    // Controller and Display are separate devices. Using tabs in a single
+    // browser context triggered legitimate autosave-conflict warnings on every
+    // Remote screenshot, obscuring the very images this matrix was reviewing.
+    const matrixRemoteContext=await browser.newContext({viewport:{width:568,height:320},
+      deviceScaleFactor:2,isMobile:true,hasTouch:true});
     const matrixPage=await matrixContext.newPage();
-    const matrixRemotePage=await matrixContext.newPage();
+    const matrixRemotePage=await matrixRemoteContext.newPage();
     await matrixRemotePage.goto(origin+'/board.html',{waitUntil:'load'});
     matrixPage.on('pageerror',error=>result.errors.push('toy matrix: '+error.message));
+    matrixRemotePage.on('pageerror',error=>result.errors.push('toy display: '+error.message));
     await matrixPage.goto(origin+'/board.html',{waitUntil:'load'});
     await matrixPage.waitForFunction(()=>window.DilapidatedRemoteBoard&&
       document.getElementById('c').width===568);
@@ -5257,9 +5280,11 @@ async function run(name,engine,origin){
           const original=JSON.stringify(remote.exportState());
           remote.setRemotePaired(true,'display',false);
           const accepted=remote.applyRuntime(frame);
-          return {accepted,untouched:JSON.stringify(remote.exportState())===original};
+          const warning=document.getElementById('saveWarning');
+          return {accepted,untouched:JSON.stringify(remote.exportState())===original,
+            warning:warning&&warning.style.display!=='none'?warning.textContent:''};
         },{seed:before.seed,frame:after.frame});
-        if(!projection.accepted||!projection.untouched)
+        if(!projection.accepted||!projection.untouched||projection.warning)
           throw Error(label+' Remote projection or board privacy failed: '+
             JSON.stringify(projection));
         const remotePath=path.join(matrixFolder,
@@ -5284,6 +5309,7 @@ async function run(name,engine,origin){
         stopped:!!stop,geometryPreserved:true});
     }
     await matrixContext.close();
+    await matrixRemoteContext.close();
     if(matrixResults.length!==16)throw Error('Incomplete non-Zendo toy matrix');
     result.nonZendoToyMatrix=matrixResults;
     if(result.errors.length)throw Error('JavaScript exceptions: '+result.errors.join(' | '));
