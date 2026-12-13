@@ -225,6 +225,7 @@ class RemoteSession extends ChangeNotifier {
   int _signalSequence = 0;
   Future<void>? _relayConnectFuture;
   Future<void> _relayReceiveQueue = Future<void>.value();
+  Future<void> _relaySendQueue = Future<void>.value();
   int _relayGeneration = 0;
   final RemoteRelaySequenceWindow _relaySequenceWindow =
       RemoteRelaySequenceWindow();
@@ -399,6 +400,7 @@ class RemoteSession extends ChangeNotifier {
     // A new relay epoch must never wait behind an old suspended decrypt.
     _relayGeneration++;
     _relayReceiveQueue = Future<void>.value();
+    _relaySendQueue = Future<void>.value();
     if (!directConnected) {
       // A socket's disconnected status is not evidence that its old Display
       // still owns this Controller. Revoke authority before reconnecting;
@@ -795,22 +797,40 @@ class RemoteSession extends ChangeNotifier {
 
   Future<void> _publishSignal(String kind, Map<String, Object?> payload) async {
     final client = _mqtt;
+    final generation = _relayGeneration;
     if (_closed ||
         client == null ||
         client.connectionStatus?.state != MqttConnectionState.connected) {
       return;
     }
-    final envelope = <String, Object?>{
-      'sender': _clientId,
-      'sequence': ++_signalSequence,
-      'kind': kind,
-      'payload': payload,
-    };
-    final encoded = await _encryptMap(envelope);
-    final builder = MqttClientPayloadBuilder()..addString(encoded);
-    final bytes = builder.payload;
-    if (bytes == null) return;
-    client.publishMessage(_topic, MqttQos.atMostOnce, bytes);
+    // A later proposal must never overtake an earlier one just because its
+    // encryption finished first. The new socket gets an independent queue.
+    final publish = _relaySendQueue.then((_) async {
+      if (_closed || generation != _relayGeneration || client != _mqtt) {
+        return;
+      }
+      final envelope = <String, Object?>{
+        'sender': _clientId,
+        'sequence': ++_signalSequence,
+        'kind': kind,
+        'payload': payload,
+      };
+      final encoded = await _encryptMap(envelope);
+      if (_closed || generation != _relayGeneration || client != _mqtt) {
+        return;
+      }
+      if (client.connectionStatus?.state != MqttConnectionState.connected) {
+        return;
+      }
+      final builder = MqttClientPayloadBuilder()..addString(encoded);
+      final bytes = builder.payload;
+      if (bytes == null) return;
+      client.publishMessage(_topic, MqttQos.atMostOnce, bytes);
+    });
+    _relaySendQueue = publish.catchError((Object error, StackTrace stack) {
+      debugPrint('Remote relay send failed: $error');
+    });
+    await _relaySendQueue;
   }
 
   Future<String> _encryptMap(Map<String, Object?> value) async {
