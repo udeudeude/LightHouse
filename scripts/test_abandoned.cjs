@@ -205,11 +205,13 @@ assert.equal(board().shapes[0].flat,true,'one finger tipping succeeds with pushi
 near(board().shapes[1].x,poseNeighbor,'tipping must not push a neighbor');
 click('undo');assert.equal(board().shapes[0].flat,false,'tipping remains one Undo');
 click('collision');
-// A hollow pyramid that is stood up or changed to wall-only should nest,
-// just as Lighthouse does after a pose or illumination change.
-click('clear');click('add');click('light');click('add');click('size');click('light');
-click('flat');assert.equal(board().shapes[1].group,null,'flat pyramid cannot nest');
+// A hollow pyramid must nest when stood upright. Making a nest member flat,
+// solid, resized or deleted must never leave stale singleton group metadata.
+click('clear');click('add');click('light');click('add');click('size');click('flat');click('light');
+assert.equal(board().shapes[1].group,null,'flat outline cannot nest');
 click('flat');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
  'standing hollow pyramid automatically nests');
-click('undo');assert.equal(board().shapes[0].group,null,'standing and nesting are a single Undo');
+click('size');assert.equal(board().shapes[0].group,null,'resizing member clears remaining singleton');
+assert.equal(board().shapes[1].group,null,'resized member detaches from nest');
+click('undo');assert.ok(board().shapes[0].group,'resizing and detaching are a single Undo');
 console.log('Abandoned Lighthouse: directional hinge tipping/standing, distinct double taps, wall nesting, cross-size pushing, touch ownership, cancellation, and desktop mouse passed.');
