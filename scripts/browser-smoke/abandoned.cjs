@@ -68,9 +68,12 @@ async function run(name,engine,url){
    document.getElementById('add').click();
    const c=document.getElementById('c'),x=c.width/2,y=c.height/2;
    const saved=()=>JSON.parse(localStorage.getItem('abandoned-lighthouse-v1'));
+   let lastPoints=[];
    function fire(type,points){
-    const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]}));
-    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:t});c.dispatchEvent(e);
+    const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]})),
+     changed=(type==='touchend'?lastPoints:points).map(p=>({clientX:p[0],clientY:p[1]}));
+    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:changed});c.dispatchEvent(e);
+    if(type!=='touchend')lastPoints=points;
    }
    fire('touchstart',[[x,y]]);fire('touchmove',[[x+120,y]]);fire('touchend',[]);
    const tipped=saved().shapes[0];
@@ -88,8 +91,10 @@ async function run(name,engine,url){
   await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-upright.png'),animations:'disabled'});
   await page.evaluate(()=>{
    const c=document.getElementById('c'),x=c.width/2,y=c.height/2;
-   function fire(type,points){const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]}));
-    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:t});c.dispatchEvent(e);}
+   let lastPoints=[];
+   function fire(type,points){const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]})),
+    changed=(type==='touchend'?lastPoints:points).map(p=>({clientX:p[0],clientY:p[1]}));
+    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:changed});c.dispatchEvent(e);if(type!=='touchend')lastPoints=points;}
    fire('touchstart',[[x,y]]);fire('touchmove',[[x+120,y]]);fire('touchend',[]);
   });
   await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-tipped.png'),animations:'disabled'});
