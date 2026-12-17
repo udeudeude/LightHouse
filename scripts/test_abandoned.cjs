@@ -192,4 +192,24 @@ events.touchstart(identified([[22,180,256],[33,210,250]],[[33,210,250]]));
 events.touchmove(identified([[22,182,250],[33,230,260]]));
 events.touchend(identified([],[[22,182,250],[33,230,260]]));
 assert.equal(JSON.stringify(board()),ownedBefore,'contact replacement cancels and rolls back');
+// Modern Lighthouse never shoves neighboring pieces as a consequence of tipping.
+// The collision option controls legacy mouse conveniences, not pose changes.
+click('clear');click('add');click('add');
+twinStart(160,240);twinMove(160,240,100,0,0);twinEnd();
+let poseNeighbor=board().shapes[1].x;
+click('collision');
+events.touchstart(event([[160,240]]));
+events.touchmove(event([[270,240]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:270,clientY:240}]});
+assert.equal(board().shapes[0].flat,true,'one finger tipping succeeds with pushing option enabled');
+near(board().shapes[1].x,poseNeighbor,'tipping must not push a neighbor');
+click('undo');assert.equal(board().shapes[0].flat,false,'tipping remains one Undo');
+click('collision');
+// A hollow pyramid that is stood up or changed to wall-only should nest,
+// just as Lighthouse does after a pose or illumination change.
+click('clear');click('add');click('light');click('add');click('size');click('light');
+click('flat');assert.equal(board().shapes[1].group,null,'flat pyramid cannot nest');
+click('flat');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
+ 'standing hollow pyramid automatically nests');
+click('undo');assert.equal(board().shapes[0].group,null,'standing and nesting are a single Undo');
 console.log('Abandoned Lighthouse: directional hinge tipping/standing, distinct double taps, wall nesting, cross-size pushing, touch ownership, cancellation, and desktop mouse passed.');
