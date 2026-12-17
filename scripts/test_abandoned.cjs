@@ -97,6 +97,7 @@ let nested=board();
 assert.ok(nested.shapes[0].group&&nested.shapes[0].group===nested.shapes[1].group);
 twinStart(160,240);twinMove(160,240,14,8,45);twinEnd();
 nested=board();
+console.log('rigid movement diagnostic',JSON.stringify(nested.shapes));
 for(const item of nested.shapes){near(item.x,14/ppm,'group x');near(item.y,8/ppm,'group y');
  near(item.angle,45,'group angle');}
 click('undo');for(const item of board().shapes){near(item.x,0,'nested Undo x');near(item.angle,0,'nested Undo angle');}
