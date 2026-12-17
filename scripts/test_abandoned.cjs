@@ -223,3 +223,38 @@ assert.equal(board().shapes[1].group,null,'remaining singleton group is removed'
 click('undo');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
  'detaching a nested member is a single Undo');
 console.log('Abandoned Lighthouse: directional hinge tipping/standing, distinct double taps, wall nesting, cross-size pushing, touch ownership, cancellation, and desktop mouse passed.');
+
+// Invalid imported backups must never destroy the live board or its Undo history.
+// Previously load() cleared s before validating a null shape, and the import
+// handler's update() then overwrote the valid saved board.
+const recoverBefore=JSON.stringify(board());
+const savedPrompt=context.prompt,savedAlert=context.alert;
+const recoveryMessages=[];
+context.alert=message=>recoveryMessages.push(String(message));
+context.prompt=()=>JSON.stringify({shapes:[null],ppm:4,grid:'none'});
+click('import');
+assert.match(recoveryMessages.pop(),/No usable footprints/);
+assert.equal(JSON.stringify(board()),recoverBefore,'bad legacy backup leaves saved board untouched');
+click('add');
+assert.equal(board().shapes.length,JSON.parse(recoverBefore).shapes.length+1,
+ 'bad legacy backup must not clear the in-memory board');
+click('undo');
+assert.equal(JSON.stringify(board()),recoverBefore,'Undo works after rejected import');
+context.prompt=()=>JSON.stringify({format:'lighthouse-board',elements:[null]});
+click('import');
+assert.match(recoveryMessages.pop(),/No usable Lighthouse elements/);
+assert.equal(JSON.stringify(board()),recoverBefore,'bad Lighthouse board must not change current board');
+// Malformed numeric metadata can throw after valid footprint parsing; the
+// transaction must not have changed the live board before that conversion.
+context.prompt=()=>JSON.stringify({shapes:[{x:0,y:0,size:0}],ppm:{toString:null},grid:'none'});
+click('import');
+assert.match(recoveryMessages.pop(),/Invalid board/);
+assert.equal(JSON.stringify(board()),recoverBefore,'bad calibration cannot partially replace the board');
+context.prompt=savedPrompt;
+const priorSetItem=context.localStorage.setItem;
+context.localStorage.setItem=()=>{throw Error('storage quota exceeded');};
+click('save');
+assert.match(recoveryMessages.pop(),/Local storage unavailable/,'manual save must disclose storage failure');
+context.localStorage.setItem=priorSetItem;
+context.alert=savedAlert;
+console.log('Abandoned Lighthouse: atomic malformed-board import and storage-failure notice passed.');
