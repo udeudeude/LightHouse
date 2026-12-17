@@ -288,7 +288,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: abandoned-browser-results
-          path: abandoned-browser-results.json
+          path: |
+            abandoned-browser-results.json
+            abandoned-browser-atlas/
           if-no-files-found: warn
       - name: Preserve Dilapidated browser results
         if: always()
