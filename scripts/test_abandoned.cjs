@@ -44,6 +44,8 @@ function twinMove(x,y,dx,dy,rotate){
 }
 function twinEnd(){events.touchend(event([]));}
 assert.equal(canvas.width,320);assert.equal(canvas.height,480);
+assert.ok(Math.abs(Number(ui.ppm.value)-132/25.4)<1e-6,'iPad 2 calibration field must match physical scale at first launch');
+assert.ok(Math.abs(parseFloat(ui.reference.style.width)-132)<1e-6,'first-launch 25.4 mm square must be 132 CSS pixels on iPad 2');
 assert.match(ui.rotateMode.innerHTML||html,/Two-finger: move \+ rotate/);
 click('add');const ppm=board().ppm;
 twinStart(160,240);twinMove(160,240,20,10,90);twinEnd();
@@ -88,6 +90,7 @@ events.touchcancel();
 assert.equal(JSON.stringify(board()),stable,'touch cancellation restores board');
 twinStart(28,35);twinMove(28,35,25,12,0);
 events['window:blur']();
+events.touchend(event([])); // after browser blur, all contacts must be released before a new gesture
 assert.equal(JSON.stringify(board()),stable,'window blur restores panning');
 // Nested pyramids must move and rotate together, with one Undo.
 click('undo'); // undo the initial transformed pose, leaving its piece centered
@@ -96,13 +99,16 @@ let nested=board();
 assert.ok(nested.shapes[0].group&&nested.shapes[0].group===nested.shapes[1].group);
 twinStart(160,240);twinMove(160,240,14,8,45);twinEnd();
 nested=board();
+console.log('rigid movement diagnostic',JSON.stringify(nested.shapes));
 for(const item of nested.shapes){near(item.x,14/ppm,'group x');near(item.y,8/ppm,'group y');
  near(item.angle,45,'group angle');}
 click('undo');for(const item of board().shapes){near(item.x,0,'nested Undo x');near(item.angle,0,'nested Undo angle');}
-// Ordinary mouse dragging remains functional.
+// Desktop mouse remains usable after the compatibility-touch suppression interval.
+context.Date=class TestLaterDate extends Date{getTime(){return super.getTime()+2000;}};
 canvas.onmousedown({clientX:160,clientY:240});
 window.onmousemove({clientX:182,clientY:240});
 window.onmouseup({clientX:182,clientY:240});
+delete context.Date;
 near(board().shapes[0].x,22/ppm,'mouse drag remains intact');
 click('undo');near(board().shapes[0].x,0,'mouse Undo');
 // A tap, an intervening two-finger gesture and another tap cannot resize via stale double-tap.
@@ -111,4 +117,109 @@ events.touchstart(event([[160,240]]));events.touchend({preventDefault(){},touche
 twinStart(160,240);twinMove(160,240,0,0,5);twinEnd();
 events.touchstart(event([[160,240]]));events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:160,clientY:240}]});
 assert.equal(board().shapes[0].size,beforeTap,'intervening multi-touch clears double-tap');
-console.log('Abandoned Lighthouse: simultaneous transform, nesting, pan/rotate modes, Undo/Redo, cancellation, and mouse parity passed.');
+// Lighthouse geometry: outward directional drag tips about the base hinge.
+click('clear');click('add');
+const centerX=160,centerY=240;
+events.touchstart(event([[centerX,centerY]]));
+events.touchmove(event([[centerX+110,centerY]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:centerX+110,clientY:centerY}]});
+let tipped=board();
+assert.equal(tipped.shapes[0].flat,true,'outward one-finger drag tips upright footprint');
+near(tipped.shapes[0].x,(14.2875+25.4)/2,'tipping moves footprint center by hinge length');
+near(tipped.shapes[0].angle,90,'tipped footprint points along drag');
+click('undo');assert.equal(board().shapes[0].flat,false,'Undo reverses one-finger tip');
+click('redo');assert.equal(board().shapes[0].flat,true,'Redo restores tip');
+// Stand by dragging from inside the flat triangle across its wide base.
+const flatCenterX=centerX+tipped.shapes[0].x*ppm;
+events.touchstart(event([[flatCenterX,centerY]]));
+events.touchmove(event([[centerX-30,centerY]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:centerX-30,clientY:centerY}]});
+assert.equal(board().shapes[0].flat,false,'base-crossing flat gesture stands piece');
+near(board().shapes[0].x,0,'standing returns center to hinge');
+click('undo');assert.equal(board().shapes[0].flat,true,'stand is one Undo');
+click('redo');assert.equal(board().shapes[0].flat,false,'stand is one Redo');
+// Dragging only inside a footprint or tangentially must never tip it.
+events.touchstart(event([[centerX,centerY]]));
+events.touchmove(event([[centerX+10,centerY]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:centerX+10,clientY:centerY}]});
+assert.equal(board().shapes[0].flat,false,'insufficient travel does not tip');
+// Distinct nearby pieces must not count as a double tap.
+click('clear');click('add');click('add');
+twinStart(160,240);twinMove(160,240,65,0,0);twinEnd();
+let separated=board();assert.equal(separated.shapes.length,2);
+const firstSize=separated.shapes[0].size,secondSize=separated.shapes[1].size;
+events.touchstart(event([[179,240]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:179,clientY:240}]});
+events.touchstart(event([[207,240]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:207,clientY:240}]});
+assert.equal(board().shapes[0].size,firstSize,'first piece unchanged by next-piece tap');
+assert.equal(board().shapes[1].size,secondSize,'nearby distinct piece must not cycle');
+// Automatic nesting is exclusive to different-size wall outlines.
+click('clear');click('add');click('light');click('add');click('size');click('light');
+twinStart(160,240);twinMove(160,240,8,0,0);twinEnd();
+let autoNested=board();
+assert.ok(autoNested.shapes[0].group&&autoNested.shapes[0].group===autoNested.shapes[1].group,
+ 'two nested hollow footprints form a rigid group');
+near(autoNested.shapes[0].x,autoNested.shapes[1].x,'auto-nest x alignment');
+click('undo');assert.equal(board().shapes[0].group,null,'auto-nest is one Undo');
+click('redo');assert.ok(board().shapes[0].group,'auto-nest is one Redo');
+// Solid footprints must push rather than turn into a hollow nesting structure.
+click('clear');click('add');click('add');click('size');
+twinStart(160,240);twinMove(160,240,8,0,0);twinEnd();
+const pushed=board();
+assert.equal(pushed.shapes[0].group,null,'solid footprints do not auto-nest');
+assert.equal(pushed.shapes[1].group,null,'solid overlap does not invent group');
+assert.ok(Math.abs(pushed.shapes[0].x)+Math.abs(pushed.shapes[0].y)>1,
+ 'modern two-finger transform pushes different-size solid neighbor');
+click('undo');near(board().shapes[0].x,0,'one Undo restores pushed neighbor');
+function identified(touches,changed){return{preventDefault(){},
+ touches:touches.map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]})),
+ changedTouches:(changed||touches).map(p=>({identifier:p[0],clientX:p[1],clientY:p[2]}))};}
+// Reordering actual Touch.identifier values cannot invert rotation.
+click('clear');click('add');
+events.touchstart(identified([[11,148,240]]));
+events.touchstart(identified([[11,148,240],[22,172,240]]));
+events.touchmove(identified([[22,160,252],[11,160,228]]));
+events.touchend(identified([[22,160,252]],[[11,160,228]]));
+assert.equal(board().shapes[0].angle,0,'lifting one contact must not prematurely commit transform');
+events.touchend(identified([],[[22,160,252]]));
+near(board().shapes[0].angle,90,'reordered finger list keeps rotation sign');
+// Replacement after partial lift must roll back the whole gesture, not transform under new ownership.
+const ownedBefore=JSON.stringify(board());
+events.touchstart(identified([[11,148,240]]));
+events.touchstart(identified([[11,148,240],[22,172,240]]));
+events.touchmove(identified([[11,145,245],[22,180,256]]));
+events.touchend(identified([[22,180,256]],[[11,145,245]]));
+events.touchstart(identified([[22,180,256],[33,210,250]],[[33,210,250]]));
+events.touchmove(identified([[22,182,250],[33,230,260]]));
+events.touchend(identified([],[[22,182,250],[33,230,260]]));
+assert.equal(JSON.stringify(board()),ownedBefore,'contact replacement cancels and rolls back');
+// Modern Lighthouse never shoves neighboring pieces as a consequence of tipping.
+// The collision option controls legacy mouse conveniences, not pose changes.
+click('clear');click('add');click('add');
+twinStart(160,240);twinMove(160,240,100,0,0);twinEnd();
+let poseNeighbor=board().shapes[1].x;
+click('collision');
+events.touchstart(event([[160,240]]));
+events.touchmove(event([[270,240]]));
+events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:270,clientY:240}]});
+assert.equal(board().shapes[0].flat,true,'one finger tipping succeeds with pushing option enabled');
+near(board().shapes[1].x,poseNeighbor,'tipping must not push a neighbor');
+click('undo');assert.equal(board().shapes[0].flat,false,'tipping remains one Undo');
+click('collision');
+// A hollow pyramid must nest when stood upright. Making a nest member flat,
+// solid, resized or deleted must never leave stale singleton group metadata.
+click('clear');click('add');click('light');click('add');click('size');click('flat');click('light');
+assert.equal(board().shapes[1].group,null,'flat outline cannot nest');
+click('flat');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
+ 'standing hollow pyramid automatically nests');
+click('size');assert.equal(board().shapes[0].group,null,'resizing member clears remaining singleton');
+assert.equal(board().shapes[1].group,null,'resized member detaches from nest');
+click('undo');assert.ok(board().shapes[0].group,'resizing and detaching are a single Undo');
+click('clear');click('add');click('add');click('size');click('stack');
+assert.ok(board().shapes[0].group&&board().shapes[1].group,'manual nest exists');
+click('detach');assert.equal(board().shapes[0].group,null,'detached member leaves no singleton group');
+assert.equal(board().shapes[1].group,null,'remaining singleton group is removed');
+click('undo');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
+ 'detaching a nested member is a single Undo');
+console.log('Abandoned Lighthouse: directional hinge tipping/standing, distinct double taps, wall nesting, cross-size pushing, touch ownership, cancellation, and desktop mouse passed.');

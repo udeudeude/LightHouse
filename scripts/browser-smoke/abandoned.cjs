@@ -61,6 +61,61 @@ async function run(name,engine,url){
   near(state.redone.angle,state.changed.angle,'Redo heading');
   near(state.canceled.x,state.redone.x,'Cancel x');
   near(state.canceled.angle,state.redone.angle,'Cancel heading');
+  // Exercise the real page's touch listeners and Canvas raster in both engines.
+  const physical=await page.evaluate(()=>{
+   window.confirm=()=>true;
+   document.getElementById('clear').click();
+   document.getElementById('add').click();
+   const c=document.getElementById('c'),x=c.width/2,y=c.height/2;
+   const saved=()=>JSON.parse(localStorage.getItem('abandoned-lighthouse-v1'));
+   let lastPoints=[];
+   function fire(type,points){
+    const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]})),
+     changed=(type==='touchend'?lastPoints:points).map(p=>({clientX:p[0],clientY:p[1]}));
+    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:changed});c.dispatchEvent(e);
+    if(type!=='touchend')lastPoints=points;
+   }
+   fire('touchstart',[[x,y]]);fire('touchmove',[[x+120,y]]);fire('touchend',[]);
+   const tipped=saved().shapes[0];
+   const anchor=x+tipped.x*saved().ppm;
+   fire('touchstart',[[anchor,y]]);fire('touchmove',[[x-35,y]]);fire('touchend',[]);
+   const stood=saved().shapes[0];
+   return {tipped,stood};
+  });
+  assert.equal(physical.tipped.flat,true,'one-finger tip works in real browser event path');
+  near(physical.tipped.angle,90,'tip heading follows drag');
+  near(physical.stood.x,0,'stand returns to hinge center');
+  assert.equal(physical.stood.flat,false,'base-crossing stands the flat piece');
+  const atlas='abandoned-browser-atlas';
+  fs.mkdirSync(atlas,{recursive:true});
+  await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-upright.png'),animations:'disabled'});
+  await page.evaluate(()=>{
+   const c=document.getElementById('c'),x=c.width/2,y=c.height/2;
+   let lastPoints=[];
+   function fire(type,points){const e=new Event(type,{bubbles:true,cancelable:true}),t=points.map(p=>({clientX:p[0],clientY:p[1]})),
+    changed=(type==='touchend'?lastPoints:points).map(p=>({clientX:p[0],clientY:p[1]}));
+    Object.defineProperty(e,'touches',{value:t});Object.defineProperty(e,'changedTouches',{value:changed});c.dispatchEvent(e);if(type!=='touchend')lastPoints=points;}
+   fire('touchstart',[[x,y]]);fire('touchmove',[[x+120,y]]);fire('touchend',[]);
+  });
+  await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-tipped.png'),animations:'disabled'});
+  const screenshotState=await page.evaluate(()=>JSON.parse(localStorage.getItem('abandoned-lighthouse-v1')).shapes[0]);
+  assert.equal(screenshotState.flat,true,'captured actual tipped Canvas scene');
+  // A hollow pyramid must not paint black over a smaller lit pyramid beneath it.
+  const hollow=await page.evaluate(()=>{
+   document.getElementById('clear').click();
+   document.getElementById('add').click(); // solid Small behind
+   document.getElementById('add').click();
+   document.getElementById('size').click(); // Medium in front
+   document.getElementById('light').click(); // wall-only
+   const c=document.getElementById('c');
+   return Array.from(c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data);
+  });
+  assert.ok(hollow[0]>=240&&hollow[1]>=240&&hollow[2]>=240,
+   'hollow wall must preserve underlying illuminated Small');
+  await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-hollow-over-solid.png'),animations:'disabled'});
+  result.tipStand='passed';
+  result.hollowOcclusion='passed';
+  result.screenshots=[name.toLowerCase()+'-upright.png',name.toLowerCase()+'-tipped.png',name.toLowerCase()+'-hollow-over-solid.png'];
   if(result.errors.length)throw Error('Browser JavaScript errors: '+result.errors.join(' | '));
   result.status='interactive';
  }catch(e){result.error=String(e.stack||e).slice(0,1800);}
