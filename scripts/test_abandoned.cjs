@@ -44,6 +44,8 @@ function twinMove(x,y,dx,dy,rotate){
 }
 function twinEnd(){events.touchend(event([]));}
 assert.equal(canvas.width,320);assert.equal(canvas.height,480);
+assert.ok(Math.abs(Number(ui.ppm.value)-132/25.4)<1e-6,'iPad 2 calibration field must match physical scale at first launch');
+assert.ok(Math.abs(parseFloat(ui.reference.style.width)-132)<1e-6,'first-launch 25.4 mm square must be 132 CSS pixels on iPad 2');
 assert.match(ui.rotateMode.innerHTML||html,/Two-finger: move \+ rotate/);
 click('add');const ppm=board().ppm;
 twinStart(160,240);twinMove(160,240,20,10,90);twinEnd();
