@@ -258,3 +258,27 @@ assert.match(recoveryMessages.pop(),/Local storage unavailable/,'manual save mus
 context.localStorage.setItem=priorSetItem;
 context.alert=savedAlert;
 console.log('Abandoned Lighthouse: atomic malformed-board import and storage-failure notice passed.');
+
+
+// A closed empty-origin loop toggles only the enclosed upright footprint.
+// Open arcs, short scribbles and a gesture beginning on a piece do not toggle.
+click('clear');click('add');
+const ringCenter={x:160,y:240},ringRadius=48;
+function circleStroke(fraction){
+ const points=[],steps=24;
+ for(let i=0;i<=steps;i++){const angle=-Math.PI/2+Math.PI*2*fraction*i/steps;
+  points.push([ringCenter.x+ringRadius*Math.cos(angle),ringCenter.y+ringRadius*Math.sin(angle)]);}
+ events.touchstart(event([points[0]]));
+ for(let i=1;i<points.length;i++)events.touchmove(event([points[i]]));
+ events.touchend({preventDefault(){},touches:[],changedTouches:[{clientX:points[points.length-1][0],clientY:points[points.length-1][1]}]});
+}
+assert.equal(board().shapes[0].outline,false);
+circleStroke(1);
+assert.equal(board().shapes[0].outline,true,'closed circle makes footprint hollow');
+click('undo');assert.equal(board().shapes[0].outline,false,'circle is one Undo');
+click('redo');assert.equal(board().shapes[0].outline,true,'circle is one Redo');
+circleStroke(0.5);
+assert.equal(board().shapes[0].outline,true,'open semicircle must not toggle');
+circleStroke(1);
+assert.equal(board().shapes[0].outline,false,'second circle restores solid');
+console.log('Abandoned Lighthouse: encirclement illumination and negative open-arc test passed.');
