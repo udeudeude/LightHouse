@@ -100,8 +100,22 @@ async function run(name,engine,url){
   await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-tipped.png'),animations:'disabled'});
   const screenshotState=await page.evaluate(()=>JSON.parse(localStorage.getItem('abandoned-lighthouse-v1')).shapes[0]);
   assert.equal(screenshotState.flat,true,'captured actual tipped Canvas scene');
+  // A hollow pyramid must not paint black over a smaller lit pyramid beneath it.
+  const hollow=await page.evaluate(()=>{
+   document.getElementById('clear').click();
+   document.getElementById('add').click(); // solid Small behind
+   document.getElementById('add').click();
+   document.getElementById('size').click(); // Medium in front
+   document.getElementById('light').click(); // wall-only
+   const c=document.getElementById('c');
+   return Array.from(c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data);
+  });
+  assert.ok(hollow[0]>=240&&hollow[1]>=240&&hollow[2]>=240,
+   'hollow wall must preserve underlying illuminated Small');
+  await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-hollow-over-solid.png'),animations:'disabled'});
   result.tipStand='passed';
-  result.screenshots=[name.toLowerCase()+'-upright.png',name.toLowerCase()+'-tipped.png'];
+  result.hollowOcclusion='passed';
+  result.screenshots=[name.toLowerCase()+'-upright.png',name.toLowerCase()+'-tipped.png',name.toLowerCase()+'-hollow-over-solid.png'];
   if(result.errors.length)throw Error('Browser JavaScript errors: '+result.errors.join(' | '));
   result.status='interactive';
  }catch(e){result.error=String(e.stack||e).slice(0,1800);}
