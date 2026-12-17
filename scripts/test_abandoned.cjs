@@ -214,4 +214,10 @@ click('flat');assert.ok(board().shapes[0].group&&board().shapes[0].group===board
 click('size');assert.equal(board().shapes[0].group,null,'resizing member clears remaining singleton');
 assert.equal(board().shapes[1].group,null,'resized member detaches from nest');
 click('undo');assert.ok(board().shapes[0].group,'resizing and detaching are a single Undo');
+click('clear');click('add');click('add');click('size');click('stack');
+assert.ok(board().shapes[0].group&&board().shapes[1].group,'manual nest exists');
+click('detach');assert.equal(board().shapes[0].group,null,'detached member leaves no singleton group');
+assert.equal(board().shapes[1].group,null,'remaining singleton group is removed');
+click('undo');assert.ok(board().shapes[0].group&&board().shapes[0].group===board().shapes[1].group,
+ 'detaching a nested member is a single Undo');
 console.log('Abandoned Lighthouse: directional hinge tipping/standing, distinct double taps, wall nesting, cross-size pushing, touch ownership, cancellation, and desktop mouse passed.');
