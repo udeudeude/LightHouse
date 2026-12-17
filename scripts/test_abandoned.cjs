@@ -244,6 +244,12 @@ context.prompt=()=>JSON.stringify({format:'lighthouse-board',elements:[null]});
 click('import');
 assert.match(recoveryMessages.pop(),/No usable Lighthouse elements/);
 assert.equal(JSON.stringify(board()),recoverBefore,'bad Lighthouse board must not change current board');
+// Malformed numeric metadata can throw after valid footprint parsing; the
+// transaction must not have changed the live board before that conversion.
+context.prompt=()=>JSON.stringify({shapes:[{x:0,y:0,size:0}],ppm:{toString:null},grid:'none'});
+click('import');
+assert.match(recoveryMessages.pop(),/Invalid board/);
+assert.equal(JSON.stringify(board()),recoverBefore,'bad calibration cannot partially replace the board');
 context.prompt=savedPrompt;
 const priorSetItem=context.localStorage.setItem;
 context.localStorage.setItem=()=>{throw Error('storage quota exceeded');};
