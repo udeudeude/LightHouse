@@ -113,6 +113,32 @@ async function run(name,engine,url){
   assert.ok(hollow[0]>=240&&hollow[1]>=240&&hollow[2]>=240,
    'hollow wall must preserve underlying illuminated Small');
   await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-hollow-over-solid.png'),animations:'disabled'});
+  const encirclement=await page.evaluate(()=>{
+   document.getElementById('clear').click();
+   document.getElementById('add').click();
+   const c=document.getElementById('c'),cx=c.width/2,cy=c.height/2;
+   let previous=[];
+   function fire(type,points){
+    const e=new Event(type,{bubbles:true,cancelable:true});
+    const contacts=points.map(p=>({clientX:p[0],clientY:p[1]}));
+    Object.defineProperty(e,'touches',{value:contacts});
+    Object.defineProperty(e,'changedTouches',{value:(type==='touchend'?previous:points).map(p=>({clientX:p[0],clientY:p[1]}))});
+    c.dispatchEvent(e);if(type!=='touchend')previous=points;
+   }
+   function loop(fraction){
+    const radius=48,steps=24,pts=[];
+    for(let i=0;i<=steps;i++){const a=-Math.PI/2+Math.PI*2*fraction*i/steps;pts.push([cx+radius*Math.cos(a),cy+radius*Math.sin(a)]);}
+    fire('touchstart',[pts[0]]);for(let i=1;i<pts.length;i++)fire('touchmove',[pts[i]]);fire('touchend',[]);
+   }
+   const saved=()=>JSON.parse(localStorage.getItem('abandoned-lighthouse-v1')).shapes[0].outline;
+   loop(1);const hollow=saved();document.getElementById('undo').click();const undone=saved();
+   loop(.5);const rejected=saved();return {hollow,undone,rejected};
+  });
+  assert.equal(encirclement.hollow,true,'closed circle toggles hollow in real browser');
+  assert.equal(encirclement.undone,false,'encirclement is one Undo');
+  assert.equal(encirclement.rejected,false,'open semicircle does not toggle');
+  await page.screenshot({path:path.join(atlas,name.toLowerCase()+'-encirclement.png'),animations:'disabled'});
+  result.encirclement='passed';
   result.tipStand='passed';
   result.hollowOcclusion='passed';
   result.screenshots=[name.toLowerCase()+'-upright.png',name.toLowerCase()+'-tipped.png',name.toLowerCase()+'-hollow-over-solid.png'];
